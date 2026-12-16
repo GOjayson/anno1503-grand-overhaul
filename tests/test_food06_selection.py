@@ -230,7 +230,9 @@ def resolve_copy(spec, root, package=None):
               patch.object(multiplayer_recipe, 'launch_multiplayer') as start):
             installer.create_world_shortcut(self.copy)
             shortcut.assert_called_once_with(launcher, ['--launch-unified', '--copy', str(self.copy)], self.root)
-            with self.assertRaisesRegex(installer.InstallerError, 'different launcher'):
+            # The system Python may be a symlink, which would fail the path check first.
+            with (patch.object(sys, 'executable', str(launcher)),
+                  self.assertRaisesRegex(installer.InstallerError, 'different launcher')):
                 installer.launch_installed_game(self.copy, _unified_shortcut=True)
             start.assert_not_called()
             with patch.object(sys, 'executable', str(worker)):
