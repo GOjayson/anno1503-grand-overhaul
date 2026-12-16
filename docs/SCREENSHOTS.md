@@ -10,8 +10,9 @@ Settings. Select a screenshot title to view it at full size.
 ![World Settings Map tab with four groups of islands in the generated preview](screenshots/map-grouped-archipelagos.png)
 
 The **Grouped archipelagos** preview uses seed `3620034083` with 60 islands
-and the experimental **Huge (2048 × 2048)** size. The same seed and world
-options reproduce the preview.
+and the experimental **Huge (2048 × 2048)** size. Reproducing a preview
+requires the same generator version, seed and world options. The layout can
+change between versions.
 
 | Screenshot | What it shows |
 | --- | --- |
@@ -30,9 +31,10 @@ options reproduce the preview.
 
 ## Food overhaul
 
-These three screenshots show the **Food overhaul** in a source development
-build. The published Windows beta ZIP is the World Settings edition. See the
-[Food overhaul guide](FOOD_OVERHAUL.md) for the development profiles.
+These three screenshots come from a development build. To try Food 0.6
+in the [Windows beta](INSTALLER.md#choose-your-features), select
+**Food overhaul** in Setup and start a new endless world. See the
+[Food overhaul guide](FOOD_OVERHAUL.md) for household diets and save compatibility.
 
 ### Household food
 

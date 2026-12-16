@@ -22,10 +22,14 @@ body:
     id: features
     attributes:
       label: Installed features
+      description: Select every feature enabled on the affected PC. If you restored the original game or are unsure, select just that option.
+      multiple: true
       options:
-        - World Settings only
-        - Food overhaul only
-        - World Settings and Food overhaul
+        - World Settings
+        - Food overhaul
+        - Bug Fixes
+        - Culture Buildings
+        - Local-host multiplayer
         - Restored original game
         - Not sure
     validations:
@@ -37,10 +41,12 @@ body:
       options:
         - Endless game - Original game
         - Endless game - Custom world
+        - Multiplayer - LAN
+        - Multiplayer - Direct Internet
         - Tutorial
         - Campaign
         - Other scenario
-        - Loading an existing save
+        - Loading a single-player save
         - Installer or launcher, before game setup
         - Not sure
     validations:
@@ -66,10 +72,20 @@ body:
     validations:
       required: true
   - type: textarea
+    id: multiplayer
+    attributes:
+      label: Multiplayer setup, if relevant
+      description: Which PC showed the problem? Include the player count, separate or shared flags, base or custom map, and whether everyone used the same build and features. Leave out player names and network addresses.
+      placeholder: |
+        Host or guest
+        Players and flags
+        Map type
+        Differences between installations, if any
+  - type: textarea
     id: world_options
     attributes:
       label: World options, if relevant
-      description: Give the seed and preset name, plus the selected world options. Include AI count, cultures/Pirates/Venetians, fertility, visibility and disaster choices when relevant. For a load problem, say whether the save was made with Original game or Custom world.
+      description: Give the seed, preset and world options. Include AI count, cultures, Pirates, Venetians, fertility, visibility and disasters when relevant. For a reload, specify the original map type and whether the save was manual or automatic.
   - type: textarea
     id: evidence
     attributes:

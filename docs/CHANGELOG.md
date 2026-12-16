@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.11.0-beta.1 — release candidate
+<a name="0110-beta1--release-candidate"></a>
+
+## 0.11.0-beta.1
+
+[Windows prerelease and downloads](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1) · 16 December 2026
 
 Changes since [0.10.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.10.0-beta.1).
 

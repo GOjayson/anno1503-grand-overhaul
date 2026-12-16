@@ -28,7 +28,7 @@ every historical native package or unperformed gameplay evidence.
 The Windows installer offers five features and a shared restoration
 journal. It builds the selected configuration from supported game files
 and bundled inputs. See [installer coverage](INSTALLER.md) for the selection
-rules and [candidate validation](BETA_011_VALIDATION.md) for the tested cases.
+rules and [beta validation](BETA_011_VALIDATION.md) for the tested cases.
 
 - Broaden build and language coverage using verified game files.
 - Keep the installer action buttons visible on small displays.
@@ -72,9 +72,9 @@ all remaining unsupported profiles explicitly.
 
 ## Local-host multiplayer
 
-The Windows candidate includes LAN and direct IPv4 play. Two-player LAN tests
-covered separate flags on classic and generated maps. See the [LAN guide](MULTIPLAYER.md)
-for current setup and save recovery.
+The Windows beta includes experimental LAN and direct IPv4 play. Two-player
+LAN tests covered separate flags on classic and generated maps. See the
+[LAN guide](MULTIPLAYER.md) for current setup and save recovery.
 
 - Investigate the intermittent profile error during a generated-world reload.
 - Improve discovery of saves in earlier local profile folders.

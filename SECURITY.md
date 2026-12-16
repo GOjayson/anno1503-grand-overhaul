@@ -2,15 +2,17 @@
 
 ## Supported versions
 
-Security fixes are focused on the latest published beta, currently
-**0.9.0-beta.1**. Earlier development builds are retained for reference and are
-not maintained as separate security-support branches.
+Security fixes focus on the latest published Windows beta,
+[v0.11.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1).
+Earlier development builds are retained for reference and have no separate
+security support branches.
 
-The public beta supports World Settings on the inspected **AMD64 Anno 1503
-History Edition build with Dutch scene and UI data**. Food 0.5 and its combined
-development profile remain experimental. Other game builds and localizations
-are outside the verified compatibility scope. See the
-[beta validation record](docs/BETA_VALIDATION.md).
+The installer targets the inspected **64-bit Anno 1503 History Edition**.
+The five-feature setup includes World Settings, Food overhaul 0.6, Bug Fixes,
+Culture Buildings and experimental Local-host multiplayer. World Settings and
+Food require the supported Dutch scene and UI files. See the
+[installer guide](docs/INSTALLER.md) for language support by feature and
+[beta validation record](docs/BETA_011_VALIDATION.md) for the scope of testing.
 
 ## Report a vulnerability privately
 

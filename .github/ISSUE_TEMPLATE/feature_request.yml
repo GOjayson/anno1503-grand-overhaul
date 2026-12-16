@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Explain the player problem and the result you want. Check the [roadmap](https://github.com/GOjayson/anno1503-grand-overhaul/blob/main/docs/ROADMAP.md) for existing plans. Research goals, such as eight AI players or local-host multiplayer, still need engine verification.
+        Describe what you want to do in the game and what gets in the way. Check the [current features](https://github.com/GOjayson/anno1503-grand-overhaul/blob/main/docs/FEATURES.md) and [roadmap](https://github.com/GOjayson/anno1503-grand-overhaul/blob/main/docs/ROADMAP.md) for existing options and plans.
   - type: dropdown
     id: area
     attributes:
@@ -13,8 +13,11 @@ body:
       options:
         - World Settings
         - Food overhaul
+        - Bug Fixes
+        - Culture Buildings
+        - Local-host multiplayer
         - Installer or launcher
-        - Future AI, multiplayer or Knowledge overhaul
+        - AI or Knowledge overhaul
         - Documentation or community
         - Other
     validations:
@@ -37,7 +40,7 @@ body:
     id: context
     attributes:
       label: Current setup, if relevant
-      description: Include mod/game versions, selected features and Original game or Custom world when they affect the proposal. Leave out account details, startup arguments and private game files.
+      description: Include the mod and game versions, selected features, game mode and map type when they affect the proposal. Leave out account details, network addresses, startup arguments and private game files.
   - type: textarea
     id: alternatives
     attributes:

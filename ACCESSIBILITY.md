@@ -1,15 +1,16 @@
 # Accessibility
 
 Anno 1503 Grand Overhaul aims to make its installer and in-game settings easier
-to understand and operate. Accessibility improvements are welcome alongside
-the current World Settings work. This statement is not a claim of conformance
-with an accessibility standard.
+to understand and operate. Accessibility improvements are welcome across
+all five features. This statement makes no claim of conformance with an
+accessibility standard.
 
 ## Current scope
 
-The current public beta is **0.9.0-beta.1**, for the inspected **64-bit Windows
-History Edition build with Dutch scene and UI data**. The mod's setup text is
-in English. Other localizations and platform combinations need verification.
+The [Windows beta v0.11.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1)
+targets **64-bit Anno 1503 History Edition**. Setup uses English text.
+World Settings and Food require the supported Dutch scene and UI files.
+The [installer guide](docs/INSTALLER.md) lists language support by feature.
 
 The installer uses Windows-hosted Tk controls with text labels, checkboxes and
 buttons. World Settings uses Win32 controls with labels and keyboard focus
@@ -26,17 +27,19 @@ interface or audio. Their accessibility remains constrained by the base game.
   particular island currently uses a map click. Textual island details and a
   labeled legend supplement the preview; a complete nonvisual map workflow has
   not been validated.
-- The installer has a minimum window size, and World Settings uses a fixed
-  layout. Small screens, large text and different display scaling may expose
-  clipping or difficult-to-reach controls. Those combinations have not been
-  comprehensively tested.
+- On a 1024 × 768 display the buttons at the bottom of Setup can be clipped
+  even when maximized. Restore the window to its normal size and use **Tab**
+  or **Shift+Tab** to move between controls. Check which button has focus
+  before activating it. Other screen sizes, text sizes and scaling settings
+  still need testing, including the fixed layout in World Settings.
 - Screen-reader announcements, keyboard focus order, high-contrast modes,
   color-vision alternatives and assistive-input compatibility have not had a
   systematic accessibility audit. No broad compatibility claim is made for
   those tools or modes.
 
 Visual layout checks and successful game runs recorded in the
-[beta validation record](docs/BETA_VALIDATION.md) are not accessibility testing.
+[beta validation record](docs/BETA_011_VALIDATION.md) do not establish
+accessibility for these workflows.
 
 ## Report a barrier
 

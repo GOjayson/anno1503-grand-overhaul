@@ -9,9 +9,9 @@
 ## Install the Windows beta
 
 > [!IMPORTANT]
-> These instructions cover **0.11.0-beta.1**. Check the version on the download page. The earlier **0.10.0-beta.1** installer offers World Settings, Food overhaul and Bug Fixes only. The five-feature configuration targets the **64-bit History Edition with Dutch game data**. Each player needs a licensed installation and a normal Ubisoft Connect session.
+> All five features are available together in **v0.11.0-beta.1** on **64-bit History Edition with Dutch game data**. Each player needs a licensed installation and a normal Ubisoft Connect session. The earlier **v0.10.0-beta.1** installer only offers World Settings, Food overhaul and Bug Fixes.
 
-1. Download **Anno1503GrandOverhaul-Beta.zip** from [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases). Extract the whole ZIP outside your game folder.
+1. Open [v0.11.0-beta.1 on GitHub](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1) and download **Anno1503GrandOverhaul-Beta.zip** under **Assets**. The matching **.zip.sha256** file is there if you want to verify the download. Extract the whole ZIP outside your game folder.
 2. Close Anno and open **Anno1503OverhaulSetup.exe**. Confirm the **Original game folder** and choose a separate **Modded copy folder**.
 3. Choose your features. **World Settings** starts checked. You can enable all five together. For multiplayer, use the same release and selections on both computers.
 4. Click **Check installation**, review the plan, then click **Install selected features**.

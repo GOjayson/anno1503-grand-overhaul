@@ -1,7 +1,8 @@
 # Local-host multiplayer
 
-The **v0.11.0-beta.1 candidate** adds LAN and direct Internet play to the
-[Windows installer](INSTALLER.md#next-release-candidate). The steps below
+The **v0.11.0-beta.1 Windows prerelease** includes experimental LAN and
+direct Internet play. Select **Local-host multiplayer** in the
+[Windows installer](INSTALLER.md#choose-your-features). The steps below
 cover the tested two-player LAN setup with a separate flag for each player.
 
 ## Start a two-player LAN match
@@ -75,10 +76,13 @@ the same checkpoint. An exit autosave can contain a later game state.
   keeping the original filename. Keep the original and avoid overwriting
   an existing file. Setup does not migrate saves between profiles.
 
-### What the candidate tests covered
+<a name="what-the-candidate-tests-covered"></a>
 
-With all five features enabled, the Windows host and a Hyper-V guest kept
-both games running through the following LAN tests on 16 December 2026.
+### Two-player LAN test results
+
+On 16 December 2026, a Windows host and a Hyper-V guest ran the
+[LAN resume build](BETA_011_VALIDATION.md) with all five features enabled.
+Both games stayed open through the following tests before final packaging.
 
 | Match | Live results |
 | --- | --- |
@@ -166,7 +170,7 @@ also exercise mismatched game files, duplicate identities and invalid input.
 
 **Historical test notes follow.** The remaining sections describe earlier
 builds, including temporary launchers, ports and compatibility rules. Use
-the [current LAN instructions](#start-a-two-player-lan-match) for the candidate.
+the [current LAN instructions](#start-a-two-player-lan-match) for the Windows beta.
 
 ## Early stock game observations
 

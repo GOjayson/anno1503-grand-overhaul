@@ -14,6 +14,10 @@ body:
         - Installer
         - Automatic launcher
         - In-game World Settings menu or preview
+        - Food overhaul
+        - Bug Fixes
+        - Culture Buildings
+        - Local-host multiplayer
         - Game controls or display
         - Documentation or GitHub pages
         - Other
@@ -35,7 +39,7 @@ body:
     id: environment
     attributes:
       label: Environment, if relevant
-      description: Useful details may include mod/game versions and language, Windows version, screen resolution and scaling, keyboard or assistive tools, selected Food/World features and Original game or Custom world. Include only what you are comfortable sharing.
+      description: Useful details include the mod and game versions, language, Windows version, resolution and scaling, keyboard or assistive tools, selected features and game mode. Include only what you are comfortable sharing.
   - type: textarea
     id: suggestion
     attributes:

@@ -125,9 +125,9 @@ The nearby-resource guarantee retains its existing scope; it does not guarantee
 the complete five-food diet.
 
 The earlier World Settings-only ZIP and preserved Food 0.5 recipes remain
-available. The 0.10.0-beta.1 ZIP adds Food 0.6 with its separate exact native
-fingerprints and validation. World Settings with Food unchecked retains the
-stock food economy.
+available. The 0.10.0-beta.1 ZIP introduced Food 0.6 with its own native
+fingerprints and validation. Leave Food unchecked to keep the stock food
+economy with World Settings.
 
 **Start a new world.** Food 0.6 removes zero-share needs, which changes the
 ordering of per-house need buffers. It does not migrate vanilla or Food 0.5
@@ -159,7 +159,7 @@ save also loaded through both the in-game menu and a fresh game process.
 Complete tier advancement, sustained sales/consumption and long-session
 economy balance still need gameplay checks.
 
-The new Food 0.6 + World Settings profile has passed automated package,
+The Food 0.6 + World Settings profile has passed automated package,
 selection and restoration fixtures, reproducible native construction and
 bounded native instruction checks. On a separate managed copy, installation,
 restoration and reinstallation passed. Its live check generated a Huge world
@@ -174,6 +174,10 @@ scope, remaining purchase checks and untested feature combinations.
 Complete AI food planning and long-session economy balance remain unfinished.
 The stock endless test's human and AI resident definitions were inspected in
 memory, but that does not establish complete AI production or trade behavior.
-Existing Food 0.5 instruction checks and earlier combined-world observations
-do not certify this changed candidate. Multiplayer, tutorial and campaign
-compatibility are not established by this work.
+Earlier Food 0.5 checks and combined-world observations do not establish
+compatibility with the current beta. Tutorial and campaign play remain unverified.
+
+In the [two-player LAN tests for 0.11.0-beta.1](BETA_011_VALIDATION.md),
+three households displayed their Food supply after a classic New Earth
+save was reloaded with all five features enabled. The generated-map tests
+ended before settlement.

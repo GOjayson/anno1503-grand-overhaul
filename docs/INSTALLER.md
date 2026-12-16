@@ -2,12 +2,13 @@
 
 ## Windows beta
 
-The **v0.11.0-beta.1 candidate** adds **Culture Buildings** and
-**Local-host multiplayer** to the three choices in v0.10.0-beta.1. Use the
-Windows package for in-game multiplayer. It includes the pairing worker,
-Python runtime and compiler. Setup builds the selected features locally
-from your licensed AMD64 History Edition game. Normal Ubisoft Connect
-authentication is required.
+The [v0.11.0-beta.1 Windows prerelease](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1)
+adds **Culture Buildings** and **Local-host multiplayer** to the three
+choices in v0.10.0-beta.1. Download **Anno1503GrandOverhaul-Beta.zip**
+under **Assets**. It includes the multiplayer pairing worker, Python runtime
+and compiler. Setup builds the selected features locally from your licensed
+64-bit (AMD64) copy of Anno 1503 History Edition. Sign in through Ubisoft
+Connect as usual.
 
 1. Close Anno. Extract the complete ZIP outside the game folder and open
    **Anno1503OverhaulSetup.exe**.
@@ -36,7 +37,9 @@ Standalone Bug Fixes supports the six Ubisoft Connect languages listed
 for your selection. Prepared files and the matching launcher stay in the
 local application-data cache.
 
-## Next release candidate
+<a name="next-release-candidate"></a>
+
+## Choose your features
 
 Each of the five features is optional. Choose **World Settings** and
 **Local-host multiplayer** together to use one editor and one game launch
@@ -81,7 +84,9 @@ for the tested steps, recovery advice and limits.
 Preparation and startup checks covered six combined World Settings and
 multiplayer builds. They used the stock diet, Food 0.6 and Food 0.6 with
 the city statistics fix, each with Culture Buildings off and on. The live
-LAN checks below used all five features on two computers.
+LAN checks below used all five features on two computers before the final
+ZIP was packaged. See [what was tested for this beta](BETA_011_VALIDATION.md)
+for the results by build.
 
 - [x] Install all five features and launch from Windows Setup on both PCs.
 - [x] Save and resume classic New Earth with two different LAN names and
@@ -301,8 +306,8 @@ stability.
 The technical package descriptions and fingerprints below belong to preserved
 development installers. They are not the public beta preparation instructions
 or a validation record for this beta. Use the Windows beta steps above for a
-new installation; those steps reconstruct the World-only package locally from
-your verified game files.
+new installation. Setup builds your selected features locally from your
+verified game files.
 
 Prepared packages stay in ignored local storage. A combined package contains
 `food/`, `world/`, `launcher/` and `manifest.json`. A Food-only package contains
