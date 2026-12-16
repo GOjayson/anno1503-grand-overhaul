@@ -1,0 +1,191 @@
+"""Prepare and launch one managed game with the multiplayer menu."""
+
+from __future__ import annotations
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+from . import beta_inputs, food_launch
+from .client_context import start_game
+from .filesystem import checked_path, file_sha, read_copy_marker, safe_child
+from .multiplayer_menu_world import WORLD_RUNTIME
+from .multiplayer_native_images import (
+    ADAPTER_NAME, DISPLAY, FRAME, SCENE, WORLD, _check_adapter_exports, derive_multiplayer_modules,
+)
+from .processes import require_game_closed
+from .world_runtime_build import ROOT, STOCK_SHA256, normalize_pe_metadata
+
+
+WORKER_PROFILE = "AnnoGrandMenuRuntime/profile.json"
+_NATIVE = ROOT / "src/anno1503_overhaul/native/multiplayer_menu"
+_FEATURES = {"lan_multiplayer", "world_settings", "bug_fixes", "food_overhaul", "culture_buildings"}
+_GAME_MODULES = {name for name in STOCK_SHA256 if name.endswith(".dll")} | {DISPLAY}
+_FAMILY_AI = ("CompLogic.dll", "CompLogicClassic.dll")
+
+
+def _sha(data: bytes) -> str:
+    return sha256(data).hexdigest()
+
+
+def _compile_adapter(compiler, scratch, calls, world_pin: str | None) -> bytes:
+    candidate = scratch / ADAPTER_NAME
+    options = ["-DANNO_DIRECT_TRIAL", "-DANNO_PAIRED_LAN_PORT=41503", "-DANNO_MANAGED_MENU_WORKER"]
+    if world_pin is not None:
+        header = scratch / "world_runtime_pin.h"
+        values = ", ".join(f"0x{byte:02x}" for byte in bytes.fromhex(world_pin))
+        header.write_text(f"static const unsigned char menu_world_runtime_sha256[32] = {{{values}}};\n",
+                          encoding="ascii")
+        options += ["-DWS_UNIFIED_WORLD", "-DANNO_MENU_WORLD_VISIBILITY", "-DANNO_MENU_WORLD_HUGE", "-DANNO_MENU_WORLD_DISASTERS"]
+
+    environment = os.environ.copy()
+    for key, child in (("ZIG_GLOBAL_CACHE_DIR", "zig-global"), ("ZIG_LOCAL_CACHE_DIR", "zig-local")):
+        folder = scratch / child
+        folder.mkdir()
+        environment[key] = str(folder)
+    result = subprocess.run(
+        [str(compiler), "cc", "-target", "x86_64-windows-gnu", "-shared", "-O2", "-Wall", "-Wextra",
+         "-Werror", "-std=c11", *options, "-I", str(_NATIVE), "-I", str(scratch), "-o", str(candidate),
+         str(_NATIVE / "multiplayer_adapter.c"), "-lws2_32", "-luser32", "-lgdi32", "-lbcrypt"],
+        cwd=scratch, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        encoding="utf-8", errors="replace", creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    (scratch / "multiplayer-build.log").write_text(result.stdout, encoding="utf-8")
+    if result.returncode:
+        raise RuntimeError("Multiplayer adapter compilation failed. Build staging was retained.")
+    binary, _ = normalize_pe_metadata(candidate.read_bytes())
+    if world_pin is not None:
+        calls = (*calls, (None, None, "AnnoMenuRouteScene"), (None, None, "AnnoMenuCoopScene"))
+    _check_adapter_exports(binary, extra_calls=calls)
+    return binary
+
+
+def _terrain_pin(path: Path) -> str:
+    from .world_island_rotation import definition_dimensions
+
+    terrain = checked_path(path)
+    digest = file_sha(terrain)
+    dimensions = definition_dimensions(terrain)
+    header = ROOT / "src/anno1503_overhaul/native/world_options/island_rotation_definitions.h"
+    rows = re.findall(rb"\[(\d+)\]=(\d+)u,", header.read_bytes())
+    expected = {int(ident): (int(value) & 255, int(value) >> 8) for ident, value in rows}
+    if (len(expected) != 281 or any(dimensions.get(ident) != size for ident, size in expected.items())
+            or file_sha(terrain) != digest):
+        raise ValueError("The selected mod profile changes the reviewed landscape rotation dimensions.")
+    return digest
+
+
+def prepare_multiplayer_payload(source_game, candidate_image, scratch, *, world_settings: bool, compiler_path,
+                                features, candidate_path=None):
+    """Return journal inputs and launch metadata for one exact managed profile.
+
+    The effective image reader belongs to the installer. It sees the stock
+    recovery and chosen Food and Culture derivatives before multiplayer is
+    applied. Compilation writes only to independent caller-owned scratch.
+    """
+    if os.name != "nt":
+        raise RuntimeError("Playable multiplayer preparation requires 64-bit Windows.")
+    if (not isinstance(features, dict) or set(features) & _FEATURES != _FEATURES
+            or any(type(features[name]) is not bool for name in _FEATURES)
+            or not features["lan_multiplayer"] or features["world_settings"] is not world_settings
+            or not callable(candidate_image) or (candidate_path is not None and not callable(candidate_path))):
+        raise ValueError("Multiplayer preparation requires the explicit managed feature profile.")
+
+    source = checked_path(Path(source_game))
+    build = checked_path(Path(scratch), exists=False)
+    if build.exists() or build == source or build in source.parents or source in build.parents:
+        raise ValueError("Use a new independent multiplayer build folder.")
+    compiler = Path(beta_inputs._compiler(compiler_path)["path"])
+    recovered, _, _ = beta_inputs._stock_sources(source)
+
+    def stock(name):
+        return beta_inputs._small_stock(recovered[name])
+
+    projected = {name: candidate_image(name) for name in _GAME_MODULES}
+    profile, native, calls = derive_multiplayer_modules(
+        source, projected.__getitem__, stock, shared_factory=world_settings)
+    if (profile != "stock") != features["food_overhaul"]:
+        raise ValueError("The multiplayer disk images do not match the selected Food profile.")
+    if (profile == "food06-city-statistics") != (features["food_overhaul"] and features["bug_fixes"]):
+        raise ValueError("The multiplayer World image does not match the selected Food city-statistics fix.")
+    build.mkdir(parents=True, exist_ok=False)
+
+    payload = dict(native)
+    world_pin = None
+    ai_pins = None
+    terrain_pin = None
+    if world_settings:
+        if candidate_path is None:
+            terrain = build / "Anlagen.dat"
+            terrain.write_bytes(candidate_image("Anlagen.dat"))
+        else:
+            terrain = Path(candidate_path("Anlagen.dat"))
+        terrain_pin = _terrain_pin(terrain)
+        from .unified_world import build_payload
+
+        payload.update(build_payload(source, projected, native, compiler, build, features))
+        world_pin = _sha(payload[WORLD_RUNTIME])
+        ai_pins = {name: _sha(payload[name]) for name in _FAMILY_AI}
+    payload[ADAPTER_NAME] = _compile_adapter(compiler, build, calls, world_pin)
+    startup = {name: _sha(payload.get(name, projected[name])) for name in sorted(projected)}
+    startup[ADAPTER_NAME] = _sha(payload[ADAPTER_NAME])
+    if world_settings:
+        from .unified_world import verify_startup
+        verify_startup(startup, features)
+    worker_pins = {name: startup[name] for name in (FRAME, SCENE, WORLD, DISPLAY, ADAPTER_NAME)}
+    if terrain_pin is not None:
+        worker_pins["Anlagen.dat"] = terrain_pin
+    settings = dict(schema=1, pins=worker_pins, world_pin=world_pin, faction_ai_pins=ai_pins,
+                    visibility=world_settings, huge=world_settings, stock_ai=world_settings,
+                    disasters=world_settings, factions=world_settings, cultures=world_settings,
+                    features={name: features[name] for name in sorted(_FEATURES)})
+    payload[WORKER_PROFILE] = (json.dumps(settings, sort_keys=True, indent=2) + "\n").encode("utf-8")
+    return payload, {"schema": 1, "native_sha256": startup, "profile_sha256": _sha(payload[WORKER_PROFILE]),
+                     "unified_world": world_settings}
+
+
+def launch_multiplayer(copy_game, metadata, worker_path, *, progress=None):
+    """Start the installed host once, then activate World Settings on that same menu."""
+    food_launch._require_source_host()
+    require_game_closed()
+    game = checked_path(Path(copy_game))
+    marker = read_copy_marker(game)
+    if marker["phase"] != "installed" or not isinstance(metadata, dict) or metadata.get("schema") != 1:
+        raise ValueError("Use the installed multiplayer side of a managed copy.")
+    pins = metadata.get("native_sha256")
+    if not isinstance(pins, dict) or pins.keys() != _GAME_MODULES | {ADAPTER_NAME}:
+        raise ValueError("The reviewed multiplayer startup pins are incomplete.")
+    if file_sha(safe_child(game, WORKER_PROFILE, exists=True)) != metadata.get("profile_sha256"):
+        raise ValueError("The managed multiplayer worker profile changed.")
+    for name, digest in pins.items():
+        if file_sha(safe_child(game, name, exists=True)) != digest:
+            raise ValueError("The multiplayer startup image changed: " + name)
+    source = checked_path(Path(marker["source_root"]))
+    source_native = beta_inputs.verify_beta_source(source)["source_native_sha256"]
+    activate = None
+    if metadata.get("unified_world") is True:
+        from .unified_launch import prepare_activation
+        activate = prepare_activation(game, metadata)
+    exe = STOCK_SHA256["Anno1503.exe"]
+    verified = dict(
+        package_root=ROOT / "legacy/food_overhaul",
+        source_inputs=food_launch.menu_observer_inputs(
+            source, exe, {key: value for key, value in source_native.items() if key.endswith(".dll")}),
+        copy_inputs=food_launch.menu_observer_inputs(game, exe, pins),
+    )
+    source_probe, copy_probe = food_launch._make_probes(verified, authorized_frame_sha=pins[FRAME])
+    try:
+        child = start_game(food_launch.find_registered_uri(source), source, game, source_probe,
+                           copy_probe=copy_probe, progress=progress, timeout=300, copy_timeout=150,
+                           menu_worker=worker_path)
+        if activate is not None:
+            if progress:
+                progress("Activating World Settings for single-player and multiplayer…")
+            activate(child, copy_probe)
+        return child
+    finally:
+        source_probe.close()
+        copy_probe.close()

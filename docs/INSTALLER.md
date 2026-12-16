@@ -2,36 +2,102 @@
 
 ## Windows beta
 
-Extract the complete beta ZIP outside the game folder, close Anno, then open
-**Anno1503OverhaulSetup.exe**. Check the detected original game folder and choose
-a separate modded-copy folder. Choose **World Settings**, **Food overhaul (0.6)**
-and/or **Bug Fixes**. All three may be enabled together. Leave Food unchecked
-to keep the original food economy.
-Click **Check installation**, review the destination and copy size, then click
-**Install selected features**, then launch from setup or the World Settings
-desktop shortcut. Start a **new endless world** when Food 0.6 is enabled.
+The **v0.11.0-beta.1 candidate** adds **Culture Buildings** and
+**Local-host multiplayer** to the three choices in v0.10.0-beta.1. Use the
+Windows package for in-game multiplayer. It includes the pairing worker,
+Python runtime and compiler. Setup builds the selected features locally
+from your licensed AMD64 History Edition game. Normal Ubisoft Connect
+authentication is required.
 
-The bundle includes its Python runtime and compiler. Preparation reconstructs
-the selected features from your own supported game and verifies the result; no
-private development baseline store is required. Game-derived data stays local.
-Prepared packages and version-matched launch support live in the user's local
-application-data cache, separate from the extracted download and original game.
+1. Close Anno. Extract the complete ZIP outside the game folder and open
+   **Anno1503OverhaulSetup.exe**.
+2. Verify the **Original game folder**. Choose a separate, new **Modded
+   copy folder**. To reuse an earlier managed copy, first select **Restore
+   original game** for that copy. This also applies to the older two-button
+   test installation. Setup preserves the original game, saves and backups.
+3. Choose one or more features. Only **World Settings** starts checked.
+   You can enable all five together. For multiplayer, use the same build
+   and feature choices on each PC.
+4. Click **Check installation** and review the destination, selected
+   features and copy size. Click **Install selected features**.
+5. After installation, click **Start Anno**. If you enabled World Settings,
+   you can also use its desktop shortcut. Wait for activation to finish
+   before choosing a game mode.
 
-This beta supports the inspected AMD64 History Edition build. Food and World
-Settings require their reviewed Dutch scene and UI inputs. Standalone Bug
-Fixes supports the six Ubisoft Connect languages listed below.
-Normal Ubisoft Connect authentication is still required. The original client
-session is hidden only after its fresh menu is verified, before the modded
-copy starts; the original session closes normally after the copy is ready.
+On a 1024 × 768 display the bottom buttons may be clipped, even when Setup
+is maximized. Return Setup to a normal window and use Tab or Shift+Tab to
+reach the controls. The button order is **Check installation**, **Install
+selected features**, **Restore original game**, **Start Anno**. Confirm
+which button has focus before activating it.
 
-The setup never changes the original Ubisoft installation. **Restore original
-game** returns its managed copy to the checked originals and keeps saves and
-backups. Huge/custom saves may still require the mod after restoration.
+Food and World Settings require the reviewed Dutch scene and UI inputs.
+Standalone Bug Fixes supports the six Ubisoft Connect languages listed
+[below](#choose-features-and-folders). Setup checks the required game files
+for your selection. Prepared files and the matching launcher stay in the
+local application-data cache.
 
-Food and Bug Fixes are optional and off by default. The 0.10.0-beta.1 bundle
-prepares Food 0.6 alone or together with World Settings, with optional Bug Fixes.
-It needs no private development files. The preserved Food 0.5 combined profile
-remains a separate Advanced development choice.
+## Next release candidate
+
+Each of the five features is optional. Choose **World Settings** and
+**Local-host multiplayer** together to use one editor and one game launch
+for both single-player and multiplayer. Return to Anno's main menu to
+switch modes. The two modes keep separate saves.
+
+| What you want | What to select |
+| --- | --- |
+| A custom single-player world | **World Settings**. Start an endless game and choose **Custom world**. |
+| LAN or direct Internet play on base maps | **Local-host multiplayer**. World Settings is optional for base maps. |
+| A new custom multiplayer map | **Local-host multiplayer** and **World Settings** on both PCs. The host chooses **Use this world** in the editor. The guest checks **Join a World Settings map**. |
+| Tiered diets and the household Food bar | **Food overhaul** with **0.6**. Start a **new endless world**. Leave Food unchecked for the original economy. |
+| Themed homes and decorations | **Culture Buildings**. Open **Ornaments → Cultural Buildings** in the game. Keep a compatible installation for these saves. |
+| Quest and sound corrections | **Bug Fixes**. With Food 0.6 this also includes the city statistics fix. |
+
+Food 0.6, Culture Buildings and Bug Fixes can each be installed alone or
+combined with the other choices. The packaged installer uses Food 0.6
+whenever Food is selected. Food 0.5 remains a source development option
+and cannot be combined with Culture Buildings or Local-host multiplayer.
+Source Setup can prepare files, but launching multiplayer requires the
+worker retained by Windows Setup.
+
+### Two-player LAN saves
+
+For a match with separate flags, have the host make a manual save while
+both players are connected. Keep each PC's own file. Reconnect with the
+same two distinct LAN names, host and feature selections.
+
+**Use a regular LAN connection to reload a custom world.** Leave World
+Settings installed, skip the preview and leave **Join a World Settings
+map** unchecked. The host highlights the save under **Load Game**. The
+guest joins the listed session before the host confirms with **OK**.
+Wait for both saved flags before starting.
+
+One custom-world join showed a profile error on both PCs. Pairing again
+worked with the same files. Earlier saves may also be in a different
+local profile folder. See the [LAN guide](MULTIPLAYER.md#save-and-resume-a-two-player-lan-match)
+for the tested steps, recovery advice and limits.
+
+### Release checklist for the packaged installer
+
+Preparation and startup checks covered six combined World Settings and
+multiplayer builds. They used the stock diet, Food 0.6 and Food 0.6 with
+the city statistics fix, each with Culture Buildings off and on. The live
+LAN checks below used all five features on two computers.
+
+- [x] Install all five features and launch from Windows Setup on both PCs.
+- [x] Save and resume classic New Earth with two different LAN names and
+      separate flags. Check food, residents and decorations after reloading.
+- [x] Start a Huge 2048 × 2048 custom world with 50 islands and resume two
+      manual saves without restarting either game. One join required a retry.
+- [ ] Repeat single-player building, saving and reloading on this build,
+      switch to two-player LAN and return to single-player in one launch.
+- [ ] Repeat both join orders with unchanged saves. Check cold starts,
+      exit autosaves, missing files and recovery from older profile folders.
+- [ ] Verify guest ship orders, custom visibility and disasters after reload,
+      and longer sessions with developed settlements on generated maps.
+- [ ] Check the remaining culture themes, construction costs, ownership and
+      upgrades on both PCs. Repeat assisted placements with automated input.
+- [ ] Retest the Setup controls at 1024 × 768 and verify that **Restore
+      original game** preserves saves and backups on the packaged build.
 
 ## Source and preserved development installations
 
@@ -44,15 +110,14 @@ History Edition game build.
 
 ## Choose features and folders
 
-Food, World Settings and Bug Fixes are independent checkboxes. The installer
-follows the compatibility rules of the selected Food and World Settings
-profiles. Leaving Food unchecked when selecting World Settings uses the stock
-food economy. Better AI, LAN multiplayer and Knowledge overhaul remain research
+Select any combination of World Settings, Food overhaul 0.6, Bug Fixes,
+Culture Buildings and Local-host multiplayer. Leaving Food unchecked keeps
+the stock food economy. Better AI and Knowledge overhaul remain research
 modules.
 
 **Bug Fixes** starts disabled. It corrects both King of Ore quest entries in
-each installed supported language: Dutch, English, French, German, Italian
-and Spanish. Each of the six starting cities must have at least 170 tons of
+each installed supported language (Dutch, English, French, German, Italian
+and Spanish). Each of the six starting cities must have at least 170 tons of
 iron ore in stock within the time limit. The installer checks the original
 quest and scenario files and updates the text in the managed copy. The quest
 correction can be used with existing saves.
@@ -67,25 +132,18 @@ overwriting city state and causing recurring population announcements. The
 engine fix applies to all languages and also works when World Settings is
 selected. It is applied when preparing and installing a new package.
 
-Select Bug Fixes on its own or alongside a compatible Food or World Settings
-profile. For standalone installations with other languages, the installer
+For standalone Bug Fixes installations with other languages, the installer
 verifies the shared stock files and copies the language text and UI files
-from the source. In the standalone selection, use **Start installed game**
+from the source. In the standalone selection, use **Start Anno**
 to launch the checked copy through Ubisoft Connect. For command-line installations,
 `--bug-fixes-only` selects it alone and `--bug-fixes` adds it to the selected
 profile. See [the issue list and audio experiment](BUGFIX_RESEARCH.md).
 
-For the latest Food profile, select **Food overhaul**, choose
-**Food 0.6**, and optionally select **World Settings** and **Bug Fixes** too.
-All three may be enabled together in the 0.10.0-beta.1 Windows ZIP. Preparation
-uses your supported game files and the included tools. Food 0.6 requires a new
-endless world. Follow the [Food installation and save rules](FOOD_OVERHAUL.md#installation-and-saves).
-The all-three package verifies its additional Bug Fixes assets at installation
-and launch and includes them in the same restoration journal.
-World Settings with Bug Fixes also works with Food unchecked, retaining the
-stock food economy and its separate native profile. The preserved Food 0.5 +
-World Settings profile does not support adding Bug Fixes; use Food 0.6 for
-that three-feature combination.
+Food 0.6 requires a new endless world. Follow the
+[Food installation and save rules](FOOD_OVERHAUL.md#installation-and-saves).
+The installer checks selected Bug Fixes assets at installation and launch
+and includes them in the same restoration journal. The preserved Food 0.5
+and World Settings development profile cannot include Bug Fixes.
 
 Choose the installed game as **Original game folder**. Choose a new, separate
 **Modded copy folder** outside that installation. Inside this repository, game
@@ -151,23 +209,26 @@ save is not made stock-game compatible by restoring the game files.
 
 ## World Settings startup
 
-The startup path depends on the selected native profile:
+The startup path depends on the selected features.
 
-- **World only:** the independent copy's executable is the actual game host and
+- With **World Settings alone**, the independent copy's executable is the actual game host and
   world data root. Its checked diet, market definitions, archives, UI images
   and native host DLLs stay stock. Food is not required in that host. When the
   input installation has Food changes, the installer reads verified stock
   originals from its retained backups rather than carrying Food into the host.
-- **Food 0.6 and World:** a separate combined runtime checks the Food 0.6
+- With **Food 0.6 and World Settings**, a combined runtime checks the Food 0.6
   household interfaces, AI need bounds and engine exception-table locations.
   It uses the independent managed executable and normal-client handoff. Bug
   Fixes may be added as a separately verified asset recipe.
-- **Preserved Food 0.5 and World:** the expanded combined runtime keeps the existing exact
+- With **Local-host multiplayer and World Settings**, Setup checks the chosen
+  food economy and Culture Buildings selection before activating World
+  Settings for both modes in the same game copy.
+- With **preserved Food 0.5 and World Settings**, the combined runtime keeps the existing exact
   Food 0.5 source-installation and combined-copy compatibility contract. Its
   working Food changes remain intact, and the historical runtime is preserved
   separately.
 
-**Start with World Settings** uses normal Ubisoft authentication and the
+**Start Anno** uses normal Ubisoft authentication and the
 explicitly selected profile. For World-only, a verified fresh normal client
 launch supplies the existing startup context. The handoff rechecks that exact
 owned main menu and starts the identical managed-copy executable once while
@@ -175,7 +236,7 @@ the normal source menu remains alive but hidden for client SDK initialization. A
 exact menus are verified, it requests the source menu's normal close and checks
 that the copied host survives alone before native activation. Existing running games and worlds
 are not adopted or closed. Startup arguments/environment remain in memory and
-are not logged or saved; no authentication data are synthesized. Ubisoft
+are neither logged nor saved. The launcher creates no authentication data. Ubisoft
 registration, installation paths and security settings are not edited.
 
 The selected host must then pass the fresh-process, main-menu, exact-module,
@@ -189,12 +250,12 @@ acceptance. The earlier stock-host observations remain in
 The Windows beta can create a desktop shortcut for World Settings. The
 **Create a desktop shortcut for World Settings** checkbox is selected by
 default. The shortcut uses the installed copy and its selected feature profile.
-If you leave it unchecked, or shortcut creation fails, use **Start with World
-Settings** in the setup window.
+If you leave it unchecked, or shortcut creation fails, use **Start Anno**
+in the setup window.
 
 ## Configure a world inside Anno
 
-Starting a supported endless game first offers **Original game**, **Custom
+In single-player, starting a supported endless game first offers **Original game**, **Custom
 world** or **Back**. Original game uses Anno's normal setup and generation and
 ignores World Settings choices. Custom world opens the mod's setup screen.
 Tutorials, campaigns and other scenarios keep their native start route.
@@ -220,12 +281,13 @@ all activity** shows live activity in charted areas; unexplored areas stay
 covered. Exploration and remembered buildings are stored with each native save.
 Use the compatible World Settings launcher when reopening those saves.
 
-On **Presets**, save a named combination or load an existing one. Version-5
-presets store all 43 choices and the map seed in the managed copy's
-`WorldSettingsPresets/` folder. Supported exact predecessor versions can load
-without rewriting their files; unknown generator identities are refused.
-Presets remain when restoring original game files. Installer feature profiles
-select Food, World Settings and Bug Fixes; they do not configure individual worlds.
+On **Presets**, save a named combination or load an existing one. Version 6
+stores your settings and seed in the managed copy's `WorldSettingsPresets/`
+folder. Supported older presets load without rewriting their files. Their
+paired climate limits remain in effect until you select **Clear old paired
+limits**. The preset loader rejects unknown generator identities.
+Presets remain when restoring original game files. Installer profiles store
+feature selections. Choose settings for each world inside Anno.
 
 The [environment options guide](WORLD_ENVIRONMENT_OPTIONS.md) describes island
 variety, rotation, climate counts and disasters, with their validation scope.

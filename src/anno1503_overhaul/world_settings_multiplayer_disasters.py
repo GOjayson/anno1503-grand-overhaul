@@ -9,7 +9,7 @@ from .world_runtime_build import AI_LOADER
 
 PREPARE_DISASTERS = "WorldSettingsPrepareMultiplayerDisasters"
 CLEAR_DISASTERS = "WorldSettingsClearMultiplayerDisasters"
-_NATIVE = Path(__file__).with_name("native") / "world_settings_multiplayer"
+_NATIVE = (Path(__file__).resolve().parents[2] / "src/anno1503_overhaul/native/world_settings_multiplayer")
 
 
 def apply_multiplayer_disasters(files, world_image: bytes, world_sha256: str):

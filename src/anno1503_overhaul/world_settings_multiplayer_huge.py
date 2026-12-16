@@ -11,14 +11,18 @@ from .world_runtime_build import AI_LOADER, PE, WORLD_ONLY_ENGINE_PLAN_SHA256
 PREPARE_EXPORT = "WorldSettingsPrepareMultiplayerHugeWorld"
 CLEAR_EXPORT = "WorldSettingsClearMultiplayerHugeWorld"
 _INSTALL = "huge_multiplayer_install.inc"
-_SOURCE = Path(__file__).with_name("native") / "world_settings_multiplayer" / _INSTALL
+_SOURCE = (Path(__file__).resolve().parents[2] / "src/anno1503_overhaul/native/world_settings_multiplayer") / _INSTALL
 INSTALL_PATH = AI_LOADER.rsplit("/", 1)[0] + "/" + _INSTALL
 
 
-def prove_huge_frame(frame: bytes, frame_sha256: str, engine_plan: bytes) -> dict:
-    """Match the generated Frame against the reviewed World-only engine edits."""
-    if sha256(engine_plan).hexdigest() != WORLD_ONLY_ENGINE_PLAN_SHA256:
-        raise ValueError("Huge multiplayer requires the reviewed World-only engine plan.")
+def prove_huge_frame(frame: bytes, frame_sha256: str, engine_plan: bytes, *, world: bytes | None = None) -> dict:
+    """Verify the on-disk Frame and World preimages for the Huge multiplayer transition."""
+    digest = sha256(engine_plan).hexdigest()
+    if digest != WORLD_ONLY_ENGINE_PLAN_SHA256:
+        from .food_world_runtime import engine_plan_hash
+
+        if digest not in (engine_plan_hash(False), engine_plan_hash(True)) or world is None:
+            raise ValueError("Huge multiplayer requires a reviewed engine plan for its native profile.")
     if sha256(frame).hexdigest() != frame_sha256:
         raise ValueError("The Huge multiplayer Frame differs from its visibility pin.")
     image = PE(frame)
@@ -34,7 +38,14 @@ def prove_huge_frame(frame: bytes, frame_sha256: str, engine_plan: bytes) -> dic
         before = bytes.fromhex(row["before"])
         if image.bytes(row["file_offset"], len(before)) != before:
             raise ValueError("The Huge multiplayer Frame section layout differs.")
-    return {"frame_sha256": frame_sha256, "engine_plan_sha256": WORLD_ONLY_ENGINE_PLAN_SHA256,
+    if world is not None:
+        world_image = PE(world)
+        for row in plan["edits"]:
+            if row["module"] == "AnnoWelt.dll":
+                before = bytes.fromhex(row["before"])
+                if world_image.read(row["rva"], len(before)) != before:
+                    raise ValueError(f"The Huge multiplayer World preimage differs at 0x{row['rva']:X}.")
+    return {"frame_sha256": frame_sha256, "engine_plan_sha256": digest,
             "engine_edits": len(plan["edits"]), "frame_edits": len(edits)}
 
 

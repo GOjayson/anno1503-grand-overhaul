@@ -152,6 +152,29 @@ class LanFingerprintTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unverified native derivative"):
             lan_preflight.game_fingerprint(game, native_baselines=pins)
 
+    def test_managed_fingerprint_preserves_derivatives_and_checks_additional_inputs(self):
+        first, second = self.make_game("host"), self.make_game("guest")
+        archive = "Anlagen.addon"
+        asset = "WorldSettingsIslands/Nord/Harbor.scp"
+        stock, installed = b"reviewed original archive", b"Food and Culture archive"
+        with patch.dict(lan_preflight.STOCK_INPUTS, {archive: hashlib.sha256(stock).hexdigest()}):
+            first_hash = {}
+            for root in (first, second):
+                (root / archive).write_bytes(stock)
+                stock_identity = lan_preflight.game_fingerprint(root)
+                (root / archive).write_bytes(installed)
+                (root / asset).parent.mkdir(parents=True)
+                (root / asset).write_bytes(b"local derived gameplay asset")
+                pins = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in (archive, asset)}
+                with self.assertRaisesRegex(ValueError, "supported stock game inputs"):
+                    lan_preflight.game_fingerprint(root)
+                first_hash[root] = lan_preflight.game_fingerprint(root, installed_inputs=pins)
+                self.assertNotEqual(first_hash[root], stock_identity)
+            self.assertEqual(first_hash[first], first_hash[second])
+            (second / asset).write_bytes(b"unreviewed asset")
+            with self.assertRaisesRegex(ValueError, "installed multiplayer input has changed"):
+                lan_preflight.game_fingerprint(second, installed_inputs=pins)
+
     def test_cli_reports_unicode_names_in_legacy_terminal_encoding(self):
         name = "Captain \U0001f3dd"
         binary = io.BytesIO()

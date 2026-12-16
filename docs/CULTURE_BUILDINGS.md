@@ -1,23 +1,33 @@
-# Culture Buildings prototype
+# Culture Buildings
+
+Select **Culture Buildings** in [Windows Setup](INSTALLER.md) and choose
+**Start Anno**. For LAN play, enable the same features on both computers.
+Keep your matching game copy for saves that contain these buildings.
 
 **Ornaments → Cultural Buildings** opens ten submenus for Venetian, African,
 Moorish, Bedouin, Mongolian, Aztec, Inuit, Native American, Polynesian and Pirate
-architecture. The prototype offers 157 build choices, including 20 residence
-options and 137 decorations. It uses the Add-On single-player construction menu
-in the inspected 64-bit History Edition build.
+architecture. The menu offers 157 build choices, including 20 residence
+options and 137 decorations. Both classic and Add-On worlds use the same
+culture pages. Classic worlds, including classic LAN matches, have an empty
+slot before Cathedral and Flower bed. The selector fills that slot and keeps
+all existing choices. The Add-On selector remains at the end of Ornaments.
 
 Each culture has a working Pioneer residence that can advance through Settlers,
 Citizens and Merchants under the normal housing rules. A separate Aristocrat
 option uses the normal Aristocrat unlock. Some tiers share a façade. Other
 culture buildings, including markets and workshops, are decorative. Bridges,
 piers and culture pieces that require fishing or ice placement are outside the
-prototype.
+current selection.
 
 Every button has a thumbnail generated from the installed game’s corresponding
 sprite. A small gold diamond marks Aristocrat residences. The build generates
 the artwork locally from your own game files.
 
-## Build a separate test copy
+In a classic two-player LAN game, Venetian and African homes, two decorative
+markets and a standard house survived reload. The three households had 24
+residents in total. See [test coverage](BETA_011_VALIDATION.md) for limits.
+
+## Build a separate test copy from source
 
 Use a checkout of the repository on 64-bit Windows with Python 3.10 or newer and
 the supported Ubisoft Connect installation. From the repository checkout,
@@ -44,7 +54,7 @@ rules, including their city supply statistics fix variants. It applies the fix
 to the new Food On copy when needed.
 
 Close running Anno sessions, then start the copy through the regular Ubisoft
-Connect handoff. Use an Add-On single-player game to open the new submenus.
+Connect handoff. Open Ornaments in a classic or Add-On game.
 
 ```powershell
 python -m anno1503_overhaul.culture_buildings launch --copy "$cultureCopy"
@@ -55,9 +65,15 @@ copy. Use separate saves for each Food profile.
 
 ## Validation
 
-- Local builds of both Food profiles match the tested prototype archives, menus
-  and icon atlases. The palette, frame-size and catalogue tests use synthetic
-  fixtures and run without game files.
+- Both Food profiles rebuild with their reviewed file hashes. The palette,
+  frame-size, localized tooltip and catalogue tests run without game files.
+- To check native menu paths, set `ANNO_CULTURE_STOCK` and `ANNO_CULTURE_FOOD`
+  to the corresponding copy roots before Culture Buildings is applied. Run
+  `python -B -m unittest discover -s tests -p "test_culture*.py"` with Unicorn
+  available. The instruction tests exercise the classic and Add-On grids,
+  ten culture pages, native construction dispatch and return navigation in
+  one image per profile. They stub the three UI callbacks and do not simulate
+  LAN synchronization or building placement.
 - With Food Overhaul off, the Moorish Pioneer house filled to eight residents
   and survived save and reload with the minarets. The Moorish icons were also
   checked in-game after a restart.
@@ -66,5 +82,5 @@ copy. Use separate saves for each Food profile.
   cultures reloaded with occupied households.
 - In a bounded Food On replay, the city statistics fix let a previously failing
   save run past the reproduced exit and complete another save and reload. The
-  precise exit site and long-session behavior remain unverified. Multiplayer
-  and World Settings runtime activation are outside the tested scope.
+  precise exit site and long-session behavior remain unverified. These earlier
+  gameplay checks cover single-player.

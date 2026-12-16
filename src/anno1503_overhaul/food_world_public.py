@@ -60,13 +60,14 @@ def _native_host(stock_native, view, welt, *, city_statistics_guard=False):
     return images
 
 
-def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_statistics_guard=False):
+def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_statistics_guard=False,
+            culture_buildings=False):
     stock._bug_fix_manifest(bug_fixes_enabled)
     if type(city_statistics_guard) is not bool or (city_statistics_guard and not bug_fixes_enabled):
         raise common.PackageError('City statistics protection requires the selected Bug Fixes option.')
     combined._policy(city_statistics_guard=city_statistics_guard)
     host = native.expected_native_hashes(city_statistics_guard=True) if city_statistics_guard else native.HOST_SHA256
-    runtime_pin = native.runtime_hash(city_statistics_guard)
+    runtime_pin = native.runtime_hash(city_statistics_guard, culture_buildings=True) if culture_buildings else native.runtime_hash(city_statistics_guard)
     engine_pin = native.engine_plan_hash(city_statistics_guard)
     originals, source_proof = _originals(source)
     # Reconstruct the complete native host even during validation. This proves
@@ -116,6 +117,10 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
     bug_fixes = stock._bug_fix_recipe(files, source, bug_fixes_enabled)
     if bug_fixes is not None:
         spec['bug_fixes'] = bug_fixes
+    if culture_buildings:
+        from .culture_buildings.reviewed import file_policy
+        spec['culture_files'] = file_policy(True)
+        spec['native_sha256'] = dict(host, **{'View.dll': spec['culture_files']['View.dll']['after_sha256']})
     files['world/world_patch.json'] = common._encoded(spec)
     files['launcher/launcher_config.json'] = common._encoded(dict(
         version='1.0.0', profile=PROFILE, food_version=VERSION, food_enabled=True,
@@ -141,10 +146,13 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
     return files
 
 
-def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_guard=False):
+def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_guard=False, culture_buildings=False):
     result = combined._manifest(str(source), str(copy), files, bug_fixes_enabled=bug_fixes_enabled,
                                 city_statistics_guard=city_statistics_guard)
     result.pop('frozen_world_spec_sha256')
+    if culture_buildings:
+        result['culture_buildings'] = True
+        result['runtime_sha256'] = native.runtime_hash(city_statistics_guard, culture_buildings=True)
     spec = common._json(files['world/world_patch.json'], 'public combined specification')
     return dict(result, kind=KIND, public_beta_source=True, historical_private_inputs_used=False,
                 source_native_profile=spec['source_native_profile'], source_native_sha256=spec['source_native_sha256'],
@@ -161,11 +169,15 @@ def validate_public_food_world_package(path, source_game=None):
         raise common.PackageError('The public combined package belongs to another original game.')
     enabled = manifest.get('bug_fixes_enabled', False)
     city_statistics_guard = manifest.get('city_statistics_guard', False)
+    culture = manifest.get('culture_buildings', False)
+    if type(culture) is not bool:
+        raise common.PackageError('Invalid Culture Buildings selection.')
+    culture_options = {'culture_buildings': True} if culture else {}
     files = _recipe(source, copy, common._read(root, 'world/native/AnnoWorldSettings.dll'),
                     common._read(root, food.VIEW_PAYLOAD), common._read(root, food.WELT_PAYLOAD),
-                    bug_fixes_enabled=enabled, city_statistics_guard=city_statistics_guard)
+                    bug_fixes_enabled=enabled, city_statistics_guard=city_statistics_guard, **culture_options)
     expected = _manifest(source, copy, files, bug_fixes_enabled=enabled,
-                         city_statistics_guard=city_statistics_guard)
+                         city_statistics_guard=city_statistics_guard, **culture_options)
     if common._encoded(manifest) != common._encoded(expected):
         raise common.PackageError('Public combined metadata differs from its exact public-source recipe.')
     for name, value in files.items():
@@ -190,10 +202,11 @@ def validate_public_food_world_package(path, source_game=None):
 
 
 def prepare_public_food_world_package(output_dir, source_game, copy_game, *, compiler_path,
-                                      bug_fixes_enabled=False):
+                                      bug_fixes_enabled=False, culture_buildings=False):
     """Build one fresh closed package without reading any private input store."""
     stock._bug_fix_manifest(bug_fixes_enabled)
     combined._policy(city_statistics_guard=bug_fixes_enabled)
+    culture_options = {'culture_buildings': True} if culture_buildings else {}
     source, copy = stock._paths(str(common._checked_path(Path(source_game))),
                                str(common._checked_path(Path(copy_game), exists=False)))
     output = common._package_output(output_dir, source, copy, None)
@@ -215,10 +228,10 @@ def prepare_public_food_world_package(output_dir, source_game, copy_game, *, com
     report = native.build_public_food_world_runtime(workspace/'native-host', source, workspace/'assets', compiler,
         (ai, ai_proof), output=workspace/'runtime', source_proof={name:source_proof[name]
             for name in ('source_native_profile','source_native_sha256')},
-        city_statistics_guard=bug_fixes_enabled)
+        city_statistics_guard=bug_fixes_enabled, **culture_options)
     runtime_file = common._checked_path(Path(report['runtime_path']))
     files = _recipe(source, copy, common._read(runtime_file.parent, runtime_file.name), view, welt,
-                    bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=bug_fixes_enabled)
+                    bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=bug_fixes_enabled, **culture_options)
     files['manifest.json'] = common._encoded(_manifest(source, copy, files, bug_fixes_enabled=bug_fixes_enabled,
-                                                     city_statistics_guard=bug_fixes_enabled))
+                                                     city_statistics_guard=bug_fixes_enabled, **culture_options))
     return common._publish(files, output, source)

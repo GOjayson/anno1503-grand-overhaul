@@ -28,11 +28,16 @@ class BetaBundle(unittest.TestCase):
     def test_modular_release_requires_food_artwork_c_and_the_reviewed_world_source_closure(self):
         files = builder.public_inventory(ROOT)
         for name in ('src/anno1503_overhaul/native/food_household.c',
+                     'docs/CHANGELOG.md', 'docs/CULTURE_BUILDINGS.md', 'docs/MULTIPLAYER.md',
                      'src/anno1503_overhaul/ambient_sound_baselines.py',
                      'src/anno1503_overhaul/food_progression.py',
                      'src/anno1503_overhaul/food_world_package.py',
                      'src/anno1503_overhaul/food_world_public.py',
                      'src/anno1503_overhaul/food_world_public_ai.py',
+                     'src/anno1503_overhaul/multiplayer_save_paths.py',
+                     'src/anno1503_overhaul/multiplayer_saved_game.py',
+                     'src/anno1503_overhaul/native/multiplayer_menu/menu_save_profile.h',
+                     'src/anno1503_overhaul/native/multiplayer_menu/menu_saved_game.h',
                      'legacy/food_overhaul/assets/potatoes_icon.json',
                      'legacy/world_settings/developer/source/engine_resume/ai_food/make_market_candidate.py',
                      'legacy/world_settings/developer/source/runtime_dev3/compiled_hooks.c'):
@@ -52,13 +57,20 @@ class BetaBundle(unittest.TestCase):
         from anno1503_overhaul.world_options import VERSION as world_version
         files = {'fixture.py': 'a' * 64}
         index = builder.release_index(files)
-        self.assertEqual(index['version'], '0.10.0-beta.1')
+        from anno1503_overhaul import __version__
+        from anno1503_overhaul.features import default_catalog
+        self.assertEqual(index['version'], '0.11.0-beta.1')
+        self.assertEqual(index['version'].replace('-beta.', 'b'), __version__)
+        self.assertIn(f'version = "{__version__}"', (ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
+        self.assertCountEqual(index['available_features'], [
+            f.id for f in default_catalog().features if f.available
+        ])
         self.assertEqual(index['feature_versions'], dict(food_overhaul=food_version,
             bug_fixes=fixes_version, world_settings=world_version))
         self.assertIs(index['files'], files)
         self.assertFalse(index['game_files_distributed'])
         self.assertTrue(index['food_requires_new_world'])
-        self.assertEqual(builder.release_index(files, version='0.10.0-beta.2')['version'], '0.10.0-beta.2')
+        self.assertEqual(builder.release_index(files, version='0.11.0-beta.2')['version'], '0.11.0-beta.2')
         for value in (None, 10, '../release', '0.10.0', '0.10.0-beta.0'):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'release version'):
                 builder.release_index(files, version=value)
@@ -133,15 +145,16 @@ class BetaBundle(unittest.TestCase):
                 'pyinstaller':Distribution(root / 'user-site', 'pyinstaller', '6.16.0', 'COPYING.txt', b'GPL terms\nBootloader Exception\n'),
                 'pefile':Distribution(root / 'pefile-site', 'pefile', '2024.8.26', 'LICENSE', b'MIT terms\n'),
                 'capstone':Distribution(root / 'capstone-site', 'capstone', '5.0.9', 'LICENSE.TXT', b'BSD terms\n'),
+                'pillow':Distribution(root / 'pillow-site', 'pillow', '13.0.0', 'LICENSE', b'MIT-CMU terms\n'),
             }
             report = builder._license_copy(bundle, root / 'dependencies', python_root=python,
                 compiler_root=compiler, distribution_resolver=packages.__getitem__)
             value = json.loads((bundle / 'licenses/third-party-manifest.json').read_bytes())
-            self.assertEqual(len(value['components']), 6)
+            self.assertEqual(len(value['components']), 7)
             self.assertEqual(report['manifest_sha256'], builder.sha(bundle / 'licenses/third-party-manifest.json'))
             names = {n for item in value['components'] for n in item['license_files']}
             self.assertEqual(names, {'licenses/Python.txt', 'licenses/PyInstaller.txt', 'licenses/pefile.txt',
-                                     'licenses/Capstone.txt', 'licenses/TclTk.txt', 'licenses/Zig.txt'})
+                                     'licenses/Capstone.txt', 'licenses/Pillow.txt', 'licenses/TclTk.txt', 'licenses/Zig.txt'})
             for item in value['components']:
                 for name, digest in item['license_files'].items():
                     self.assertEqual(hashlib.sha256((bundle / name).read_bytes()).hexdigest(), digest)

@@ -27,6 +27,7 @@ PINNED_RUNTIMES = {
     'world-only': '9a55e5bd6450bee84043f3dfe977defbc40fda10fd7ef9bae7422a964d08f362',
     'food-world': 'a73a048002265774a1007a621822e230981819f19c391c646857ea23739291b8',
 }
+CULTURE_WORLD_RUNTIME_SHA256 = '59dd69eb07345a9f4f2a52b7abaeb811ab5f6986390171eac94fab87ee850fe5'
 PINNED_GENERATOR = 'ws6-eb699b0c8b3d23da9c9d3e197e8ad0e2b961562bc51e83d0ef3ad8b03a567a1c'
 REQUIRED_EXPORTS = old.REQUIRED_EXPORTS | {'WorldSettingsSettingsSize', 'WorldSettingsBuildPlan',
     'WorldSettingsPlanCount', 'WorldSettingsPlanIsland', 'WorldSettingsStartingIslandEligible',
@@ -188,21 +189,60 @@ def _public_runtime_inputs(input_root):
     return dict(verified=verified, activity_inputs=(values, proof))
 
 
-def build_public_options_runtime(input_root, *, output, require_reviewed=True):
+def public_runtime_hash(*, culture_buildings=False):
+    return CULTURE_WORLD_RUNTIME_SHA256 if culture_buildings else PINNED_RUNTIMES['world-only']
+
+
+def _culture_visibility(files, proof, game, *, food_overhaul):
+    from .culture_buildings.compose import derive_view
+    from .food_household import HOOKS as food_view_hooks, HOUSE_VTABLE
+    from .world_options import replace
+
+    name = 'View.dll'
+    base = checked_path(game / name).read_bytes()
+    derived = derive_view(base, food_overhaul=food_overhaul)
+    prior = proof['visibility_runtime_module_pins']
+    if _sha(base) != prior[name]:
+        raise old.RuntimeBuildError('The original World Settings View pin differs.')
+    pins = {**prior, name: _sha(derived)}
+    native_images = {module: checked_path(game / module).read_bytes()
+                     for row in IMPORT_HOOKS for module in (row[0], row[2]) if module != name}
+    imports = verify_import_visibility_preimages({**native_images, name: derived}, pins)
+    prior_imports = proof['visibility_import_dispatch']
+    if imports['import_dispatch_preimages'] != prior_imports['import_dispatch_preimages']:
+        raise old.RuntimeBuildError('Culture Buildings changed a World Settings native import.')
+    if food_overhaul:
+        initial, composed = old.PE(base), old.PE(derived)
+        if (not initial.function_table() <= composed.function_table()
+                or any(initial.read(HOUSE_VTABLE + slot, 8) != composed.read(HOUSE_VTABLE + slot, 8)
+                       for slot in food_view_hooks)):
+            raise old.RuntimeBuildError('Culture Buildings changed a Food household hook or unwind entry.')
+
+    pin_header = 'developer/source/engine_resume/ai_loader/visibility_native_pins.h'
+    files[pin_header] = replace(files[pin_header], old._c_digest(prior[name]), old._c_digest(pins[name]),
+                                'reviewed Culture Buildings View fingerprint')
+    proof['visibility_runtime_module_pins'] = pins
+    proof['visibility_import_dispatch'] = imports
+    proof['culture_view_coexistence'] = dict(base_sha256=prior[name], composed_sha256=pins[name],
+        preserved_visibility_import=True, preserved_food_household=True if food_overhaul else None)
+
+
+def build_public_options_runtime(input_root, *, output, require_reviewed=True, culture_buildings=False):
     """Compile the World-only beta from freshly reconstructed public inputs.
 
     No historical local runtime, Food AI or frozen private package is opened.
     The default accepts only the currently reviewed generator/runtime pair;
     maintainers may create an uninstalled candidate before reviewing its pin.
     """
-    if type(require_reviewed) is not bool:
-        raise old.RuntimeBuildError('Choose an explicit reviewed-runtime policy.')
+    if type(require_reviewed) is not bool or type(culture_buildings) is not bool:
+        raise old.RuntimeBuildError('Choose an explicit reviewed-runtime and Culture Buildings policy.')
     if require_reviewed and generator_id() != PINNED_GENERATOR:
         raise old.RuntimeBuildError('Public beta generator source changed after runtime review; nothing was compiled.')
     inputs = _public_runtime_inputs(checked_path(input_root))
     verified = inputs['verified']
     game = verified.get('native_host_root', verified['source_game'])
-    report = _build_options_runtime('world-only', game, output=output, _public_inputs=inputs)
+    variant = {'_culture_buildings': True} if culture_buildings else {}
+    report = _build_options_runtime('world-only', game, output=output, _public_inputs=inputs, **variant)
     if require_reviewed and (not report['matches_reviewed_runtime'] or report['generator_id'] != PINNED_GENERATOR):
         raise old.RuntimeBuildError('The public beta candidate differs from the reviewed runtime; nothing was installed.')
     return report
@@ -211,8 +251,9 @@ def build_public_options_runtime(input_root, *, output, require_reviewed=True):
 def build_multiplayer_options_runtime(input_root, *, output, visibility_pins=None,
                                       allow_huge_planning=False, huge_engine_frame=None, allow_stock_ai=False,
                                       disaster_engine_world=None, allow_populated_factions=False, allow_populated_cultures=False,
-                                      allow_peaceful_ai=False, allow_faction_activity=False):
-    """Compile the opt-in native World Settings chooser for standalone multiplayer."""
+                                      allow_peaceful_ai=False, allow_faction_activity=False,
+                                      food_world_image=None):
+    """Compile the World Settings chooser for an independently staged multiplayer launch mode."""
     if type(allow_huge_planning) is not bool:
         raise old.RuntimeBuildError("Choose an explicit offline Huge world planning policy.")
     if type(allow_stock_ai) is not bool:
@@ -230,6 +271,10 @@ def build_multiplayer_options_runtime(input_root, *, output, visibility_pins=Non
         raise old.RuntimeBuildError("Huge multiplayer requires the reviewed chooser and all native visibility pins.")
     if disaster_engine_world is not None and not (visibility_pins and visibility_pins.get("world_sha256")):
         raise old.RuntimeBuildError("Multiplayer disaster options require the exact derived World image.")
+    if food_world_image is not None and (
+            not isinstance(food_world_image, bytes)
+            or huge_engine_frame is None or disaster_engine_world is None):
+        raise old.RuntimeBuildError("The Food multiplayer engine requires separately verified Frame and World inputs.")
     if generator_id() != PINNED_GENERATOR:
         raise old.RuntimeBuildError('The base World Settings generator differs from its reviewed source.')
     inputs = _public_runtime_inputs(checked_path(input_root))
@@ -244,17 +289,28 @@ def build_multiplayer_options_runtime(input_root, *, output, visibility_pins=Non
                                   _multiplayer_populated_factions=allow_populated_factions,
                                   _multiplayer_populated_cultures=allow_populated_cultures,
                                   _multiplayer_peaceful_ai=allow_peaceful_ai,
-                                  _multiplayer_faction_activity=allow_faction_activity)
+                                  _multiplayer_faction_activity=allow_faction_activity,
+                                  _multiplayer_food_world=food_world_image)
 
 
 def _build_options_runtime(profile, game, tools=None, *, output=None, publish=False, _public_inputs=None,
                            _food06_profile=False, _food06_asset_source=None, _food06_asset_root=None,
-                           city_statistics_guard=False,
+                           city_statistics_guard=False, _culture_buildings=False,
                            _multiplayer_preview=False, _multiplayer_visibility_pins=None,
                            _multiplayer_huge_planning=False, _multiplayer_huge_engine_frame=None,
                            _multiplayer_stock_ai=False, _multiplayer_disaster_world=None,
                            _multiplayer_populated_factions=False, _multiplayer_populated_cultures=False,
-                           _multiplayer_peaceful_ai=False, _multiplayer_faction_activity=False):
+                           _multiplayer_peaceful_ai=False, _multiplayer_faction_activity=False,
+                           _multiplayer_food_world=None, _unified_host=None):
+    unified = _unified_host is not None
+    if unified and (not _multiplayer_preview or _public_inputs is None or publish
+                    or _multiplayer_food_world is not None or not _multiplayer_visibility_pins
+                    or _multiplayer_huge_engine_frame is None or _multiplayer_disaster_world is None
+                    or not _multiplayer_peaceful_ai or not _multiplayer_faction_activity):
+        raise old.RuntimeBuildError('A shared World Settings build needs the complete verified game profile.')
+    if type(_culture_buildings) is not bool or (
+            _culture_buildings and (_public_inputs is None or publish or (_multiplayer_preview and not unified))):
+        raise old.RuntimeBuildError('Choose the explicit public single-player Culture Buildings variant.')
     if type(_food06_profile) is not bool or type(city_statistics_guard) is not bool:
         raise old.RuntimeBuildError('Choose an explicit native runtime profile.')
     if _multiplayer_visibility_pins is not None and not _multiplayer_preview:
@@ -272,17 +328,21 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
     if _multiplayer_huge_engine_frame is not None and not (
             _multiplayer_preview and _multiplayer_huge_planning and _multiplayer_visibility_pins):
         raise old.RuntimeBuildError("Select a separate multiplayer Huge runtime with its exact Frame.")
-    if _multiplayer_preview and (_public_inputs is None or profile != 'world-only' or publish or _food06_profile):
+    if _multiplayer_preview and not unified and (_public_inputs is None or profile != 'world-only' or publish or _food06_profile):
         raise old.RuntimeBuildError('The multiplayer chooser requires its own uninstalled World-only build.')
     if _food06_profile:
         from .food_world_runtime import PROFILE, derive_sources as food06_sources, runtime_hash
         if profile != PROFILE or publish:
             raise old.RuntimeBuildError('Food 0.6 uses its separate candidate build and review route.')
-        expected_runtime = runtime_hash(city_statistics_guard)
+        expected_runtime = runtime_hash(city_statistics_guard, culture_buildings=_culture_buildings)
     elif _food06_asset_source is not None or _food06_asset_root is not None:
         raise old.RuntimeBuildError('Food 0.6 asset inputs belong only to its separate native profile.')
     elif city_statistics_guard:
         raise old.RuntimeBuildError('The city statistics guard belongs only to the Food 0.6 native profile.')
+    if not _food06_profile:
+        if profile not in PINNED_RUNTIMES:
+            raise old.RuntimeBuildError('Choose the stock World-only or Food + World native profile.')
+        expected_runtime = public_runtime_hash(culture_buildings=True) if _culture_buildings else PINNED_RUNTIMES[profile]
     if os.name != 'nt':
         raise old.RuntimeBuildError('Native compilation requires 64-bit Windows and the reviewed Zig toolchain.')
     repo, game = checked_path(old.ROOT), checked_path(game)
@@ -323,8 +383,19 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
                 activity_inputs=_public_inputs['activity_inputs'])
         proof['public_beta_inputs'] = verified['manifest']
         zig = checked_path(verified['compiler_path'])
+    if _culture_buildings:
+        _culture_visibility(files, proof, game, food_overhaul=_food06_profile)
+    if unified:
+        from .unified_world import bind_unified_host, runtime_pin
+        expected_runtime = runtime_pin(_food06_profile, city_statistics_guard, _culture_buildings)
+        bind_unified_host(files, proof, original[old.BLOBS], _unified_host)
     required_exports = REQUIRED_EXPORTS
     if _multiplayer_preview:
+        if _multiplayer_food_world is not None:
+            from .food_world_runtime import derive_engine_header, derive_engine_plan
+
+            files[old.ENGINE_PLAN] = derive_engine_plan(_multiplayer_food_world, original[old.ENGINE_PLAN])
+            files[old.ENGINE_HEADER] = derive_engine_header(original[old.ENGINE_HEADER])
         from .world_settings_multiplayer_native import (
             BUILD_EXPORT, BUILD_STARTS_EXPORT, PREVIEW_EXPORT, PREVIEW_PRESETS_EXPORT, PREVIEW_STARTS_EXPORT,
             CULTURE_CAPACITY_EXPORT, FACTION_FREQUENCY_EXPORT, FACTION_MASK_EXPORT, STOCK_AI_CAPACITY_EXPORT,
@@ -377,9 +448,16 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
             frame = checked_path(_multiplayer_huge_engine_frame).read_bytes()
             proof["multiplayer_huge_engine"] = prove_huge_frame(
                 frame, _multiplayer_visibility_pins["frame_sha256"], files[old.ENGINE_PLAN],
+                world=world if _multiplayer_disaster_world is not None else None,
             )
             apply_huge_engine(files)
             required_exports |= {CLEAR_EXPORT, PREPARE_EXPORT}
+        if unified:
+            from .unified_scene import apply_unified_scene
+            from .unified_visibility import apply_unified_visibility
+            apply_unified_visibility(files)
+            apply_unified_scene(files)
+            required_exports |= {'WorldSettingsEnterMultiplayerMenu', 'WorldSettingsCreateScene'}
     compiler_options = ({'creationflags':subprocess.CREATE_NO_WINDOW}
                         if _public_inputs is not None and os.name == 'nt' else {})
     version = subprocess.check_output([str(zig), 'version'], text=True, **compiler_options).strip()
@@ -424,7 +502,7 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
                   toolchain_version=version, game_executed=False, installed=False,
                   game_files_modified=False, output_root=str(output))
     if _multiplayer_preview:
-        report['runtime_variant'] = 'world-settings-multiplayer-preview'
+        report['runtime_variant'] = 'world-settings-unified' if unified else 'world-settings-multiplayer-preview'
     if _multiplayer_huge_planning:
         report['multiplayer_huge_planning'] = True
     (output / 'SOURCE_PROOF.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
@@ -438,6 +516,7 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
         environment[key] = str(directory)
     runtime = working / 'AnnoWorldSettings.dll'
     command = [str(zig), 'cc', '-target', 'x86_64-windows-gnu', '-shared', '-O2', '-Wall', '-Wextra', '-Werror',
+               *(['-DWS_UNIFIED_WORLD'] if unified else []),
                '-I', str(working), '-o', str(runtime), *[str(stage / name) for name in UNITS],
                '-lbcrypt', '-luser32', '-lgdi32', '-lkernel32']
     result = subprocess.run(command, cwd=working, env=environment, stdout=subprocess.PIPE,
@@ -457,8 +536,7 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
     exports = parser.exports(normalized, required_exports)
     report.update(built=True, runtime_path=str(runtime), runtime_sha256=_sha(normalized),
                   normalized_metadata=metadata, exports=exports,
-                  matches_reviewed_runtime=_sha(normalized) == (expected_runtime if _food06_profile
-                                                               else PINNED_RUNTIMES[profile]))
+                  matches_reviewed_runtime=_sha(normalized) == expected_runtime)
     (output / 'BUILD_RESULT.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     if publish:
         if not report['matches_reviewed_runtime'] or generation != PINNED_GENERATOR:

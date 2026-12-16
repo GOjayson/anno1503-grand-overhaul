@@ -1,10 +1,14 @@
+from hashlib import sha256
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from anno1503_overhaul import multiplayer_menu_entry as entry
+from anno1503_overhaul import legacy_adapter, multiplayer_menu_entry as entry
+from anno1503_overhaul.filesystem import COPY_MARKER, atomic_json
+from anno1503_overhaul.installer import INSTALL_RECORD
 from anno1503_overhaul.lan_room import LanRoomError
 from anno1503_overhaul.multiplayer_menu_frame import MENU_CALLBACKS, callback_load
 from anno1503_overhaul.multiplayer_menu_world import WORLD_MARKER
@@ -71,6 +75,80 @@ class MultiplayerMenuEntryTests(unittest.TestCase):
                 self.assertEqual(first, second)
                 self.assertEqual(fingerprints[0], fingerprints[1])
                 runtime.assert_not_called()
+
+    def test_managed_worker_checks_combined_profile_and_journal_before_pairing(self):
+        base = entry._REQUEST.pack(1, 42, 99, 101, 102, b"", b"", b"10.10.0.1", 0, 0, 0, 0, b"")
+        preview = entry._REQUEST.pack(1, 42, 99, 101, 102, b"", b"", b"10.10.0.1", 1, 1, 0, 0, b"")
+        exe, stock, compiled, companion = (b"test exe", b"retail Display", b"multiplayer Display", b"World runtime")
+        display_name = "AnnoDisplay.dll"
+        locale_path = "Languages/Nl/Samples/cattle.wav"
+        flags = dict.fromkeys(entry._FEATURES, True)
+        config = dict(schema=1, features=flags, pins={display_name: sha256(compiled).hexdigest()},
+                      world_pin=sha256(companion).hexdigest(), faction_ai_pins=None,
+                      **dict.fromkeys(entry._WORLD_OPTIONS, False))
+        config_data = json.dumps(config, sort_keys=True).encode("ascii")
+
+        def pair(*args, game_fingerprint, **kwargs):
+            self.assertEqual(len(game_fingerprint()), 64)
+            return SimpleNamespace(native_plan=lambda **_: bytes(entry.NATIVE_PLAN_SIZE))
+
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            game, original = root / "managed", root / "original"
+            game.mkdir()
+            original.mkdir()
+            for folder in (game, original):
+                (folder / "Anno1503.exe").write_bytes(exe)
+            (game / display_name).write_bytes(stock)
+            atomic_json(game / COPY_MARKER, dict(
+                schema=1, managed_copy=True, copy_root=str(game), source_root=str(original),
+                source_exe_sha256=sha256(exe).hexdigest(), phase="installed",
+            ))
+            record = dict(schema=1, copy_root=str(game), source_root=str(original), baseline="vanilla",
+                          status="installed", launch_mode="multiplayer", profile={"features": flags},
+                          food_version="0.6.0-dev.1", bug_fixes_version="1.2",
+                          multiplayer={"schema": 1, "profile_sha256": sha256(config_data).hexdigest()})
+            atomic_json(game / INSTALL_RECORD, record)
+            edit = legacy_adapter._transactions().Edit
+            legacy_adapter.install_prepared(game, None, "vanilla", additional_edits=(
+                edit(display_name, stock, compiled, len(stock), None),
+                edit(entry.MANAGED_CONFIG, None, config_data, None, None),
+                edit(entry.WORLD_RUNTIME, None, companion, None, None),
+                edit(locale_path, None, b"language-specific sound", None, None),
+            ))
+            options, config_digest = entry._managed_config(game)
+            with (
+                patch.object(entry, "_owner"),
+                patch.dict(entry._STOCK_ORIGINALS, {display_name.casefold(): sha256(stock).hexdigest()}, clear=True),
+                patch.object(entry, "game_fingerprint", return_value="3" * 64) as fingerprint,
+                patch.object(entry, "load_player", return_value=object()),
+                patch.object(entry, "pair_menu_request", side_effect=pair) as pairing,
+                patch.object(entry, "select_world", return_value=None) as chooser,
+            ):
+                reply = entry._handle(base, game, **options, config_digest=config_digest, runtime_id="release")
+                self.assertEqual(entry._REPLY.unpack(reply)[0], 0)
+                self.assertEqual(set(fingerprint.call_args.kwargs["installed_inputs"]),
+                                 {display_name, entry.MANAGED_CONFIG, entry.WORLD_RUNTIME})
+                record["launch_mode"] = "unified"
+                atomic_json(game / INSTALL_RECORD, record)
+                with self.assertRaisesRegex(LanRoomError, "Install Multiplayer"):
+                    entry._handle(preview, game, **options, config_digest=config_digest, runtime_id="release")
+                chooser.assert_not_called()
+                record["multiplayer"]["unified_world"] = True
+                atomic_json(game / INSTALL_RECORD, record)
+                entry._handle(preview, game, **options, config_digest=config_digest, runtime_id="release")
+                chooser.assert_called_once_with(game, config["world_pin"], 102, installed=True)
+                with self.assertRaisesRegex(LanRoomError, "configuration has changed"):
+                    entry._handle(preview, game, **options, config_digest="0" * 64, runtime_id="release")
+                flags["culture_buildings"] = False
+                atomic_json(game / INSTALL_RECORD, record)
+                with self.assertRaisesRegex(LanRoomError, "installed submod selections"):
+                    entry._handle(preview, game, **options, config_digest=config_digest, runtime_id="release")
+                record["launch_mode"] = "singleplayer"
+                atomic_json(game / INSTALL_RECORD, record)
+                with self.assertRaisesRegex(LanRoomError, "Install Multiplayer"):
+                    entry._handle(preview, game, **options, config_digest=config_digest, runtime_id="release")
+                pairing.assert_called_once()
 
     def test_custom_map_requires_install_selection_before_opening_the_companion(self):
         request = entry._REQUEST.pack(1, 42, 99, 101, 102, b"", b"", b"10.10.0.1", 1, 1, 0, 0, b"")

@@ -3,7 +3,7 @@ enum { LAN_HOST = 1, LAN_JOIN, INTERNET_HOST, INTERNET_JOIN };
 enum { MENU_ROLE = 101, MENU_NAME, MENU_ADDRESS_LABEL, MENU_ADDRESS, MENU_BIND_LABEL, MENU_BIND, MENU_STATUS,
        MENU_WORLD, MENU_BASE, MENU_JOIN_WORLD, MENU_COOP, MENU_PLAYER_COUNT };
 enum { MENU_PREVIEW_BYTES = 6016 };
-enum { MENU_POLL = 1 };
+enum { MENU_POLL = 1, MENU_PREVIEW_TIMEOUT = 600000 };
 
 typedef struct {
     uint32_t action, pid;
@@ -54,18 +54,39 @@ static void close_menu_worker(MenuDialog *menu)
 
 static bool start_menu_worker(MenuDialog *menu, const MenuRequest *request)
 {
-    static const WCHAR worker[] = L"AnnoGrandMenuWorker.exe";
     WCHAR directory[MAX_PATH], application[MAX_PATH];
+#ifdef ANNO_MANAGED_MENU_WORKER
+    static const WCHAR worker[] = L"\\OverhaulWorker.exe";
+    static const WCHAR worker_option[] = L" --multiplayer-menu-worker";
+    WCHAR command[MAX_PATH + ARRAYSIZE(worker_option) + 2];
+#else
+    static const WCHAR worker[] = L"AnnoGrandMenuWorker.exe";
+    LPWSTR command = NULL;
+#endif
     DWORD length = GetModuleFileNameW(NULL, directory, ARRAYSIZE(directory));
     if (!length || length >= ARRAYSIZE(directory))
         return false;
     while (length && directory[length - 1] != L'\\')
         --length;
-    if (!length || length + ARRAYSIZE(worker) > ARRAYSIZE(application))
+    if (!length)
         return false;
     directory[length] = 0;
+#ifdef ANNO_MANAGED_MENU_WORKER
+    DWORD worker_length = GetEnvironmentVariableW(L"ANNO_GRAND_MENU_WORKER", application, ARRAYSIZE(application));
+    if (worker_length >= ARRAYSIZE(application) || worker_length < ARRAYSIZE(worker) + 2 ||
+        application[1] != L':' || application[2] != L'\\' || wcschr(application, L'"') ||
+        _wcsicmp(application + worker_length - (ARRAYSIZE(worker) - 1), worker))
+        return false;
+    command[0] = L'"';
+    memcpy(command + 1, application, worker_length * sizeof(WCHAR));
+    command[worker_length + 1] = L'"';
+    memcpy(command + worker_length + 2, worker_option, sizeof worker_option);
+#else
+    if (length + ARRAYSIZE(worker) > ARRAYSIZE(application))
+        return false;
     memcpy(application, directory, length * sizeof(WCHAR));
     memcpy(application + length, worker, sizeof worker);
+#endif
     HANDLE image = CreateFileW(application, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
                                FILE_FLAG_OPEN_REPARSE_POINT, NULL);
     if (image == INVALID_HANDLE_VALUE)
@@ -98,7 +119,7 @@ static bool start_menu_worker(MenuDialog *menu, const MenuRequest *request)
         startup.StartupInfo.hStdError = errors;
         started = attribute_initialized && UpdateProcThreadAttribute(startup.lpAttributeList, 0,
             PROC_THREAD_ATTRIBUTE_HANDLE_LIST, children, sizeof children, NULL, NULL) &&
-            CreateProcessW(application, NULL, NULL, NULL, TRUE, EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW,
+            CreateProcessW(application, command, NULL, NULL, TRUE, EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW,
                            NULL, directory, &startup.StartupInfo, &process);
     }
     if (attribute_initialized)
@@ -246,7 +267,7 @@ static void menu_submit(HWND window, MenuDialog *menu, bool previewing)
     menu->wants_world = request.use_world;
     menu->wants_co_op = co_op;
     menu->wants_player_count = count;
-    menu->deadline = GetTickCount64() + (previewing ? 600000 : count > 2u ? 200000 : 90000);
+    menu->deadline = GetTickCount64() + (previewing ? MENU_PREVIEW_TIMEOUT : count > 2u ? 200000 : 90000);
     menu_busy(window, true);
     SetDlgItemTextW(window, MENU_STATUS, previewing ? L"Opening World Settings…" :
         count > 2u ? L"Waiting for all players to pair…" :
@@ -259,14 +280,25 @@ static void menu_poll(HWND window, MenuDialog *menu)
     DWORD available = 0, received = 0;
     const bool running = WaitForSingleObject(menu->worker, 0) == WAIT_TIMEOUT;
     const bool open = PeekNamedPipe(menu->results, NULL, 0, NULL, &available, NULL);
-    if (running && open && available < sizeof reply && GetTickCount64() < menu->deadline)
-        return;
+    if (running && open && available < sizeof reply) {
+        const ULONGLONG now = GetTickCount64();
+        /* World Settings disables its modal owner for the duration of editing.
+           Bound worker startup and handoff, but never time out the player's edits. */
+        if (menu->previewing && !IsWindowEnabled(window))
+            menu->deadline = now + MENU_PREVIEW_TIMEOUT;
+        if (now < menu->deadline)
+            return;
+    }
     const bool complete = open && available == sizeof reply &&
         ReadFile(menu->results, &reply, sizeof reply, &received, NULL) && received == sizeof reply;
     const unsigned action = menu_action(window, menu);
     const unsigned expected = menu_hosting(action) ? TRIAL_HOST : TRIAL_GUEST;
     KillTimer(window, MENU_POLL);
     close_menu_worker(menu);
+    /* A failed editor can exit before restoring its owner. menu_busy only
+       updates child controls. Leave the underlying Anno window modal. */
+    if (menu->previewing && !IsWindowEnabled(window))
+        EnableWindow(window, TRUE);
     if (complete && menu->previewing && (reply.status == 2 ||
             (reply.status == 0 && reply.preview_size == MENU_PREVIEW_BYTES))) {
         if (reply.status == 0) {
@@ -295,6 +327,10 @@ static void menu_poll(HWND window, MenuDialog *menu)
     if (complete && reply.status == 1 && reply.message[0] &&
         MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, reply.message, -1, message, ARRAYSIZE(message)))
         SetDlgItemTextW(window, MENU_STATUS, message);
+    else if (menu->previewing)
+        SetDlgItemTextW(window, MENU_STATUS, menu->has_preview ?
+            L"World Settings did not return a map. The previous map is still selected." :
+            L"World Settings did not return a map. Open World Settings to try again.");
     else
         SetDlgItemTextW(window, MENU_STATUS, L"No compatible player connected. Try again.");
 }
@@ -424,6 +460,15 @@ static void open_multiplayer_menu(unsigned char *selector, unsigned action)
     active = true;
     menu_set_plan(NULL);
     menu_clear_world();
+#ifdef WS_UNIFIED_WORLD
+    if (!menu_enter_multiplayer()) {
+        MessageBoxW(owner, L"World Settings could not confirm that the previous world has closed. "
+                    L"Return to the main menu before starting multiplayer.",
+                    L"World Settings", MB_OK | MB_ICONERROR);
+        active = false;
+        return;
+    }
+#endif
     const INT_PTR selected = DialogBoxIndirectParamW(GetModuleHandleW(NULL), &definition.dialog,
         owner, multiplayer_dialog, (LPARAM)&menu);
     if (selected == IDOK && menu_selector(frame, selector, owner)) {

@@ -29,7 +29,9 @@ FORBIDDEN = {'.dll', '.exe', '.scp', '.sze', '.sav', '.dmp', '.dat', '.zip', '.7
              '.pyc', '.pyo', '.pdb', '.obj', '.o', '.a', '.lib', '.key', '.pem', '.pfx',
              '.wav', '.ogg', '.mp3', '.flac', '.tex', '.gfx', '.addon', '.classic'}
 RELEASE_KIND = 'anno1503-public-beta-release-files'
-RELEASE_VERSION = '0.10.0-beta.1'
+RELEASE_VERSION = '0.11.0-beta.1'
+# Only the separately versioned recipes have independent numbers.
+BUNDLED_FEATURES = ('world_settings', 'food_overhaul', 'bug_fixes', 'culture_buildings', 'lan_multiplayer')
 FEATURE_VERSIONS = {'world_settings': '0.9.0-beta.1', 'food_overhaul': '0.6.0-dev.1',
                     'bug_fixes': '1.2'}
 _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in (
@@ -40,12 +42,23 @@ _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in
     'food_world_policy', 'food_world_runtime', 'food_world_public', 'food_world_public_ai',
     'food_launch', 'ambient_sound', 'city_statistics',
     'ambient_sound_baselines', 'bug_fixes', 'bug_fixes_launch',
+    'install_overlays', 'multiplayer_recipe', 'multiplayer_menu_entry',
+    'multiplayer_native_images', 'multiplayer_save_paths', 'multiplayer_saved_game',
+    'unified_world', 'unified_scene', 'unified_visibility', 'unified_launch',
 ))
 _REQUIRED_SOURCES = _MODULAR_SOURCES | {
     'src/anno1503_overhaul/native/food_household.c',
+    'src/anno1503_overhaul/native/multiplayer_menu/multiplayer_adapter.c',
+    *('src/anno1503_overhaul/native/multiplayer_menu/' + name + '.h' for name in (
+        'menu_factory_types', 'menu_factory_route', 'menu_shared_scene', 'unified_scene', 'unified_menu_boundary',
+        'menu_save_profile', 'menu_saved_game', 'lobby_start', 'menu_session_settings')),
+    'src/anno1503_overhaul/native/world_settings_multiplayer/unified_session.inc',
+    'src/anno1503_overhaul/culture_buildings/compose.py',
+    'src/anno1503_overhaul/culture_buildings/reviewed.py',
     'tools/beta_entry.py', 'provenance/legacy_import.json', 'README.md',
     'LICENSE', 'CODE_OF_CONDUCT.md',
     'docs/INSTALLER.md', 'docs/FOOD_OVERHAUL.md', 'docs/THIRD_PARTY_NOTICES.md',
+    'docs/CHANGELOG.md', 'docs/CULTURE_BUILDINGS.md', 'docs/MULTIPLAYER.md',
     'legacy/food_overhaul/food_patch.json', 'legacy/food_overhaul/assets/ARTWORK.txt',
     *('legacy/food_overhaul/assets/' + name + '_icon.json'
       for name in ('fish', 'game_meat', 'potatoes', 'bread', 'butcher_meat')),
@@ -140,7 +153,7 @@ def release_index(public, *, version=RELEASE_VERSION):
     if not isinstance(version, str) or re.fullmatch(r'\d+\.\d+\.\d+-beta\.[1-9]\d*', version) is None:
         raise ValueError('Choose an explicit beta release version.')
     return dict(schema_version=1, kind=RELEASE_KIND, version=version,
-                feature_versions=dict(FEATURE_VERSIONS), files=public,
+                available_features=list(BUNDLED_FEATURES), feature_versions=dict(FEATURE_VERSIONS), files=public,
                 game_files_distributed=False, food_requires_new_world=True)
 
 
@@ -183,9 +196,10 @@ import sys
 sys.path.insert(0,{str(dependency_root)!r})
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 cap_data,cap_bins,cap_hidden=collect_all('capstone')
+pil_data,pil_bins,pil_hidden=collect_all('PIL')
 a=Analysis([{str(entry)!r}],pathex=[{str(source)!r},{str(dependency_root)!r}],
- binaries=cap_bins,datas=cap_data,
- hiddenimports=collect_submodules('anno1503_overhaul')+cap_hidden+{external!r}+['pefile','tkinter','tkinter.ttk','tkinter.filedialog','tkinter.messagebox'],
+ binaries=cap_bins+pil_bins,datas=cap_data+pil_data,
+ hiddenimports=collect_submodules('anno1503_overhaul')+cap_hidden+pil_hidden+{external!r}+['pefile','tkinter','tkinter.ttk','tkinter.filedialog','tkinter.messagebox'],
  hookspath=[],hooksconfig={{}},runtime_hooks=[],excludes=[],noarchive=False,optimize=1)
 pyz=PYZ(a.pure)
 worker=EXE(pyz,a.scripts,[],exclude_binaries=True,name='OverhaulWorker',debug=False,
@@ -249,6 +263,7 @@ def _license_copy(bundle, dependency_root, *, python_root=None, compiler_root=No
         ('pyinstaller', 'PyInstaller bootloader', 'GPLv2-or-later with Bootloader Exception', 'licenses/PyInstaller.txt'),
         ('pefile', 'pefile', 'MIT', 'licenses/pefile.txt'),
         ('capstone', 'Capstone', 'BSD 3-Clause and included notices', 'licenses/Capstone.txt'),
+        ('pillow', 'Pillow', 'MIT-CMU and bundled dependency notices', 'licenses/Pillow.txt'),
     ):
         distribution = resolve(package)
         texts = [Path(distribution.locate_file(p)) for p in distribution.files or []
@@ -299,7 +314,8 @@ def build(*, output=None, compiler=None, dependencies=None, release_version=RELE
         raise RuntimeError('Use the reviewed installed PyInstaller 6.16.0.')
     compiler = plain(compiler or ROOT / '.local/toolchain/ziglang')
     dependency_root = plain(dependencies or ROOT / '.local/toolchain/world-options-validation')
-    for required in (compiler / 'zig.exe', compiler / 'LICENSE', dependency_root / 'capstone', dependency_root / 'pefile.py'):
+    for required in (compiler / 'zig.exe', compiler / 'LICENSE', dependency_root / 'capstone',
+                     dependency_root / 'pefile.py', dependency_root / 'PIL'):
         plain(required)
     verify_food_compiler(compiler / 'zig.exe')
     version = subprocess.check_output([str(compiler / 'zig.exe'), 'version'], text=True).strip()
@@ -359,7 +375,7 @@ def build(*, output=None, compiler=None, dependencies=None, release_version=RELE
         for name in sorted(inventory):
             zipped.write(bundle / name, 'Anno1503GrandOverhaul/' + name)
     report = dict(passed=True, status='candidate', version=release_version,
-        feature_versions=dict(FEATURE_VERSIONS), game_executed=False,
+        available_features=list(BUNDLED_FEATURES), feature_versions=dict(FEATURE_VERSIONS), game_executed=False,
         original_game_assets_included=False, source_files=len(public),
         external_import_source_files=len(imports['source_files']), external_import_modules=imports['modules'],
         release_files_sha256=index_sha, bundle_root=str(bundle), archive=str(archive), archive_sha256=sha(archive),

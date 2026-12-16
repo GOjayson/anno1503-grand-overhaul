@@ -290,7 +290,7 @@ def plan_vanilla_recovery(source_game, food_package, *, localized_bug_fixes=Fals
     return plan
 
 
-def verify_vanilla(game, food_package, *, localized_bug_fixes=False):
+def verify_vanilla(game, food_package, *, localized_bug_fixes=False, original_files=None):
     """Verify the selected strict or standalone shared-stock input set."""
     root = _root(game)
     spec = _spec(food_package)
@@ -299,7 +299,8 @@ def verify_vanilla(game, food_package, *, localized_bug_fixes=False):
     verified = {"Anno1503.exe": spec["exe_sha256"]}
     scope = {"localized_bug_fixes": True} if localized_bug_fixes else {}
     for name, digest, offset, length, expected_size, whole_digest in _items(root, spec, **scope):
-        size, actual = _file_info(_path(root, name))
+        path = original_files.get(name) if original_files is not None else None
+        size, actual = _file_info(path if path is not None else _path(root, name))
         if (expected_size is not None and size != expected_size) or actual != whole_digest:
             raise VanillaError("Copy is not the exact inspected stock baseline: " + name)
         verified[name] = actual

@@ -25,30 +25,16 @@ every historical native package or unperformed gameplay evidence.
 
 ## Priority: modular platform and existing features
 
-Current implementation includes explicit source/copy paths, a check-first
-interface with Food and World checkboxes, reviewed local package recipes,
-verified vanilla recovery on managed copies, a shared installation/restoration
-journal and the pinned automatic World launcher adapter. Food-only package
-preparation uses public source without private World payloads. The combined
-path retains its exact local payload and source-Food requirements. World-only
-has a controlled stock-host runtime build and a separate package recipe that
-preserves stock food, markets, UI and host DLLs. Its normal-client handoff and
-actual gameplay acceptance are tracked independently.
+The Windows installer offers five features and a shared restoration
+journal. It builds the selected configuration from supported game files
+and bundled inputs. See [installer coverage](INSTALLER.md) for the selection
+rules and [candidate validation](BETA_011_VALIDATION.md) for the tested cases.
 
-Remaining work:
-
-1. Broaden supported build/language coverage through inspected fingerprints
-   and real input checks rather than accepting unknown files.
-2. Extend reproducible native payload reconstruction so the current frozen
-   local baseline store is no longer required for the combined selection.
-3. Exercise the modular installer, automatic startup, gameplay and restoration
-   together in actual game runs; retain bounded historical evidence separately.
-4. Broaden the accepted independent World-only profile beyond its passing
-   automatic-startup, 1024-world and stock-diet save/reload case with zero AI.
-   Cover active AI, Huge worlds and extended play, while retaining the separate
-   native profile and guarded normal-client handoff.
-5. Validate each supported selection on an isolated game copy. Record save
-   compatibility and new-world requirements for every module.
+- Broaden build and language coverage using verified game files.
+- Keep the installer action buttons visible on small displays.
+- Exercise installation, launch, gameplay and restoration on more combinations.
+- Expand single-player coverage for active AI, Huge worlds and extended play.
+- Record save compatibility and new-world requirements for each module.
 
 **Acceptance:** supported selections can be built, checked, installed, launched
 and restored without changing prior backups or unselected features. Unknown
@@ -84,26 +70,17 @@ changes remain intact. Keep unsupported combinations and dimensions refused.
 consume and trade the intended foods in the documented configurations. Report
 all remaining unsupported profiles explicitly.
 
-## Priority research: local-host multiplayer
+## Local-host multiplayer
 
-The [multiplayer research notes](MULTIPLAYER.md) cover the public preflight,
-private host and VM tests, and the remaining integration work.
+The Windows candidate includes LAN and direct IPv4 play. Two-player LAN tests
+covered separate flags on classic and generated maps. See the [LAN guide](MULTIPLAYER.md)
+for current setup and save recovery.
 
-Begin feasibility work alongside the existing-feature workstreams so that
-future module interfaces account for deterministic state and synchronization.
-
-1. Inspect the History Edition transport/session path and discover which
-   player roles and limits the engine actually supports.
-2. Prove a small local host/join session before attempting extra capacity.
-3. Define version/feature-set compatibility checks for joining participants.
-4. Verify identical world plans, simulation state, ownership and save/resume.
-5. Exercise disconnects, joining failures, repeated sessions and long runs.
-6. Increase capacity only after the relevant native bounds and live session
-   tests justify it.
-
-**Acceptance:** actual independent game instances can host/join and remain
-synchronized in the documented configuration. Eight human participants remain
-a research target until verified; flags or a lobby control do not establish it.
+- Investigate the intermittent profile error during a generated-world reload.
+- Improve discovery of saves in earlier local profile folders.
+- Check cold starts, disconnect recovery, repeated mode changes and extended play.
+- Test co-op and larger rooms independently before expanding compatibility claims.
+- Verify more cultural buildings, upgrades and food progression on both peers.
 
 ## Smarter AI and increased capacity
 
@@ -115,7 +92,7 @@ Audit native controller/owner allocations, special-faction reservations,
 arrays, scene construction, diplomacy, UI and save serialization before
 raising the current zero-to-three supported ordinary-AI range. Verify AI
 behavior and player count independently, including interaction with local
-multiplayer when that work becomes available.
+multiplayer.
 
 **Acceptance:** the documented number of ordinary AI opponents remains active,
 economically functional and save-compatible in sustained game runs. No higher

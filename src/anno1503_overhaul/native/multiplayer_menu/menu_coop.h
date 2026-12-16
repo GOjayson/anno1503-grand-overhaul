@@ -160,14 +160,33 @@ static bool menu_coop_new_earth(const unsigned char *frame)
     return full_length && full_length < ARRAYSIZE(absolute) && _stricmp(absolute, expected) == 0;
 }
 
+#ifdef WS_UNIFIED_WORLD
+#include "menu_factory_route.h"
+
+/* The shared Frame bridge supplies the original 7-argument factory in the
+ * eighth slot. Keep mode and index the same width as the SP wrapper. */
+__declspec(dllexport) int32_t AnnoMenuCoopScene(int32_t unused, const char *path, void *context,
+                                               void **scene, void *view, uint32_t game_mode,
+                                               uint32_t flags, MenuNativeSceneFactory factory)
+{
+    unsigned char *const frame = (unsigned char *)GetModuleHandleW(L"AnnoFrame.dll");
+    if (!scene)
+        return E_FAIL;
+    *scene = NULL;
+    if (!frame || !factory || factory != *(const MenuNativeSceneFactory *)(frame + MENU_COOP_SCENE_FACTORY) ||
+        !menu_coop_active())
+        return E_FAIL;
+    const bool coop = true;
+#else
 typedef HRESULT (*MenuSceneFactory)(void *, const char *, void *, void **, void *, int, unsigned int);
 
 static HRESULT menu_coop_create_scene(MenuSceneFactory factory, unsigned char *frame, void *unused,
                                       const char *path, void *context, void **scene, void *view,
                                       int game_mode, unsigned int flags)
 {
-    unsigned char *host = NULL, *guest = NULL;
     const bool coop = menu_coop_active();
+#endif
+    unsigned char *host = NULL, *guest = NULL;
     if (coop && (!menu_coop_new_earth(frame) || !named_direct_session(frame) ||
         !menu_two_player_roster(*(unsigned char **)(frame + ROSTER_GLOBAL), &host, &guest) ||
         !menu_native_flag(host[NODE_COLOR])))
@@ -182,6 +201,7 @@ static HRESULT menu_coop_create_scene(MenuSceneFactory factory, unsigned char *f
     return result;
 }
 
+#ifndef WS_UNIFIED_WORLD
 __declspec(dllexport) HRESULT AnnoMenuCoopScene(void *unused, const char *path, void *context,
                                               void **scene, void *view, int game_mode, unsigned int flags)
 {
@@ -191,3 +211,4 @@ __declspec(dllexport) HRESULT AnnoMenuCoopScene(void *unused, const char *path, 
     const MenuSceneFactory factory = *(const MenuSceneFactory *)(frame + MENU_COOP_SCENE_FACTORY);
     return menu_coop_create_scene(factory, frame, unused, path, context, scene, view, game_mode, flags);
 }
+#endif

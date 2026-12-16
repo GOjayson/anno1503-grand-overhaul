@@ -71,20 +71,30 @@ def _world_inputs(root: Path) -> dict[str, str]:
     return found
 
 
-def game_fingerprint(game: Path, *, native_baselines: Mapping[str, tuple[str, str]] | None = None) -> str:
-    """Fingerprint the selected inputs independently of machine and copy location."""
+def game_fingerprint(
+    game: Path, *, native_baselines: Mapping[str, tuple[str, str]] | None = None,
+    installed_inputs: Mapping[str, str] | None = None,
+) -> str:
+    """Fingerprint stock files or exact derivatives from the verified install journal."""
     root = checked_path(game)
     native_baselines = native_baselines or {}
+    if native_baselines and installed_inputs is not None:
+        raise ValueError("Choose either a stock derivative or a managed installation.")
+    installed = {name.casefold(): digest for name, digest in (installed_inputs or {}).items()}
+    names = {name.casefold(): name for name in (*STOCK_INPUTS, *COMPARED_INPUTS)}
     files = {}
-    paths = {name: safe_child(root, name) for name in (*STOCK_INPUTS, *COMPARED_INPUTS)}
+    paths = {name: safe_child(root, name) for name in names.values()}
     missing = [name for name, path in paths.items() if not path.is_file()]
     if missing:
         raise ValueError("Missing required LAN preflight inputs: " + ", ".join(missing))
     # Endless maps link loose SCPs. The derived InselCache.txt stores absolute
     # machine paths, so compare the source templates instead of that cache.
     world_inputs = _world_inputs(root)
-    paths.update({name: safe_child(root, name) for key, name in world_inputs.items() if key != SCENARIO.casefold()})
-    for name, path in paths.items():
+    names.update({key: name for key, name in world_inputs.items() if key not in names})
+    for name in installed_inputs or ():
+        names.setdefault(name.casefold(), name)
+    for key, name in names.items():
+        path = paths.get(name) or safe_child(root, name)
         if not path.is_file():
             raise ValueError(f"Missing required LAN preflight input: {name}")
         before = path.stat()
@@ -99,10 +109,14 @@ def game_fingerprint(game: Path, *, native_baselines: Mapping[str, tuple[str, st
             if digest not in (derivative, baseline):
                 raise ValueError(f"LAN preflight found an unverified native derivative: {name}")
             digest = baseline
-        expected = STOCK_INPUTS.get(name)
-        if expected is not None and digest != expected:
-            raise ValueError(f"LAN preflight requires the supported stock game inputs: {name}")
-        files[name.casefold()] = digest
+        if key in installed:
+            if digest != installed[key]:
+                raise ValueError(f"The installed multiplayer input has changed: {name}")
+        else:
+            expected = STOCK_INPUTS.get(name)
+            if expected is not None and digest != expected:
+                raise ValueError(f"LAN preflight requires the supported stock game inputs: {name}")
+        files[key] = digest
     if world_inputs != _world_inputs(root):
         raise ValueError("The LAN scenario or island inventory changed during verification.")
     data = json.dumps({"version": 4, "files": files}, sort_keys=True, separators=(",", ":"))

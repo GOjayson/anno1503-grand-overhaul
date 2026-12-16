@@ -100,8 +100,12 @@ int WorldSettingsSetMultiplayerVisibility(uint32_t policy)
 
 __declspec(dllexport) void WINAPI WorldSettingsDisableMultiplayerVisibility(void)
 {
-    if ((DWORD)InterlockedCompareExchange(&wsMultiplayerVisibilityThread, 0, 0) == GetCurrentThreadId())
+    if ((DWORD)InterlockedCompareExchange(&wsMultiplayerVisibilityThread, 0, 0) == GetCurrentThreadId()) {
         WorldSettingsSetMultiplayerVisibility(0);
+#ifdef WS_UNIFIED_WORLD
+        InterlockedExchange(&wsMultiplayerVisibilityThread, 0);
+#endif
+    }
 }
 
 typedef struct WSMultiplayerVisibilitySearch {

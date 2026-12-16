@@ -7,6 +7,21 @@ enum {
     MENU_LOBBY_STARTING = 0x3104,
 };
 
+#include "menu_saved_game.h"
+
+static const WCHAR *menu_resume_problem(unsigned char *frame, unsigned char *lobby, const TrialSettings *plan,
+                                        const unsigned char *disconnects)
+{
+    unsigned char *heads[2];
+    if (!plan || !disconnects || *(void *const *)disconnects != *(void *const *)(disconnects + 8))
+        return L"Both players must be connected before resuming the game.";
+    if (!menu_saved_bind(frame, lobby, plan, heads))
+        return L"Use the two different player names from this save and reconnect with the same game files.";
+    if (frame[MENU_COOP_ROSTER_DIRTY])
+        return L"Wait for both saved flags to appear before resuming the game.";
+    return NULL;
+}
+
 static bool menu_lobby_colour_available(const unsigned char *lobby, unsigned int colour)
 {
     return menu_native_flag(colour) &&
@@ -71,7 +86,8 @@ __declspec(dllexport) void AnnoMenuStartWorldLobby(unsigned char *lobby)
     const bool coop = menu_coop_active();
     const TrialSettings *const plan = settings();
     const bool group = menu_room_transport(plan);
-    if (*(const void *const *)lobby != frame + LOBBY_VTABLE || (!anno_shadow_is_armed() && !coop && !group) ||
+    const bool saved = menu_saved_pair(plan) && frame[MENU_COOP_SCENARIO_MODE] == 1;
+    if (*(const void *const *)lobby != frame + LOBBY_VTABLE || (!anno_shadow_is_armed() && !coop && !group && !saved) ||
         !direct_mode() || plan->role != TRIAL_HOST) {
         stock_start(lobby);
         return;
@@ -83,7 +99,9 @@ __declspec(dllexport) void AnnoMenuStartWorldLobby(unsigned char *lobby)
     const unsigned char *const disconnects = *(const unsigned char *const *)(frame + MENU_NATIVE_DISCONNECT_VECTOR);
     const bool ready = named_direct_session(frame) != NULL;
     const WCHAR *problem;
-    if (group && plan->player_count > 4u && (!anno_shadow_is_armed() || !menu_coop_new_earth(frame))) {
+    if (saved) {
+        problem = menu_resume_problem(frame, lobby, ready ? plan : NULL, disconnects);
+    } else if (group && plan->player_count > 4u && (!anno_shadow_is_armed() || !menu_coop_new_earth(frame))) {
         problem = L"Choose New Earth with the agreed World Settings map for five to eight players.";
     } else if (group) {
         const unsigned char *const server = *(const unsigned char *const *)(frame + SERVER_GLOBAL);
@@ -100,6 +118,6 @@ __declspec(dllexport) void AnnoMenuStartWorldLobby(unsigned char *lobby)
     }
     const HWND window = *(const HWND *)(lobby + 0x2220u);
     if (window && (void *)GetWindowLongPtrW(window, GWLP_USERDATA) == lobby)
-        MessageBoxW(window, problem, coop ? L"Co-op" : group ? L"Multiplayer lobby" : L"World Settings",
+        MessageBoxW(window, problem, coop ? L"Co-op" : group || saved ? L"Multiplayer lobby" : L"World Settings",
                     MB_OK | MB_ICONINFORMATION);
 }

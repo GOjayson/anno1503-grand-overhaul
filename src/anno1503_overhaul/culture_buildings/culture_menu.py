@@ -74,9 +74,11 @@ LANGUAGES = {
 }
 
 SELECTOR_ID = 520
-ORNAMENTS_ID = 511
+# Navigation uses always-available definitions in all three game archives.
+# 511 and 513 are ruins in classic worlds, including classic LAN matches.
+ORNAMENTS_ID = 544
 CULTURE_IDS = (521, 522, 540, 541, 542, 543, 503, 505, 507, 509)
-PREVIOUS_ID, NEXT_ID = 513, 501
+PREVIOUS_ID, NEXT_ID = 545, 501
 PREVIOUS, NEXT = -1, -2
 MAX_BUILDINGS_PER_GRID = 29
 # The small African selector button uses a one-pixel taller stock frame.
@@ -255,9 +257,9 @@ def _stub_capture(code, state):
 
 
 def _stub_select(code, state, page_data):
+    # Page zero keeps the native classic or Add-On grid. Both can open the
+    # same culture pages, regardless of the current world's Add-On flag.
     code.emit("48 0f 44 d1")                    # Preserve stock classic icon selection.
-    code.emit("85 c0")                          # test eax, eax (addon mode)
-    code.branch("84", "select_done")
     code.reference("8b 05", state["current"])
     for page_index in range(len(page_data)):
         code.emit(f"83 f8 {page_index + 1:02x}")  # cmp eax, page_index
@@ -374,12 +376,13 @@ def _build_view(view, pages, *, selector):
     table = state_rva + len(payload), len(entries) * 12
     payload.extend(b"".join(struct.pack("<III", *entry) for entry in sorted(entries)))
 
-    # The original Ornaments still uses its native table. Only its empty cells
-    # become navigation links.
-    slot = image.offset(menu.MENU_SLOT_RVA, len(menu.EMPTY_SLOTS))
-    if result[slot:slot + len(menu.EMPTY_SLOTS)] != menu.EMPTY_SLOTS:
-        raise ValueError("The stock Ornaments are missing their unused cells")
-    struct.pack_into("<I", result, slot, selector.main_link.ident)
+    for grid in menu.ORNAMENT_GRIDS:
+        cells = image.read(grid.table_rva, grid.cells * 8)
+        if (sha256(cells).hexdigest() != grid.table_sha256
+                or struct.unpack_from("<II", cells, grid.link_slot * 8) != (1, 0)):
+            raise ValueError(f"Unexpected stock Ornaments grid {grid.art}")
+        slot = image.offset(grid.table_rva + grid.link_slot * 8, 8)
+        struct.pack_into("<I", result, slot, selector.main_link.ident)
 
     section_size = image.unpack("<H", image.pe + 20)[0]
     header = image.optional + section_size + 40 * len(image.sections)
@@ -411,10 +414,18 @@ def _build_view(view, pages, *, selector):
 
 def _localized_selector(data, path, selector):
     language, _ = LANGUAGES[path]
-    start, end = menu._section(data, b"[TOOLTIP:BAUMENU_WIGWAMS_ADDON]")
-    if sha256(data[start:end]).hexdigest() != menu.TOOLTIP_HASHES[path]:
-        raise ValueError(f"Unexpected original ornament tooltips in {path}")
-    tooltips = [selector.main_link.labels[language]]
+    label = (selector.main_link.labels[language] + "\r\n").encode("cp1252")
+    for grid in menu.ORNAMENT_GRIDS:
+        start, end = menu._section(data, grid.tooltip)
+        if sha256(data[start:end]).hexdigest() != grid.tooltip_hashes[path]:
+            raise ValueError(f"Unexpected original ornament tooltips in {path} for {grid.art}")
+        # Native tooltip indices skip empty slots. Each link fills the first
+        # gap, so its label follows the header and all preceding choices.
+        lines = data[start:end].splitlines(keepends=True)
+        lines.insert(1 + grid.link_slot, label)
+        data = data[:start] + b"".join(lines) + data[end:]
+    _, end = menu._section(data, b"[TOOLTIP:BAUMENU_WIGWAMS_ADDON]")
+    tooltips = []
     for grid in selector.grids:
         tooltips.append(f"[{grid.tooltip}]")
         tooltips.extend(cell.labels[language] for cell in grid.cells)
@@ -493,8 +504,16 @@ def _texture_selector(index, textures, selector, building_icons=None):
             frame = painted[key]
         return formats._identify(frame, ident)
 
-    main_start = access[menu.ADDON_ORNAMENTS] + 30 * 3
-    replaced = {main_start + state: icon(selector.main_link, state, main_start + state) for state in range(3)}
+    replaced = {}
+    for grid in menu.ORNAMENT_GRIDS:
+        first = access[grid.art]
+        limit = min(offset for offset in access.values() if offset > first)
+        main_start = first + grid.link_slot * 3
+        for state in range(3):
+            ident = main_start + state
+            if ident >= limit or ident not in frames:
+                raise ValueError(f"Missing Ornaments link artwork in {grid.art}")
+            replaced[ident] = icon(selector.main_link, state, ident)
     payload = bytearray()
     for tag, start, end in formats._chunks(textures):
         chunk = textures[start:end]
@@ -512,18 +531,17 @@ def _texture_selector(index, textures, selector, building_icons=None):
     return formats._chunk("ANNO", formats._chunk("ACCESS", index_payload)), formats._chunk("ANNO", bytes(payload))
 
 
-def _selector_atlases(game_root, selector, building_icons=None):
+def _selector_atlases(resolve, selector, building_icons=None):
     outputs = {}
     for path, hashes in menu.ATLAS_HASHES.items():
         index_path = path.with_suffix(".inc")
-        index = menu._verified_source(game_root, index_path, menu.INDEX_HASHES[index_path])
-        textures = menu._verified_source(game_root, path, hashes)
+        index = menu._verified_source(resolve(index_path.as_posix()), menu.INDEX_HASHES[index_path])
+        textures = menu._verified_source(resolve(path.as_posix()), hashes)
         outputs[index_path], outputs[path] = _texture_selector(index, textures, selector, building_icons)
     return outputs
 
 
-def plan_building_icons(game_root, cultures):
-    """Build the same culture atlases with native art in every building slot."""
+def _building_icon_atlases(resolve, cultures, selector):
     try:
         from .building_icons import BuildingIcons, StructureArt
     except ModuleNotFoundError as error:
@@ -535,19 +553,24 @@ def plan_building_icons(game_root, cultures):
                for category in cultures for building in category.buildings}
     if any(source is None for source, _ in sources.values()):
         raise ValueError("Every culture building needs an in-game art source")
-    with StructureArt(game_root / "Anlagen.addon") as native:
-        return _selector_atlases(game_root, _selector(cultures), BuildingIcons(native, sources))
+    with StructureArt(resolve("Anlagen.addon")) as native:
+        return _selector_atlases(resolve, selector, BuildingIcons(native, sources))
 
 
-def _plan_selector(game_root: Path, cultures, *, render_buildings=False) -> dict[Path, bytes]:
+def plan_building_icons(game_root, cultures):
+    """Build the same culture atlases with native art in every building slot."""
+    return _building_icon_atlases(lambda name: game_root / name, cultures, _selector(cultures))
+
+
+def _plan_selector(resolve, cultures, *, render_buildings=False) -> dict[Path, bytes]:
     selector = _selector(cultures)
     path = Path("View.dll")
-    view = menu._verified_source(game_root, path, menu.VIEW_HASHES)
+    view = menu._verified_source(resolve(path.as_posix()), menu.VIEW_HASHES)
     outputs = {path: _build_view(view, selector.grids, selector=selector)}
-    outputs.update(plan_building_icons(game_root, cultures) if render_buildings
-                   else _selector_atlases(game_root, selector))
+    outputs.update(_building_icon_atlases(resolve, cultures, selector) if render_buildings
+                   else _selector_atlases(resolve, selector))
     for path in LANGUAGES:
-        outputs[path] = _localized_selector((game_root / path).read_bytes(), path, selector)
+        outputs[path] = _localized_selector(resolve(path.as_posix()).read_bytes(), path, selector)
     return outputs
 
 
@@ -558,4 +581,4 @@ def plan_culture_menu(
     render_buildings: bool = False,
 ) -> dict[Path, bytes]:
     """Stage a culture construction selector on reviewed game inputs."""
-    return _plan_selector(game_root, cultures, render_buildings=render_buildings)
+    return _plan_selector(lambda name: game_root / name, cultures, render_buildings=render_buildings)

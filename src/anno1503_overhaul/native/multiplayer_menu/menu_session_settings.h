@@ -2,6 +2,9 @@
 static SRWLOCK menu_plan_lock = SRWLOCK_INIT;
 static TrialSettings menu_plan;
 static _Thread_local TrialSettings menu_plan_read;
+/* Local save directory component only. Never include it in TrialSettings or
+   the network roster. The native profile buffer has room for 50 bytes. */
+static char menu_save_profile[50];
 
 static const TrialSettings *settings(void)
 {
@@ -25,6 +28,7 @@ static inline bool menu_coop_active(void)
 static void menu_set_plan(const TrialSettings *plan)
 {
     AcquireSRWLockExclusive(&menu_plan_lock);
+    memset(menu_save_profile, 0, sizeof menu_save_profile);
     if (plan)
         menu_plan = *plan;
     else

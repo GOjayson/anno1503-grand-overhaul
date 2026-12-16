@@ -1,6 +1,6 @@
 # Anno 1503 Grand Overhaul
 
-**Customize single-player endless games in Anno 1503 History Edition.** Preview a map, fine-tune the world generator, and save your favourite settings as a preset, all inside the game.
+**Build a custom world and settle it solo or with friends.** Grand Overhaul adds optional world generation, new architectural styles, a five-food economy, bug fixes and experimental multiplayer to Anno 1503 History Edition.
 
 > **[Join the Grand Overhaul Discord](https://discord.gg/hbvms52jkR)** for installation help, release announcements, playtesting, and world seed sharing.
 
@@ -9,13 +9,23 @@
 ## Install the Windows beta
 
 > [!IMPORTANT]
-> The public beta targets the **64-bit Anno 1503 History Edition build with Dutch scene data**. You need a legitimate copy and a normal Ubisoft Connect session. Other localizations still need verification. Compatibility depends on the installed game files and scene data.
+> These instructions cover **0.11.0-beta.1**. Check the version on the download page. The earlier **0.10.0-beta.1** installer offers World Settings, Food overhaul and Bug Fixes only. The five-feature configuration targets the **64-bit History Edition with Dutch game data**. Each player needs a licensed installation and a normal Ubisoft Connect session.
 
-1. Open [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases) and download the **Windows beta ZIP** under **Assets**. Extract the whole archive outside your Anno installation.
-2. Close Anno and open **Anno1503OverhaulSetup.exe**.
-3. Confirm the **Original game folder** and choose a separate **Modded copy folder**. Select **World Settings**, **Food overhaul (0.6)** and/or **Bug Fixes**. All three can be enabled together; leave Food unchecked for the original food economy.
-4. Click **Check installation**, then **Install selected features**.
-5. Launch from setup or the World Settings desktop shortcut. With World Settings enabled, start a single-player endless game and choose **Custom world**. With Food 0.6 enabled, start a **new world**; vanilla and Food 0.5 saves are not migrated.
+1. Download **Anno1503GrandOverhaul-Beta.zip** from [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases). Extract the whole ZIP outside your game folder.
+2. Close Anno and open **Anno1503OverhaulSetup.exe**. Confirm the **Original game folder** and choose a separate **Modded copy folder**.
+3. Choose your features. **World Settings** starts checked. You can enable all five together. For multiplayer, use the same release and selections on both computers.
+4. Click **Check installation**, review the plan, then click **Install selected features**.
+5. Click **Start Anno**. With World Settings and Local-host multiplayer installed, you can switch modes at the main menu without restarting.
+
+| Feature | Where to start |
+| --- | --- |
+| [World Settings](docs/WORLD_ENVIRONMENT_OPTIONS.md) | Choose **Custom world** in a single-player endless game or open **World Settings** on the LAN host. |
+| [Culture Buildings](docs/CULTURE_BUILDINGS.md) | Open **Ornaments → Cultural Buildings** in a classic or Add-On world. |
+| [Local-host multiplayer](docs/MULTIPLAYER.md) | Open **Multiplayer → Custom**. Choose **LAN Server** on one computer and **LAN Client** on the other. |
+| [Food overhaul](docs/FOOD_OVERHAUL.md) | Start a new Food 0.6 world. A house's Food bar shows how much of its diet has been delivered. |
+| [Bug Fixes](docs/BUGFIX_RESEARCH.md) | Enable the quest and sound corrections. With Food 0.6 this also corrects repeating population announcements. |
+
+Use a fresh modded copy when upgrading to keep earlier saves playable with their original features. Food 0.6 cannot migrate vanilla or Food 0.5 saves. Keep worlds containing cultural buildings with a compatible installation.
 
 For setup errors and manual recovery, see the [full installation and troubleshooting guide](docs/INSTALLER.md).
 
@@ -43,7 +53,7 @@ campaigns, and scenarios follow their usual start flow.
 | Settings | Examples |
 | --- | --- |
 | World and islands | Map and island sizes, island count, spacing, layout, and random rotation |
-| Climate and terrain | Climate preferences, minimum and maximum climate counts, and island shape preferences |
+| Climate and terrain | Separate counts for six climates, size limits per climate and island shape preferences |
 | Resources | Plant fertility, minerals, resource distribution, and balanced starting positions |
 | Starts and opponents | Starting money, fleet and cargo, plus up to three ordinary AI opponents and their aggression |
 | Factions and trade | Individual native cultures, Pirates, Venetians, pirate activity, and neutral merchant traffic |
@@ -69,35 +79,28 @@ the rest of the world waits to be explored.
 [Browse all 15 screenshots](docs/SCREENSHOTS.md) to see more World Settings
 options and the Food overhaul from the source development build.
 
-## Optional Food overhaul and Bug Fixes
+## Playing together
 
-The Windows release and source installer, **[INSTALLER.cmd](INSTALLER.cmd)**, offer independent
-**World Settings**, **Food overhaul** and **Bug Fixes** checkboxes. The Food
-version remains an explicit choice. Select **Food 0.6** for new worlds with
-tier-specific diets, an informative household Food bar using the original
-Food icon, and matching food-icon backgrounds. All three features can be
-selected together. See the [Food guide](docs/FOOD_OVERHAUL.md) and
-[combined validation record](docs/FOOD_WORLD_VALIDATION.md).
+The Windows package supports experimental LAN and direct IPv4 play. For a new
+custom map, the host previews the world and chooses **Use this world**. The
+guest checks **Join a World Settings map**. For a saved game, reconnect
+with the same names, leave that box clear and use **Load Game** on the host.
 
-**Bug Fixes** corrects the King of Ore quest instructions and reduces the
-volume of 118 sound effects per installed supported language. It reconstructs
-the quieter samples from your own original files. The Dutch quest was checked
-in-game; the other language replacements and sound reductions have separate
-automated and file checks. Read the [Bug Fixes scope](docs/BUGFIX_RESEARCH.md).
+Two-player LAN games with separate flags have the most testing. If a profile
+error appears, reconnect and let the guest request entry before the host
+confirms the save. Each player needs their own local save file. See the
+[multiplayer guide](docs/MULTIPLAYER.md) for the tested routes and limits.
 
-The **0.10.0-beta.1 Windows release** includes Food 0.6 and Bug Fixes alongside
-World Settings. It prepares selected features from your own supported game
-files and includes Python and the compiler. No private development files or
-separate tool installation are needed. Start a new endless world for Food 0.6;
-vanilla and Food 0.5 saves are not migrated. Food balance and Huge worlds
-remain experimental. See the [installer guide](docs/INSTALLER.md).
+## Building and feeding a town
 
-## Culture Buildings prototype
+Culture Buildings adds 20 residence choices and 137 decorations across ten
+styles. Homes take residents and use the usual housing rules. Cultural
+markets and workshops are decorative.
 
-The experimental Culture Buildings source build adds ten architectural styles
-to the Add-On Ornaments menu, with working residences and sprite-based icons.
-It builds an independent test copy with Food Overhaul on or off. See the
-[Culture Buildings guide](docs/CULTURE_BUILDINGS.md).
+With Food 0.6, each unlocked food contributes its share of a household's diet
+toward population growth, loss and promotion. For example, a Pioneer house
+supplied with Fish and Potatoes can meet about 90% of its food requirement.
+Leave Food unchecked to keep the original economy.
 
 ## Restore or change features
 
@@ -110,9 +113,8 @@ existing backups.
 > Keep a compatible modded installation for any custom-world saves that still depend on it, especially Huge worlds.
 
 The preserved **Food 0.5** recipe and its matching combined development
-profile remain available. Food versions use separate exact compatibility
-checks. Better AI, eight ordinary AI players, local-host multiplayer and the
-Knowledge overhaul remain future work.
+profile remain available to source developers. Better AI, eight ordinary AI
+players and the Knowledge overhaul remain research topics.
 
 <a name="beta-status-and-help"></a>
 

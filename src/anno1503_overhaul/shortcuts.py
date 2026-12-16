@@ -55,7 +55,7 @@ if($taskCheck.TargetPath -cne $taskTarget -or $taskCheck.Arguments -cne $taskArg
     result = subprocess.run(['powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
                             creationflags=subprocess.CREATE_NO_WINDOW, capture_output=True, text=True, encoding='utf-8', timeout=30)
     if result.returncode:
-        raise RuntimeError('The game is installed, but Windows could not create its desktop shortcut. Use Start with World Settings in Setup.')
+        raise RuntimeError('The game is installed, but Windows could not create its desktop shortcut. Use Start Anno in Setup.')
     value = json.loads(result.stdout)
     if not isinstance(value, dict) or value.get('existing_preserved') is not True or not isinstance(value.get('path'), str):
         raise RuntimeError('Windows did not confirm the desktop shortcut. The installed game was kept.')

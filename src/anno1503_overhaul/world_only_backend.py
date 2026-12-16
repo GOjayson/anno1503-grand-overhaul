@@ -159,8 +159,18 @@ def _bug_fix_files(root, spec, *, installed):
 
 def build_edits(root, spec, progress=print):
     root = resolve_copy(spec, root)
-    baseline = stock.verify_vanilla(root, PACKAGE)
+    record = tx.read_manifest(root)
+    installed = record is not None and record['status'] == 'installed'
+    culture = spec.get('culture_files', {})
+    backup = tx._path(root, tx.BACKUP, target=False)
+    if installed and culture:
+        original_files = {name: tx._path(backup, 'before/' + name, target=False) for name in culture}
+        stock.verify_vanilla(root, PACKAGE, original_files=original_files)
+    else:
+        stock.verify_vanilla(root, PACKAGE)
     for name, digest in spec['native_sha256'].items():
+        if name in culture and not installed:
+            digest = culture[name]['before_sha256']
         path = tx._path(root, name)
         value = path.read_bytes()
         _amd64(value, name)
@@ -168,18 +178,19 @@ def build_edits(root, spec, progress=print):
             raise ValueError('A stock host module changed: ' + name)
     islands.validate_required_copy(root)
     outputs = _payloads(spec)
-    record = tx.read_manifest(root)
-    installed = record is not None and record['status'] == 'installed'
     bug_fixes = _bug_fix_files(root, spec, installed=installed)
-    if {name.casefold() for name in bug_fixes} & {name.casefold() for name in outputs}:
+    if {name.casefold() for name in bug_fixes} & {name.casefold() for name in set(outputs) | set(culture)}:
         raise ValueError('World-only Bug Fixes overlaps another selected feature.')
     if installed:
         entries = {entry['name']: entry for entry in record['edits']}
+        record_path = tx._path(root, INSTALL_RECORD, target=False)
+        installation = _json(record_path) if record_path.is_file() else {}
+        features = installation.get('profile', {}).get('features', {})
         if (record['source_state'] != 'vanilla' or len(entries) != len(record['edits'])
-                or set(entries) != set(outputs) | set(bug_fixes)):
+                or set(entries) != set(outputs) | set(bug_fixes) | set(culture)
+                or (features.get('culture_buildings') is True) != bool(culture)):
             raise ValueError('World-only installation has an unexpected restoration journal.')
-        backup = tx._path(root, tx.BACKUP, target=False)
-        for name, expected in bug_fixes.items():
+        for name, expected in {**bug_fixes, **culture}.items():
             entry = entries[name]
             if (entry.get('existed') is not True
                     or any(entry.get(key) != value for key, value in expected.items())):

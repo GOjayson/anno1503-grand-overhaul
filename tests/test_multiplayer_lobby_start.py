@@ -53,9 +53,12 @@ FIXTURE = r'''
 #include <string.h>
 
 enum { LOBBY_VTABLE = 0xa44c0, ROSTER_GLOBAL = 0xc7c38, SERVER_GLOBAL = 0xc6c18,
-       NODE_COLOR = 0x42, TRIAL_HOST = 1, TRIAL_GUEST = 2 };
-typedef struct TrialSettings { unsigned int role, player_count; } TrialSettings;
-static TrialSettings plan = {TRIAL_HOST, 2};
+       MENU_LOBBY_LOCAL_ID = 0xc6cc8, NODE_COLOR = 0x42, TRIAL_HOST = 1, TRIAL_GUEST = 2 };
+typedef struct TrialSettings {
+    unsigned int role, player_count;
+    char host_name[32], guest_name[32];
+} TrialSettings;
+static TrialSettings plan = {TRIAL_HOST, 2, "North", "South"};
 static const TrialSettings *settings(void) {return &plan;}
 static const TrialSettings *named_direct_session(unsigned char *frame) {return frame ? &plan : NULL;}
 static bool direct_mode(void) {return true;}
@@ -65,6 +68,8 @@ static bool menu_room_all_admitted(const TrialSettings *value, const unsigned ch
 {return value->player_count > 2 && server;}
 static bool coop_requested;
 static bool menu_coop_active(void) {return coop_requested;}
+static bool menu_coop_plan(const TrialSettings *value) {return value && coop_requested;}
+static bool menu_copy_save_profile(char destination[50]) {destination[0] = 0; return false;}
 static uint32_t get32(const void *memory) {uint32_t value;memcpy(&value,memory,4);return value;}
 #include "menu_coop.h"
 #include "lobby_start.h"

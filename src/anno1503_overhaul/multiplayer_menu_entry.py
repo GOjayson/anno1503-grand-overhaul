@@ -2,17 +2,22 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import partial
 from hashlib import sha256
+import json
 from pathlib import Path
+import re
 from struct import Struct
 import sys
 
-from .filesystem import checked_path, file_sha, read_copy_marker, safe_child
+from .filesystem import checked_path, file_sha, read_copy_marker, relative_name, safe_child
 from .lan_identity import load_player, set_player_name
-from .lan_preflight import game_fingerprint
+from .lan_preflight import STOCK_INPUTS, game_fingerprint
 from .lan_room import LanRoomError
 from .multiplayer_menu_worker import LAN_PLAYER_LIMIT, NATIVE_PLAN_SIZE, MenuAction, MenuRequest, pair_menu_request
-from .multiplayer_menu_world import WORLD_MARKER, make_world, receive_world, require_runtime, select_world, start_resolver
+from .multiplayer_menu_world import (
+    WORLD_MARKER, WORLD_RUNTIME, make_world, receive_world, require_runtime, select_world, start_resolver,
+)
 from .world_options_snapshot import SNAPSHOT_SIZE, decode
 from .world_settings_multiplayer_scene import multiplayer_disaster_guid
 from .world_settings_multiplayer_faction_activity import MULTIPLAYER_FREQUENCY_AI_SHA256
@@ -27,6 +32,11 @@ _REQUEST = Struct(f"<IIQQQ32s16s16sIIII{SNAPSHOT_SIZE}s")
 _REPLY = Struct(f"<II{NATIVE_PLAN_SIZE}sQ32sII256s{SNAPSHOT_SIZE}s32s")
 _DISASTER_SETTINGS = Struct("<4I16s")
 _STOCK_DISPLAY = "3cfc150fde93b572dd06ff375454792b844f1d7aab62a65c034230df64356eb2"
+MANAGED_CONFIG = "AnnoGrandMenuRuntime/profile.json"
+_FEATURES = {"lan_multiplayer", "world_settings", "food_overhaul", "bug_fixes", "culture_buildings"}
+_WORLD_OPTIONS = {"visibility", "huge", "stock_ai", "disasters", "factions", "cultures"}
+_STOCK_ORIGINALS = {name.casefold(): digest for name, digest in STOCK_INPUTS.items()}
+_STOCK_ORIGINALS["annodisplay.dll"] = _STOCK_DISPLAY
 
 
 def _text(raw: bytes) -> str:
@@ -93,9 +103,78 @@ def _owner(pid: int, creation: int, window: int, dialog: int, executable: Path) 
         kernel.CloseHandle(handle)
 
 
+def _installed_profile(
+    game: Path, marker: dict, config_digest: str, config_features: Mapping[str, bool], world_pin: str | None,
+):
+    from .installer import _read_install, _verify_journal, installed_launch_kind
+
+    record = _read_install(game)
+    profile = record.get("profile") if record else None
+    flags = profile.get("features") if isinstance(profile, dict) else None
+    if (installed_launch_kind(record) not in ("multiplayer", "unified")
+            or record.get("source_root") != marker["source_root"]
+            or not isinstance(flags, dict) or flags.get("lan_multiplayer") is not True
+            or any(type(value) is not bool or (value and name not in _FEATURES)
+                   for name, value in flags.items())):
+        raise LanRoomError("Install Multiplayer on this selected Grand Overhaul copy.")
+    selection = {name: flags.get(name, False) for name in _FEATURES}
+    if selection != config_features:
+        raise LanRoomError("The multiplayer configuration differs from the installed submod selections.")
+    if selection["world_settings"] != (world_pin is not None):
+        raise LanRoomError("The multiplayer companion differs from the installed World Settings selection.")
+
+    metadata = record.get("multiplayer")
+    if (not isinstance(metadata, dict) or type(metadata.get("schema")) is not int
+            or metadata["schema"] != 1 or metadata.get("profile_sha256") != config_digest):
+        raise LanRoomError("The installed multiplayer configuration has changed.")
+    journal = _verify_journal(game)
+    edits = {entry["name"].casefold(): entry for entry in journal["edits"]}
+    config = edits.get(MANAGED_CONFIG.casefold())
+    if "anno1503.exe" in edits:
+        raise LanRoomError("Multiplayer requires the unchanged History Edition executable.")
+    if config is None or config["after_sha256"] != config_digest:
+        raise LanRoomError("The installed multiplayer configuration has changed.")
+    if world_pin is not None:
+        companion = edits.get(WORLD_RUNTIME.casefold())
+        if companion is None or companion["after_sha256"] != world_pin:
+            raise LanRoomError("The installed World Settings companion has changed.")
+    for name, stock in _STOCK_ORIGINALS.items():
+        if name in edits and edits[name]["before_sha256"] != stock:
+            raise LanRoomError("An installed multiplayer module lacks the reviewed stock preimage: " + name)
+
+    # The Bug Fixes quest text and sound files vary with installed languages.
+    # They were verified above; only their selection/version contributes to
+    # peer identity. The shared Food milestone fix remains covered by the DLL.
+    gameplay_inputs = {
+        entry["name"]: entry["after_sha256"]
+        for name, entry in edits.items()
+        if not (name.startswith("languages/") and (
+            "/samples/" in name or name.endswith("/scenes/0200single/singleplayer14.htm")
+        ))
+    }
+    profile_id = dict(features=selection, food_version=record.get("food_version"),
+                      bug_fixes_version=record.get("bug_fixes_version"))
+    return gameplay_inputs, profile_id
+
+
+def _checked_managed_runtime(game: Path) -> str:
+    if not getattr(sys, "frozen", False):
+        return "source"
+    from .frozen_runner import verify_retained_worker
+    from .installer import _read_install
+
+    record = _read_install(game)
+    retained = record.get("launcher_runtime") if record else None
+    if checked_path(Path(sys.executable)) != verify_retained_worker(retained):
+        raise LanRoomError("Use the retained multiplayer worker from this installation.")
+    return retained["release_sha256"]
+
+
 def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | None = None,
             *, visibility: bool = False, huge: bool = False, stock_ai: bool = False, disasters: bool = False,
-            factions: bool = False, cultures: bool = False, faction_ai_pins: Mapping[str, str] | None = None) -> bytes:
+            factions: bool = False, cultures: bool = False, faction_ai_pins: Mapping[str, str] | None = None,
+            config_digest: str | None = None, config_features: Mapping[str, bool] | None = None,
+            runtime_id: str | None = None) -> bytes:
     if len(raw) != _REQUEST.size:
         raise ValueError("Open multiplayer from the running Anno game.")
     (action, pid, creation, window, dialog, name, address, bind,
@@ -116,48 +195,64 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
         raise ValueError("Invalid World Settings menu request.")
     if count > 4 and not use_world:
         raise ValueError("Five to eight players require a generated World Settings map.")
-    if faction_ai_pins is not None and (not factions or faction_ai_pins != MULTIPLAYER_FREQUENCY_AI_SHA256):
+    managed = config_digest is not None
+    if faction_ai_pins is not None and (
+        not factions or faction_ai_pins.keys() != MULTIPLAYER_FREQUENCY_AI_SHA256.keys()
+        or (not managed and faction_ai_pins != MULTIPLAYER_FREQUENCY_AI_SHA256)
+    ):
         raise ValueError("This multiplayer build has unexpected faction frequency modules.")
     executable = safe_child(game, "Anno1503.exe", exists=True)
 
     def verify() -> None:
         _owner(pid, creation, window, dialog, executable)
 
-    def verified_game() -> None:
+    def verified_game():
         marker = read_copy_marker(game)
-        if marker["phase"] != "vanilla" or file_sha(executable) != marker.get("source_exe_sha256"):
+        phase = "installed" if managed else "vanilla"
+        if marker["phase"] != phase or file_sha(executable) != marker.get("source_exe_sha256"):
             raise LanRoomError("Use the verified isolated Anno multiplayer copy.")
+        installed_profile = (
+            _installed_profile(game, marker, config_digest, config_features, world_pin) if managed else None
+        )
         for relative, expected in pins.items():
             if file_sha(safe_child(game, relative, exists=True)) != expected:
                 raise LanRoomError("The isolated multiplayer build has changed.")
+        world_selected = world_pin is not None if managed else marker.get(WORLD_MARKER) is True
+        if use_world and (managed or faction_ai_pins is not None) and not world_selected:
+            raise LanRoomError("Enable the verified World Settings multiplayer companion first.")
         if faction_ai_pins is not None:
-            world_selected = marker.get(WORLD_MARKER) is True
-            if use_world and not world_selected:
-                raise LanRoomError("Enable the verified World Settings multiplayer companion first.")
             expected_pins = faction_ai_pins if world_selected else STOCK_SHA256
             for name in faction_ai_pins:
                 if file_sha(safe_child(game, name, exists=True)) != expected_pins[name]:
                     raise LanRoomError("The multiplayer faction frequency modules differ from this install.")
+        return installed_profile
 
     def verify_frequency_runtime() -> None:
         if faction_ai_pins is not None and not supports_faction_frequency(require_runtime(game, world_pin), world_pin):
             raise ValueError("This World Settings companion cannot apply faction frequency.")
 
     def fingerprint() -> str:
-        verified_game()
-        native = {name: (pins[name], STOCK_SHA256[name])
-                  for name in ("AnnoFrame.dll", "AnnoScene.dll", "AnnoWelt.dll") if name in pins}
-        native["AnnoDisplay.dll"] = pins["AnnoDisplay.dll"], _STOCK_DISPLAY
-        if faction_ai_pins is not None:
-            native.update({name: (digest, STOCK_SHA256[name]) for name, digest in faction_ai_pins.items()})
-        stock = game_fingerprint(game, native_baselines=native)
-        parts = [stock, *(pins[name] for name in sorted(pins))]
+        installed_profile = verified_game()
+        if installed_profile is None:
+            native = {name: (pins[name], STOCK_SHA256[name])
+                      for name in ("AnnoFrame.dll", "AnnoScene.dll", "AnnoWelt.dll") if name in pins}
+            native["AnnoDisplay.dll"] = pins["AnnoDisplay.dll"], _STOCK_DISPLAY
+            if faction_ai_pins is not None:
+                native.update({name: (digest, STOCK_SHA256[name]) for name, digest in faction_ai_pins.items()})
+            stock = game_fingerprint(game, native_baselines=native)
+            payload = b"".join(map(bytes.fromhex, [stock, *(pins[name] for name in sorted(pins))]))
+        else:
+            installed_inputs, profile_id = installed_profile
+            digest = game_fingerprint(game, installed_inputs=installed_inputs)
+            payload = json.dumps(
+                dict(schema=1, game=digest, profile=profile_id, runtime=runtime_id),
+                sort_keys=True, separators=(",", ":"),
+            ).encode("ascii")
         if use_world:
             require_runtime(game, world_pin)
-            parts.append(world_pin)
+            payload += bytes.fromhex(world_pin)
             if faction_ai_pins is not None:
-                parts.extend(faction_ai_pins[name] for name in sorted(faction_ai_pins))
-        payload = b"".join(map(bytes.fromhex, parts))
+                payload += b"".join(bytes.fromhex(faction_ai_pins[name]) for name in sorted(faction_ai_pins))
         if co_op:
             payload += b"ANNOCOOP" if action in (MenuAction.LAN_HOST, MenuAction.LAN_JOIN) else b"ANNOCNET"
         elif count > 2:
@@ -169,7 +264,7 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
     if preview_only:
         verified_game()
         verify_frequency_runtime()
-        selection = select_world(game, world_pin, dialog)
+        selection = select_world(game, world_pin, dialog, **({"installed": True} if managed else {}))
         verify()
         return _REPLY.pack(0 if selection else 2, len(selection or b""), b"", 0, b"", 0, 0, b"", selection or b"", b"")
 
@@ -179,6 +274,8 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
         verified_game()
         verify_frequency_runtime()
         world_options = dict(allow_unexplored=visibility, resolve_starts=start_resolver(game, world_pin, allow_huge=huge))
+        if managed and getattr(sys, "frozen", False):
+            world_options["catalogue_root"] = checked_path(Path(sys.executable)).parent
         if visibility:
             world_options["allow_reveal_activity"] = True
         if huge:
@@ -236,17 +333,72 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
                        generated.map_visibility, generated.enemy_visibility, b"", b"", disaster_policy)
 
 
-def run(pins: Mapping[str, str], world_pin: str | None = None, *, visibility: bool = False,
-        huge: bool = False, stock_ai: bool = False, disasters: bool = False, factions: bool = False,
-        cultures: bool = False, faction_ai_pins: Mapping[str, str] | None = None) -> None:
-    """Read one owned request and return one bounded binary result."""
+def _respond(game: Path, handle) -> None:
     try:
-        game = checked_path(Path(sys.executable)).parent
-        reply = _handle(sys.stdin.buffer.read(_REQUEST.size + 1), game, pins, world_pin,
-                        visibility=visibility, huge=huge, stock_ai=stock_ai, disasters=disasters,
-                        factions=factions, cultures=cultures, faction_ai_pins=faction_ai_pins)
+        reply = handle(sys.stdin.buffer.read(_REQUEST.size + 1), checked_path(game))
     except (OSError, ValueError, RuntimeError) as error:
         message = str(error).encode("utf-8")[:255].decode("utf-8", errors="ignore").encode("utf-8")
         reply = _REPLY.pack(1, 0, b"", 0, b"", 0, 0, message, b"", b"")
     sys.stdout.buffer.write(reply)
     sys.stdout.buffer.flush()
+
+
+def run(pins: Mapping[str, str], world_pin: str | None = None, *,
+        visibility: bool = False, huge: bool = False, stock_ai: bool = False,
+        disasters: bool = False, factions: bool = False, cultures: bool = False,
+        faction_ai_pins: Mapping[str, str] | None = None) -> None:
+    """Read one request from the existing isolated research copy."""
+    _respond(Path(sys.executable).parent, partial(
+        _handle, pins=pins, world_pin=world_pin, visibility=visibility, huge=huge,
+        stock_ai=stock_ai, disasters=disasters, factions=factions, cultures=cultures,
+        faction_ai_pins=faction_ai_pins,
+    ))
+
+
+def _managed_config(game: Path) -> tuple[dict, str]:
+    path = safe_child(game, MANAGED_CONFIG, exists=True)
+    with path.open("rb") as stream:
+        raw = stream.read(16 * 1024 + 1)
+    if len(raw) > 16 * 1024:
+        raise ValueError("The installed multiplayer configuration is too large.")
+    config = json.loads(raw)
+    required = {"schema", "features", "pins", "world_pin", "faction_ai_pins", *_WORLD_OPTIONS}
+    if (not isinstance(config, dict) or config.keys() != required
+            or type(config["schema"]) is not int or config["schema"] != 1
+            or any(type(config[name]) is not bool for name in _WORLD_OPTIONS)):
+        raise ValueError("The installed multiplayer configuration has unsupported fields.")
+
+    def is_digest(value):
+        return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+    def valid_pins(pins):
+        return (isinstance(pins, dict) and bool(pins)
+                and len({name.casefold() for name in pins}) == len(pins)
+                and all(relative_name(name) == name and is_digest(digest) for name, digest in pins.items()))
+
+    features = config["features"]
+    if (not isinstance(features, dict) or features.keys() != _FEATURES
+            or any(type(value) is not bool for value in features.values())
+            or not features["lan_multiplayer"]):
+        raise ValueError("The installed multiplayer configuration has invalid submod selections.")
+    pins, world, faction_ai = config["pins"], config["world_pin"], config["faction_ai_pins"]
+    if (not valid_pins(pins) or "AnnoDisplay.dll" not in pins
+            or features["world_settings"] != (world is not None)
+            or (world is not None and not is_digest(world))
+            or (world is None and (any(config[name] for name in _WORLD_OPTIONS) or faction_ai is not None))
+            or (faction_ai is not None and not valid_pins(faction_ai))):
+        raise ValueError("The installed multiplayer configuration has invalid fingerprints.")
+    options = {name: value for name, value in config.items() if name not in {"schema", "features"}}
+    return dict(options, config_features=features), sha256(raw).hexdigest()
+
+
+def run_managed(game: Path | None = None) -> int:
+    """Answer one request from an installed profile using its retained worker."""
+    def handle(raw, root):
+        if len(raw) != _REQUEST.size:
+            raise ValueError("Open multiplayer from the running Anno game.")
+        options, digest = _managed_config(root)
+        return _handle(raw, root, **options, config_digest=digest, runtime_id=_checked_managed_runtime(root))
+
+    _respond(Path.cwd() if game is None else game, handle)
+    return 0

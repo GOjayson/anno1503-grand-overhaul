@@ -27,6 +27,8 @@ RUNTIME_SHA256 = "928667ae84f54f9401103acdf81431cbc9d3d056b11da0eecaf2cb2c02b88f
 ENGINE_PLAN_SHA256 = "229e625e32ee69c13de4e2e619e6df66ed43c56ac61a603099e83f1793b46c0d"
 GUARDED_RUNTIME_SHA256 = "c9d87dadd3f6319c25c2a9d2c71915105cc95f0def76b71c9fc76b5aede6a1cc"
 GUARDED_ENGINE_PLAN_SHA256 = "6c62b49e5cbb7c5b958f712d2ebd31734e6c7f626354b408e382194ee556cf65"
+CULTURE_RUNTIME_SHA256 = "d9d4eca5007425684003afcf2a322e2310e89dbe0ab2a2c286ebfc959007f471"
+CULTURE_GUARDED_RUNTIME_SHA256 = "fcd3da7aeeac87d8b2f129ff42e309cdc939f76c2b463751ad2b030c1e57f887"
 UNWIND_EDITS = (
     (0x14BE8C, (0x68024, 0x6804D, 0x115800), 4,
      "4d800600", "59800600", 0x157DF8),
@@ -39,7 +41,9 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def runtime_hash(city_statistics_guard: bool = False) -> str:
+def runtime_hash(city_statistics_guard: bool = False, *, culture_buildings: bool = False) -> str:
+    if culture_buildings:
+        return CULTURE_GUARDED_RUNTIME_SHA256 if city_statistics_guard else CULTURE_RUNTIME_SHA256
     return GUARDED_RUNTIME_SHA256 if city_statistics_guard else RUNTIME_SHA256
 
 
@@ -288,7 +292,8 @@ def build_food_world_runtime(game, tools=None, *, output=None, publish=False,
 
 
 def build_public_food_world_runtime(game, source_game, assets_root, compiler_path,
-                                   activity_inputs, *, output, source_proof, city_statistics_guard=False):
+                                   activity_inputs, *, output, source_proof, city_statistics_guard=False,
+                                   culture_buildings=False):
     """Compile the reviewed combined host from explicit public-source inputs.
 
     The host, island assets and AI are freshly reconstructed by the public
@@ -337,7 +342,7 @@ def build_public_food_world_runtime(game, source_game, assets_root, compiler_pat
     report = options._build_options_runtime(PROFILE, game, output=output,
         _food06_profile=True, _public_inputs=dict(profile=PROFILE, verified=verified,
                                                  activity_inputs=(ai, proof)),
-        city_statistics_guard=city_statistics_guard)
+        city_statistics_guard=city_statistics_guard, _culture_buildings=culture_buildings)
     if not report['matches_reviewed_runtime']:
         raise base.RuntimeBuildError('The public combined build differs from its reviewed runtime.')
     return report

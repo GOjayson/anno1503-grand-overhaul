@@ -21,6 +21,8 @@ def food_version_for_selection(features, choice):
     if choice == FOOD06_CHOICE:
         return FOOD06_VERSION
     if choice == FOOD05_CHOICE:
+        if features.get('culture_buildings') or features.get('lan_multiplayer'):
+            raise InstallerError('Choose Food 0.6 to combine Food with Culture Buildings or Multiplayer.')
         if getattr(sys, 'frozen', False):
             raise InstallerError('Food 0.5 remains a preserved source development profile. Choose Food 0.6 in this Windows installer.')
         if features['world_settings'] and features.get('bug_fixes'):
@@ -57,8 +59,8 @@ def main():
 
     root = tk.Tk()
     root.title('Anno 1503 Grand Overhaul — Beta Setup')
-    root.geometry('900x880')
-    root.minsize(820, 830)
+    root.geometry('900x960')
+    root.minsize(820, 905)
     panel = ttk.Frame(root, padding=22)
     panel.pack(fill='both', expand=True)
     ttk.Label(panel, text='Anno 1503 Grand Overhaul', font=('Segoe UI', 19, 'bold')).pack(anchor='w')
@@ -72,6 +74,7 @@ def main():
     name = tk.StringVar(value='Default')
     food_recipe = tk.StringVar(value='')
     food_note = tk.StringVar(value='Select Food overhaul to choose its version.')
+    mode_note = tk.StringVar()
     flags = {f.id: tk.BooleanVar(value=f.default_enabled) for f in catalog.features}
     desktop_shortcut = tk.BooleanVar(value=True)
     mutable, buttons = [], {}
@@ -107,15 +110,28 @@ def main():
     def update_buttons():
         can_start = False
         if not busy[0]:
+            if flags['lan_multiplayer'].get() and not getattr(sys, 'frozen', False):
+                mode_note.set('Source Setup can prepare files. Launching Multiplayer requires the packaged Windows Setup.')
+            else:
+                mode_note.set('Enable Multiplayer to choose either mode inside Anno. World Settings applies to both.')
             try:
                 info = installer.inspect_copy(Path(target.get()))
                 record = info['installation']
                 route = installer.installed_launch_kind(record)
-                can_start = route in ('world', 'bug_fixes', 'food06', 'food06-world')
+                can_start = info['phase'] == 'installed' and route is not None
+                if can_start and record['profile']['features'].get('lan_multiplayer'):
+                    if record.get('launch_mode') == 'singleplayer':
+                        mode_note.set('This older copy starts single-player only. Restore and reinstall to use both modes in one launch.')
+                    elif not record.get('launcher_runtime'):
+                        can_start = False
+                        mode_note.set('This source installation has no multiplayer worker. Restore and reinstall with Windows Setup.')
+                    elif route == 'unified':
+                        mode_note.set('Start Anno opens the game menu with World Settings available in both modes.')
             except Exception:
                 pass
         for key, button in buttons.items():
-            disabled = busy[0] or (key == 'install' and checked[0] is None) or (key == 'start' and not can_start)
+            disabled = (busy[0] or (key == 'install' and checked[0] is None)
+                        or (key == 'start' and not can_start))
             button.state(['disabled'] if disabled else ['!disabled'])
         food_combo.state(['disabled'] if busy[0] or not flags['food_overhaul'].get() else ['!disabled'])
 
@@ -160,12 +176,19 @@ def main():
     bug_check.pack(anchor='w', pady=(2, 0))
     mutable.append(bug_check)
     ttk.Label(group, text=bug_fixes.description, foreground='#555555', wraplength=790).pack(anchor='w', padx=24, pady=(3, 2))
-    ttk.Label(group, text='Features apply on a fresh launch. World options are chosen inside Anno.',
+    for key in ('culture_buildings', 'lan_multiplayer'):
+        feature = catalog[key]
+        check = ttk.Checkbutton(group, text=feature.name, variable=flags[key], command=refresh)
+        check.pack(anchor='w', pady=(2, 0))
+        mutable.append(check)
+        ttk.Label(group, text=feature.description, foreground='#555555', wraplength=790).pack(
+            anchor='w', padx=24, pady=(3, 2))
+    ttk.Label(group, textvariable=mode_note,
               wraplength=790).pack(anchor='w', pady=(1, 3))
     shortcut_choice = ttk.Checkbutton(panel, text='Create a desktop shortcut for World Settings', variable=desktop_shortcut)
     shortcut_choice.pack(anchor='w', pady=(6, 0))
     mutable.append(shortcut_choice)
-    ttk.Label(panel, text='Planned: better AI, local-host multiplayer and Knowledge overhaul.',
+    ttk.Label(panel, text='Planned: better AI and Knowledge overhaul.',
               foreground='#555555').pack(anchor='w', pady=(12, 8))
     advanced = ttk.Frame(panel)
     advanced_visible = [False]
@@ -174,10 +197,10 @@ def main():
         advanced_visible[0] = not advanced_visible[0]
         if advanced_visible[0]:
             advanced.pack(fill='x', pady=(0, 8), before=profile_row)
-            root.geometry('900x980')
+            root.geometry('900x1050')
         else:
             advanced.pack_forget()
-            root.geometry('900x880')
+            root.geometry('900x960')
 
     ttk.Button(panel, text='Advanced: existing development files', command=toggle_advanced).pack(anchor='w', pady=(0, 6))
     ttk.Label(advanced, text='Only for preserved development/combined installations. Beta World Settings prepares its own files.',
@@ -274,11 +297,12 @@ def main():
                         raise installer.InstallerError('Check the installation first.')
                     result = installer.install(*values[:3], package=Path(plan['package_root']), progress=progress,
                                                  food_version=requested_food)
-                    if want_shortcut and result['profile']['features']['world_settings']:
+                    if (want_shortcut and result['profile']['features']['world_settings']
+                            and (result.get('launch_mode') != 'unified' or result.get('launcher_runtime'))):
                         try:
                             result['desktop_shortcut'] = installer.create_world_shortcut(values[1])
                         except Exception:
-                            result['shortcut_note'] = 'The game is installed. The desktop shortcut could not be created; use Start installed game here.'
+                            result['shortcut_note'] = 'The game is installed. The desktop shortcut could not be created. Use Start Anno here.'
                 elif kind == 'restore':
                     result = installer.restore(values[1], progress=progress)
                 else:
@@ -292,7 +316,7 @@ def main():
     row = ttk.Frame(panel)
     row.pack(fill='x')
     for key, label in (('check', 'Check installation'), ('install', 'Install selected features'),
-                       ('restore', 'Restore original game'), ('start', 'Start installed game')):
+                       ('restore', 'Restore original game'), ('start', 'Start Anno')):
         button = ttk.Button(row, text=label, command=lambda k=key: run(k))
         button.pack(side='left', padx=(0, 7))
         buttons[key] = button
@@ -320,6 +344,8 @@ def main():
                         features = ', '.join(catalog[k].name for k, v in result['profile']['features'].items() if v)
                         action = (f"Create a separate copy ({result['copy_bytes'] / 1024**3:.2f} GB)." if result['creates_copy']
                                   else 'Use the restored original-game copy.')
+                        if result.get('launch_mode') == 'unified':
+                            action += '\nThis copy includes World Settings for both single-player and multiplayer.'
                         show_summary(f"Ready to install: {features}\n{action}\nDestination: {result['copy_root']}\n"
                                      'Restoration baseline: verified original game. Original installation unchanged.' +
                                      ('\nFood version: ' + result['food_version'] if result.get('food_version') else '') +
@@ -328,17 +354,21 @@ def main():
                     else:
                         checked[0] = None
                         status.set({'install': 'Installation complete.', 'restore': 'Original game files restored. Backups retained.',
-                                    'start': 'Installed game startup requested.'}[operation])
+                                    'start': 'Anno startup requested.'}[operation])
                         if operation == 'install':
-                            if result.get('food_version') == installer.FOOD06_VERSION:
+                            if result['profile']['features'].get('lan_multiplayer') and not result.get('launcher_runtime'):
+                                launch_note = 'Source files prepared. Use the packaged Windows Setup for a playable Multiplayer installation.'
+                            elif result['profile']['features'].get('lan_multiplayer'):
+                                launch_note = 'Use Start Anno, then choose single-player or multiplayer from the game menu.'
+                            elif result.get('food_version') == installer.FOOD06_VERSION:
                                 mode = 'Food 0.6 + World Settings' if result['profile']['features']['world_settings'] else 'Food 0.6'
-                                launch_note = 'Use Start installed game for this ' + mode + ' copy.'
+                                launch_note = 'Use Start Anno for this ' + mode + ' copy.'
                             elif result['profile']['features']['world_settings']:
-                                launch_note = 'Use Start installed game. World options remain inside Anno.'
+                                launch_note = 'Use Start Anno and choose your world options in the game.'
                             elif result['profile']['features']['food_overhaul']:
                                 launch_note = 'Food 0.5 files are ready. Automatic Food 0.5 startup is not available here; use its existing known-working startup instructions.'
                             else:
-                                launch_note = 'Use Start installed game to play with Bug Fixes.'
+                                launch_note = 'Use Start Anno to launch this copy.'
                             show_summary('Selected features installed in:\n' + result['copy_root'] + '\n' + launch_note +
                                          ('\nFood version: ' + result['food_version'] if result.get('food_version') else '') +
                                          ('\nStart a NEW endless world. Food 0.5 saves are not migrated.' if result.get('new_world_required') else '') +

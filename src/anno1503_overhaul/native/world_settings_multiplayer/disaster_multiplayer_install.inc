@@ -3,6 +3,7 @@
 extern int WorldSettingsConfigureMultiplayerDisasters(const unsigned char *);
 
 enum { WS_MP_DISASTER_HOOKS = 8 };
+#ifndef WS_UNIFIED_WORLD
 static WSInstalledBlob wsMpDisasterBlob;
 static int wsMpDisasterInstalled;
 
@@ -45,11 +46,19 @@ static int wsInstallMultiplayerDisasters(HMODULE self)
     }
     return applied;
 }
+#endif
 
 __declspec(dllexport) BOOL WINAPI WorldSettingsPrepareMultiplayerDisasters(const unsigned char *policy)
 {
     if (!policy)
         return FALSE;
+#ifdef WS_UNIFIED_WORLD
+    /* The eight disaster calls already belong to the main transaction.
+     * Configuration changes only the policy for this match's World GUID. */
+    return !memcmp(wsMpDisasterWorldSha, wsMpWorldSha, sizeof wsMpDisasterWorldSha) &&
+           WorldSettingsEnginePatchStatus() == WS_ENGINE_PATCH_COUNT &&
+           WorldSettingsConfigureMultiplayerDisasters(policy);
+#else
     AcquireSRWLockExclusive(&wsInstallLock);
     if (!wsInstallState && !wsMpDisasterInstalled) {
         HMODULE self;
@@ -60,6 +69,7 @@ __declspec(dllexport) BOOL WINAPI WorldSettingsPrepareMultiplayerDisasters(const
     BOOL ready = wsMpDisasterInstalled == 1 && WorldSettingsConfigureMultiplayerDisasters(policy);
     ReleaseSRWLockExclusive(&wsInstallLock);
     return ready;
+#endif
 }
 
 __declspec(dllexport) void WINAPI WorldSettingsClearMultiplayerDisasters(void)

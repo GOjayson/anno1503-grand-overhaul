@@ -1,6 +1,4 @@
-/* Apply only the reviewed 173 geometry/rendering edits for a prepared
- * generated Huge multiplayer match. No SP factory or AI hooks are installed. */
-
+#ifndef WS_UNIFIED_WORLD
 static int wsMpHugeBytes(const WSPatch *patches, uint32_t count, int after)
 {
     for (uint32_t i = 0; i < count; ++i) {
@@ -10,6 +8,7 @@ static int wsMpHugeBytes(const WSPatch *patches, uint32_t count, int after)
     }
     return 1;
 }
+#endif
 
 static int wsMpHugeExecutableFrame(HMODULE frame)
 {
@@ -27,6 +26,19 @@ static int wsMpHugeExecutableFrame(HMODULE frame)
            helper - (uintptr_t)region.BaseAddress <= region.RegionSize - length;
 }
 
+#ifdef WS_UNIFIED_WORLD
+/* The process-wide geometry transaction is already active. Both endpoints
+ * verify it. Returning to the main menu must never shrink the next World. */
+__declspec(dllexport) DWORD WINAPI WorldSettingsPrepareMultiplayerHugeWorld(void)
+{
+    return WorldSettingsEnginePatchStatus();
+}
+
+__declspec(dllexport) BOOL WINAPI WorldSettingsClearMultiplayerHugeWorld(void)
+{
+    return WorldSettingsEnginePatchStatus() == WS_ENGINE_PATCH_COUNT;
+}
+#else
 /* Caller owns wsInstallLock. A live World must keep the allocation layout
  * under which it was constructed. This applies to publishing and restoring. */
 static int wsMpHugeTransition(int restore)
@@ -94,3 +106,4 @@ __declspec(dllexport) BOOL WINAPI WorldSettingsClearMultiplayerHugeWorld(void)
     ReleaseSRWLockExclusive(&wsInstallLock);
     return cleared;
 }
+#endif

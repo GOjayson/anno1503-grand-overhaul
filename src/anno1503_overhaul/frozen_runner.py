@@ -507,6 +507,20 @@ def main(arguments=None, *, trusted_release_sha256=None, expected_worker_sha256=
     try:
         configure_worker(trusted_release_sha256=trusted_release_sha256, expected_worker_sha256=expected_worker_sha256)
         arguments = list(sys.argv[1:] if arguments is None else arguments)
+        if arguments[:1] == ['--multiplayer-menu-worker']:
+            if arguments != ['--multiplayer-menu-worker']:
+                raise RunnerError('The in-game multiplayer worker does not accept arguments.')
+            from .multiplayer_menu_entry import run_managed
+            return run_managed(Path.cwd())
+        if arguments[:1] == ['--launch-unified']:
+            if len(arguments) != 3 or arguments[1] != '--copy' or not Path(arguments[2]).is_absolute():
+                raise RunnerError('World Settings startup requires --launch-unified --copy and its installed game folder.')
+            from .installer import launch_installed_game
+            try:
+                launch_installed_game(Path(arguments[2]), _unified_shortcut=True)
+            except (ValueError, RuntimeError, OSError) as exc:
+                raise RunnerError(str(exc)) from exc
+            return 0
         if arguments[:1] == ['--launch-food06']:
             if len(arguments) != 3 or arguments[1] != '--copy':
                 raise RunnerError('Food startup requires exactly --launch-food06 --copy and its installed game folder.')

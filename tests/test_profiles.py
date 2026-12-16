@@ -37,7 +37,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(catalog["world_settings"].status, "experimental")
 
     def test_research_targets_are_unavailable_and_off_by_default(self):
-        for feature_id in ("smarter_ai", "lan_multiplayer", "knowledge_overhaul"):
+        for feature_id in ("smarter_ai", "knowledge_overhaul"):
             with self.subTest(feature_id=feature_id):
                 feature = default_catalog()[feature_id]
                 self.assertEqual(feature.status, "research")
@@ -78,11 +78,11 @@ class ProfileTests(unittest.TestCase):
                          {"world_settings"})
         self.assertEqual(validate_profile(value), value)
 
-    def test_every_food_world_and_bug_fixes_combination_preserves_selected_flags(self):
-        module_ids = ("world_settings", "food_overhaul", "bug_fixes")
-        for world, food, fixes, auto in product((False, True), repeat=4):
-            with self.subTest(world=world, food=food, fixes=fixes, auto=auto):
-                flags = dict(zip(module_ids, (world, food, fixes)))
+    def test_every_combination_preserves_selected_flags(self):
+        module_ids = ("world_settings", "food_overhaul", "bug_fixes", "culture_buildings", "lan_multiplayer")
+        for *selected, auto in product((False, True), repeat=6):
+            flags = dict(zip(module_ids, selected))
+            with self.subTest(flags=flags, auto=auto):
                 value = resolve_selection(document(**flags), auto_enable_dependencies=auto)
                 self.assertEqual({f.id for f in selected_features(value)},
                                  {feature_id for feature_id, enabled in flags.items() if enabled})
@@ -110,7 +110,7 @@ class ProfileTests(unittest.TestCase):
         self.assertTrue(all(flag is False for flag in empty["features"].values()))
 
     def test_research_cannot_be_selected_even_with_dependency_resolution(self):
-        for feature_id in ("smarter_ai", "lan_multiplayer", "knowledge_overhaul"):
+        for feature_id in ("smarter_ai", "knowledge_overhaul"):
             for auto in (False, True):
                 with self.subTest(feature_id=feature_id, auto=auto), self.assertRaisesRegex(ProfileError, "research target"):
                     resolve_selection(document(**{feature_id: True}), auto_enable_dependencies=auto)
@@ -230,7 +230,7 @@ class ProfileStorageTests(unittest.TestCase):
     def test_invalid_selection_never_creates_directories_or_files(self):
         target = self.root / "not-created" / "invalid.json"
         with self.assertRaises(ProfileError):
-            save_profile(target, document(lan_multiplayer=True))
+            save_profile(target, document(knowledge_overhaul=True))
         self.assertFalse(target.parent.exists())
 
     def test_invalid_explicit_filename_and_parent_traversal_are_rejected(self):

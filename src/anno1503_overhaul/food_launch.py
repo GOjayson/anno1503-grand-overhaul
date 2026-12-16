@@ -194,13 +194,25 @@ def _readiness_sources() -> dict[str, bytes]:
     return {"food_read_only.py": _readonly_backend_source(), "native_ready.py": ready}
 
 
-def _make_probes(verified):
+def _make_probes(verified, *, authorized_frame_sha=None):
     sources = _readiness_sources()
+    readiness = sources["native_ready.py"]
+    if authorized_frame_sha is not None:
+        from re import fullmatch
+
+        if (not fullmatch(r"[0-9a-f]{64}", authorized_frame_sha)
+                or verified["copy_inputs"]["native_sha256"]["AnnoFrame.dll"] != authorized_frame_sha):
+            raise FoodLaunchError("The checked copy has an invalid Frame fingerprint.")
+        condition = b"if frame_sha not in (FRAME_SHA256, '046b5ad6f351dfe867ed38ce29fb50a594485b43a32ee90adadc48e850466baf'):"
+        if readiness.count(condition) != 1:
+            raise FoodLaunchError("The preserved Frame readiness fingerprint check changed.")
+        addition = b", " + repr(authorized_frame_sha).encode("ascii") + b"):"
+        readiness = readiness.replace(condition, condition[:-2] + addition)
     backend = ModuleType("_anno1503_food06_read_only")
     exec(compile(sources["food_read_only.py"], "<verified Food read-only backend>", "exec"), backend.__dict__)
     ready = ModuleType("_anno1503_food06_readiness")
     ready._FOOD_READ_ONLY_BACKEND = backend
-    exec(compile(sources["native_ready.py"], "<verified Food menu observer>", "exec"), ready.__dict__)
+    exec(compile(readiness, "<verified Food menu observer>", "exec"), ready.__dict__)
     source = ready.NativeReadiness(verified["package_root"], verified["source_inputs"],
                                   frame_sha=verified["source_inputs"]["native_sha256"]["AnnoFrame.dll"])
     try:

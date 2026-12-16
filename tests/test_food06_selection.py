@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from anno1503_overhaul import __main__ as cli, beta_paths, food06_package, food_launch
 from anno1503_overhaul import installer, packages, selector, vanilla, world_options_package, frozen_runner
+from anno1503_overhaul import multiplayer_recipe, shortcuts
 from anno1503_overhaul.profile import default_profile
 
 
@@ -155,6 +156,152 @@ def resolve_copy(spec, root, package=None):
         self.assertFalse(result["world_settings_supported"])
         self.assertFalse(self.copy.exists())
         self.assertEqual((self.source / "Sample.dat").read_bytes(), b"original fixture")
+
+    def test_world_and_multiplayer_use_one_food_copy_and_one_restoration(self):
+        selected = profile(world=True)
+        selected['features']['lan_multiplayer'] = True
+        plan = installer.check_install(self.source, self.copy, selected)
+        self.assertEqual(plan['launch_mode'], 'unified')
+        self.assertTrue(plan['world_settings_supported'])
+        self.assertNotIn('multiplayer_plan', plan)
+        self.constructor06.assert_called_once()
+        self.constructor_public_world06.assert_not_called()
+        runtime = multiplayer_recipe.WORLD_RUNTIME
+
+        def prepare(source, read, scratch, *, world_settings, features, **kwargs):
+            self.assertTrue(world_settings)
+            self.assertEqual(features, selected['features'])
+            self.assertEqual(read('Sample.dat'), b'food06 fixture')
+            return {runtime: b'shared runtime'}, {'schema': 1, 'unified_world': True}
+
+        with patch.object(multiplayer_recipe, 'prepare_multiplayer_payload', side_effect=prepare) as build:
+            record = installer.install(self.source, self.copy, selected, package=Path(plan['package_root']))
+        build.assert_called_once()
+        self.assertEqual(installer.installed_launch_kind(record), 'unified')
+        self.assertTrue(record['world_settings_supported'])
+        self.assertEqual(installer.multiplayer_launch_root(self.copy), self.copy)
+        self.assertFalse((self.copy / installer.MULTIPLAYER_COPY).exists())
+        self.assertFalse((self.copy / installer.WORLD_MARKER).exists())
+        self.assertEqual((self.copy / runtime).read_bytes(), b'shared runtime')
+        self.assertEqual({edit['name'] for edit in installer._verify_journal(self.copy)['edits']},
+                         {'Sample.dat', runtime})
+        with self.assertRaisesRegex(installer.InstallerError, 'packaged Windows Setup'):
+            installer.launch_installed_game(self.copy)
+        saved = self.copy / 'preserved-save.txt'
+        saved.write_bytes(b'progress')
+        self.assertTrue(installer.restore(self.copy)['restored'])
+        self.assertFalse((self.copy / runtime).exists())
+        self.assertEqual((self.copy / 'Sample.dat').read_bytes(), b'original fixture')
+        self.assertEqual(saved.read_bytes(), b'progress')
+
+    def test_frozen_unified_install_without_food_uses_one_retained_launcher_and_shortcut(self):
+        selected = profile(food=False, world=True)
+        selected['features']['lan_multiplayer'] = True
+        self.metadata = dict(kind='anno1503-food-installer-package', copy_root=str(self.copy))
+        (self.source / 'AnnoFrame.dll').write_bytes(b'stock')
+        worker = self.root / frozen_runner.WORKER
+        launcher = self.root / frozen_runner.LAUNCHER
+        worker.touch()
+        launcher.touch()
+        retained = {'launcher_path': str(launcher), 'worker_path': str(worker)}
+        metadata = {'schema': 1, 'unified_world': True}
+        runtime = multiplayer_recipe.WORLD_RUNTIME
+
+        def prepare(source, read, scratch, *, world_settings, features, **kwargs):
+            self.assertTrue(world_settings)
+            self.assertFalse(features['food_overhaul'])
+            self.assertEqual(read('AnnoFrame.dll'), b'stock')
+            return {runtime: b'shared runtime', 'AnnoFrame.dll': b'combined'}, metadata
+
+        with (patch.object(sys, 'frozen', True, create=True),
+              patch.object(beta_paths, 'application_data', return_value=self.root),
+              patch.object(frozen_runner, 'retain_worker', return_value=retained) as retain,
+              patch.object(multiplayer_recipe, 'prepare_multiplayer_payload', side_effect=prepare)):
+            record = installer.install(self.source, self.copy, selected)
+        self.assertEqual(record['launch_mode'], 'unified')
+        self.constructor06.assert_not_called()
+        retain.assert_called_once()
+        self.assertEqual(record['launcher_runtime'], retained)
+        self.assertEqual((self.source / 'AnnoFrame.dll').read_bytes(), b'stock')
+        self.assertEqual((self.copy / 'AnnoFrame.dll').read_bytes(), b'combined')
+        with (patch.object(frozen_runner, 'verify_retained_worker', return_value=worker),
+              patch.object(shortcuts, 'create_desktop_shortcut') as shortcut,
+              patch.object(installer, 'launch_world_settings') as standalone,
+              patch.object(multiplayer_recipe, 'launch_multiplayer') as start):
+            installer.create_world_shortcut(self.copy)
+            shortcut.assert_called_once_with(launcher, ['--launch-unified', '--copy', str(self.copy)], self.root)
+            with self.assertRaisesRegex(installer.InstallerError, 'different launcher'):
+                installer.launch_installed_game(self.copy, _unified_shortcut=True)
+            start.assert_not_called()
+            with patch.object(sys, 'executable', str(worker)):
+                for kwargs in ({}, {'multiplayer': True}, {'_unified_shortcut': True}):
+                    with self.subTest(kwargs=kwargs):
+                        start.reset_mock()
+                        installer.launch_installed_game(self.copy, **kwargs)
+                        start.assert_called_once_with(self.copy, metadata, worker, progress=None)
+            standalone.assert_not_called()
+            start.reset_mock()
+            (self.copy / runtime).write_bytes(b'changed')
+            with self.assertRaises(installer.InstallerError):
+                installer.launch_installed_game(self.copy)
+            start.assert_not_called()
+            (self.copy / runtime).write_bytes(b'shared runtime')
+        with patch.object(vanilla, 'verify_vanilla') as verify:
+            self.assertTrue(installer.restore(self.copy)['restored'])
+        originals = verify.call_args_list[0].kwargs['original_files']
+        self.assertEqual(originals['AnnoFrame.dll'].read_bytes(), b'stock')
+        self.assertEqual((self.copy / 'AnnoFrame.dll').read_bytes(), b'stock')
+        self.assertFalse((self.copy / runtime).exists())
+
+    def test_reject_legacy_payload_before_publishing_a_unified_install(self):
+        selected = profile(world=True)
+        selected['features']['lan_multiplayer'] = True
+        with (patch.object(multiplayer_recipe, 'prepare_multiplayer_payload',
+                           return_value=({multiplayer_recipe.WORLD_RUNTIME: b'old runtime'}, {'schema': 1})),
+              self.assertRaisesRegex(installer.InstallerError, 'runtime differs')):
+            installer.install(self.source, self.copy, selected, package=self.prepared)
+        self.assertEqual((self.copy / 'Sample.dat').read_bytes(), b'original fixture')
+        self.assertFalse((self.copy / installer.INSTALL_RECORD).exists())
+        self.assertFalse((self.copy / multiplayer_recipe.WORLD_RUNTIME).exists())
+
+    def test_multiplayer_without_world_does_not_add_world_settings(self):
+        selected = profile(food=False, world=False)
+        selected['features']['lan_multiplayer'] = True
+        self.metadata = dict(kind='anno1503-food-installer-package', copy_root=str(self.copy))
+        payload = {'menu.dll': b'multiplayer'}, {'schema': 1, 'unified_world': False}
+        with patch.object(multiplayer_recipe, 'prepare_multiplayer_payload', return_value=payload) as prepare:
+            record = installer.install(self.source, self.copy, selected)
+        self.assertIs(prepare.call_args.kwargs['world_settings'], False)
+        self.assertEqual(installer.installed_launch_kind(record), 'multiplayer')
+        self.assertFalse((self.copy / multiplayer_recipe.WORLD_RUNTIME).exists())
+        with self.assertRaisesRegex(installer.InstallerError, 'Install World Settings'):
+            installer.create_world_shortcut(self.copy)
+        record['profile']['features']['world_settings'] = True
+        self.assertIsNone(installer.installed_launch_kind(record))
+
+    def test_legacy_paired_install_can_still_be_restored_with_both_saves(self):
+        selected = profile(food=False, world=True)
+        selected['features']['lan_multiplayer'] = True
+        child = self.copy / installer.MULTIPLAYER_COPY
+        for root, mode in ((self.copy, 'singleplayer'), (child, 'multiplayer')):
+            installer.clone_game(self.source, root)
+            installer.update_copy_marker(root, phase='installed')
+            (root / 'save.txt').write_text(mode)
+            edit = installer.adapter._transactions().Edit('Sample.dat', b'original fixture',
+                                                         mode.encode(), len(b'original fixture'))
+            installer.adapter.install_prepared(root, None, 'vanilla', additional_edits=(edit,))
+            record = dict(schema=1, copy_root=str(root), source_root=str(self.source), profile=selected,
+                          baseline='vanilla', status='installed', launch_mode=mode)
+            if root == child:
+                record['multiplayer'] = {'schema': 1}
+            installer.atomic_json(root / installer.INSTALL_RECORD, record)
+        self.assertEqual(installer.multiplayer_launch_root(self.copy), child)
+        with patch.object(vanilla, 'verify_vanilla'):
+            self.assertTrue(installer.restore(self.copy)['restored'])
+        for root, mode in ((self.copy, 'singleplayer'), (child, 'multiplayer')):
+            self.assertEqual(installer.inspect_copy(root)['phase'], 'restored')
+            self.assertEqual((root / 'save.txt').read_text(), mode)
+            self.assertEqual((root / 'Sample.dat').read_bytes(), b'original fixture')
 
     def test_old_api_without_version_still_prepares_preserved_food05(self):
         self.metadata["kind"] = "anno1503-food-installer-package"
@@ -551,6 +698,22 @@ class InstalledStartupDispatchTests(unittest.TestCase):
                     installer.launch_installed_game(self.copy)
         self.food.assert_not_called()
         self.world.assert_not_called()
+
+    def test_unified_route_requires_both_options_and_matching_runtime(self):
+        selected = profile(world=True)
+        selected['features']['lan_multiplayer'] = True
+        self.record.update(profile=selected, launch_mode='unified', multiplayer={'unified_world': True})
+        self.assertEqual(installer.installed_launch_kind(self.record), 'unified')
+        for key in ('lan_multiplayer', 'world_settings'):
+            with self.subTest(key=key):
+                altered = deepcopy(self.record)
+                altered['profile']['features'][key] = False
+                self.assertIsNone(installer.installed_launch_kind(altered))
+        for mode in ('multiplayer', 'singleplayer', None):
+            with self.subTest(mode=mode):
+                self.assertIsNone(installer.installed_launch_kind(dict(self.record, launch_mode=mode)))
+        self.record['multiplayer'] = {}
+        self.assertIsNone(installer.installed_launch_kind(self.record))
 
     def test_changed_restoration_journal_stops_both_launchers(self):
         self.journal.side_effect = installer.InstallerError("changed installed preimage")

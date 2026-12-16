@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
-import struct
 from .. import food_artwork as formats
 
 
-MENU_SLOT_RVA = 0xCB130
-EMPTY_SLOTS = struct.pack("<4I", 1, 0, 1, 0)
 ADDON_ORNAMENTS = "THUMBNAILZIERDE_ADDON"
 
 VIEW_HASHES = {
@@ -49,18 +47,44 @@ INDEX_HASHES = {
 }
 
 
-TOOLTIP_HASHES = {
+CLASSIC_TOOLTIP_HASHES = {
+    Path("Texte.dat"): "566be5386996171b1e8c9b1f02d40a035e076fcfe13c4c760de3e60db2c276b9",
+    Path("Languages/Texte.dat"): "76514e30b1fff1fa32ddebddd4f6b57cb1a343546da43309daae3f9b814a1105",
+    Path("Languages/Nl/Texte.dat"): "03931e5c24e43298e6a25dd2ce599825fb9e9b0aacaddac68bc26281223a182c",
+}
+
+ADDON_TOOLTIP_HASHES = {
     Path("Texte.dat"): "859734cd8a051b94103ac2e5a5d4634e7b949c3c4a77fee3cf956bfcb30cbe64",
     Path("Languages/Texte.dat"): "ca467e6bca423f1ac6d345db7fd314c68c599db868ad08877af2f2381b03ce3c",
     Path("Languages/Nl/Texte.dat"): "c6906aa2339d2dfb1147bf8af2879509561843854514c4ba73f429d463476fc0",
 }
 
 
+@dataclass(frozen=True)
+class OrnamentGrid:
+    table_rva: int
+    cells: int
+    table_sha256: str
+    link_slot: int
+    art: str
+    tooltip: bytes
+    tooltip_hashes: dict[Path, str]
 
-def _verified_source(root: Path, relative: Path, expected: set[str]) -> bytes:
-    data = (root / relative).read_bytes()
+
+# Both tables use (definition ID, writable art ID) pairs. The classic table
+# has a gap before Cathedral and Flower bed. Its trailing cells have no art.
+ORNAMENT_GRIDS = (
+    OrnamentGrid(0xCB540, 24, "f36745463139616352cad0e30159f90571cff54a342346f568bef5c42b302927",
+                 18, "THUMBNAILZIERDE", b"[TOOLTIP:BAUMENU_WIGWAMS]", CLASSIC_TOOLTIP_HASHES),
+    OrnamentGrid(0xCB040, 32, "a7ca697d4dee05ae89b75cbf2c58c3f8e81d27db5603741e39a9e965bae31449",
+                 30, ADDON_ORNAMENTS, b"[TOOLTIP:BAUMENU_WIGWAMS_ADDON]", ADDON_TOOLTIP_HASHES),
+)
+
+
+def _verified_source(path: Path, expected: set[str]) -> bytes:
+    data = path.read_bytes()
     if sha256(data).hexdigest() not in expected:
-        raise ValueError(f"Unrecognized prototype menu input {relative}")
+        raise ValueError(f"Unrecognized prototype menu input {path.name}")
     return data
 
 

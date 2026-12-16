@@ -38,10 +38,11 @@ def require_runtime(game: Path, pin: str | None) -> Path:
     return runtime
 
 
-def select_world(game: Path, pin: str, owner: int) -> bytes | None:
+def select_world(game: Path, pin: str, owner: int, *, installed=False) -> bytes | None:
     runtime = require_runtime(game, pin)
     return choose_preview(
         runtime, pin, owner=owner, allow_start_layout=supports_start_layout(runtime, pin), preset_root=game,
+        installed=installed,
     )
 
 
@@ -114,9 +115,10 @@ def _linked_world(game: Path, snapshot: bytes, allow_unexplored: bool, resolve_s
                   allow_reveal_activity: bool = False,
                   allow_huge: bool = False, allow_ai: bool = False, allow_disasters: bool = False,
                   human_slots: int = 4, allow_factions: bool = False, allow_cultures: bool = False,
-                  allow_peaceful_ai: bool = False, allow_faction_activity: bool = False):
+                  allow_peaceful_ai: bool = False, allow_faction_activity: bool = False,
+                  catalogue_root: Path | None = None):
     populated_assets = {} if allow_factions or allow_cultures else None
-    inline = export_snapshot(game, snapshot, catalogue_root=_catalogue_root(), allow_unexplored=allow_unexplored,
+    inline = export_snapshot(game, snapshot, catalogue_root=catalogue_root or _catalogue_root(), allow_unexplored=allow_unexplored,
                              allow_fully_explored=allow_unexplored, allow_huge=allow_huge, allow_ai=allow_ai,
                              allow_reveal_activity=allow_reveal_activity, allow_peaceful_ai=allow_peaceful_ai,
                              resolve_starts=resolve_starts, allow_disasters=allow_disasters, human_slots=human_slots,
@@ -130,12 +132,13 @@ def _linked_world(game: Path, snapshot: bytes, allow_unexplored: bool, resolve_s
 def make_world(game: Path, snapshot: bytes, *, allow_unexplored: bool = False, allow_reveal_activity: bool = False,
                allow_huge: bool = False, allow_ai: bool = False, allow_disasters: bool = False, resolve_starts=None,
                human_slots: int = 4, allow_factions: bool = False, allow_cultures: bool = False,
-               allow_peaceful_ai: bool = False, allow_faction_activity: bool = False) -> GeneratedWorld:
+               allow_peaceful_ai: bool = False, allow_faction_activity: bool = False,
+               catalogue_root: Path | None = None) -> GeneratedWorld:
     scene, islands = _linked_world(game, snapshot, allow_unexplored, resolve_starts,
                                    allow_huge=allow_huge, allow_ai=allow_ai,
                                    allow_reveal_activity=allow_reveal_activity, allow_peaceful_ai=allow_peaceful_ai,
                                    allow_disasters=allow_disasters, human_slots=human_slots, allow_factions=allow_factions,
-                                   allow_cultures=allow_cultures, allow_faction_activity=allow_faction_activity)
+                                   allow_cultures=allow_cultures, allow_faction_activity=allow_faction_activity, catalogue_root=catalogue_root)
     offer = {"feature": FEATURE[0], "schema": FEATURE[1], "payload": snapshot,
              "artifact_sha256": sha256(scene).hexdigest()}
     return _generated(game, scene, offer, islands)
@@ -144,13 +147,14 @@ def make_world(game: Path, snapshot: bytes, *, allow_unexplored: bool = False, a
 def receive_world(game: Path, offer: dict, *, allow_unexplored: bool = False, allow_reveal_activity: bool = False,
                   allow_huge: bool = False, allow_ai: bool = False, allow_disasters: bool = False, resolve_starts=None,
                   human_slots: int = 4, allow_factions: bool = False, allow_cultures: bool = False,
-                  allow_peaceful_ai: bool = False, allow_faction_activity: bool = False) -> GeneratedWorld:
+                  allow_peaceful_ai: bool = False, allow_faction_activity: bool = False,
+                  catalogue_root: Path | None = None) -> GeneratedWorld:
     validate_offer(offer)
     scene, islands = _linked_world(game, offer["payload"], allow_unexplored, resolve_starts,
                                    allow_huge=allow_huge, allow_ai=allow_ai,
                                    allow_reveal_activity=allow_reveal_activity, allow_peaceful_ai=allow_peaceful_ai,
                                    allow_disasters=allow_disasters, human_slots=human_slots, allow_factions=allow_factions,
-                                   allow_cultures=allow_cultures, allow_faction_activity=allow_faction_activity)
+                                   allow_cultures=allow_cultures, allow_faction_activity=allow_faction_activity, catalogue_root=catalogue_root)
     if sha256(scene).hexdigest() != offer["artifact_sha256"]:
         raise ValueError("The generated map differs from the host's preview.")
     return _generated(game, scene, offer, islands)

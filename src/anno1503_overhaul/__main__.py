@@ -25,7 +25,7 @@ def main(argv=None):
         setup.add_argument('--source',type=Path,required=True)
         setup.add_argument('--copy',type=Path,required=True)
         options=setup.add_mutually_exclusive_group()
-        options.add_argument('--profile',type=Path,help='Load feature choices; enabled Food uses the preserved 0.5 profile')
+        options.add_argument('--profile',type=Path,help='Load the saved feature choices')
         options.add_argument('--food-only',action='store_true',help='Preserved Food 0.5 only; use --food06 for the new tiered diet')
         options.add_argument('--food06',action='store_true',help='Food 0.6 only; requires a NEW world and does not migrate Food 0.5 saves')
         options.add_argument('--food06-world',action='store_true',help='Food 0.6 with World Settings; separate reviewed profile for NEW worlds')
@@ -37,6 +37,8 @@ def main(argv=None):
     for action in ('restore','status','launch'):
         setup=sub.add_parser(action,help=action.capitalize()+' a managed Grand Overhaul copy')
         setup.add_argument('--copy',type=Path,required=True)
+        if action == 'launch':
+            setup.add_argument('--multiplayer', action='store_true', help='Launch the installed multiplayer target')
     args=ap.parse_args(argv)
     try:
         if args.command=='gui':
@@ -44,7 +46,7 @@ def main(argv=None):
             gui();return 0
         if args.command=='features':
             result=dict(features=[f.to_dict()for f in default_catalog().features],
-                        scope='Choose Food, World Settings and Bug Fixes on a managed copy.')
+                        scope='Choose Food, World Settings, Bug Fixes, Culture Buildings and Multiplayer on managed game copies.')
         elif args.command=='lan':
             result=lan_preflight.run_command(args)
         elif args.command=='new-profile':
@@ -77,7 +79,10 @@ def main(argv=None):
                     profile['features']['bug_fixes']=True
                 selection = {}
                 if profile['features']['food_overhaul']:
-                    selection['food_version'] = installer.FOOD06_VERSION if (args.food06 or args.food06_world) else installer.FOOD05_VERSION
+                    if args.food06 or args.food06_world or profile['features'].get('lan_multiplayer') or profile['features'].get('culture_buildings'):
+                        selection['food_version'] = installer.FOOD06_VERSION
+                    else:
+                        selection['food_version'] = installer.FOOD05_VERSION
                 if args.command=='check-install':
                     result=installer.check_install(args.source,args.copy,profile,args.baselines,args.package,progress,**selection)
                 else:
@@ -86,7 +91,8 @@ def main(argv=None):
             elif args.command=='restore':result=installer.restore(args.copy,progress=progress)
             elif args.command=='status':result=installer.inspect_copy(args.copy)
             else:
-                process=installer.launch_installed_game(args.copy,progress=progress)
+                mode = {'multiplayer': True} if args.multiplayer else {}
+                process=installer.launch_installed_game(args.copy,progress=progress,**mode)
                 result=dict(launcher_started=True,pid=process.pid)
         print(json.dumps(result,indent=2,ensure_ascii=args.command=='lan'));return 0
     except (ValueError,RuntimeError,OSError)as exc:

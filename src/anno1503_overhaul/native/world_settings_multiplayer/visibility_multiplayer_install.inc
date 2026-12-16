@@ -1,8 +1,13 @@
-/* Opt-in subset of the reviewed native hooks. No simulation properties,
- * scene factories, network commands, or save callbacks are replaced here. */
+/* In a shared game the full World Settings transaction owns the common
+ * render hooks. Only multiplayer-specific policy and reload sites remain. */
 extern int WorldSettingsSetMultiplayerVisibility(uint32_t policy);
 
+#ifdef WS_UNIFIED_WORLD
+enum { WS_MP_DRAW_POINTER_COUNT = 0, WS_MP_DRAW_CALL_COUNT = 0, WS_MP_BRIDGE_SIZE = 24 };
+#else
 enum { WS_MP_DRAW_POINTER_COUNT = 7, WS_MP_DRAW_CALL_COUNT = 9, WS_MP_BRIDGE_SIZE = 24 };
+static const uint32_t wsMpDrawCalls[WS_MP_DRAW_CALL_COUNT] = {0, 1, 2, 3, 4, 5, 6, 7, 12};
+#endif
 #ifdef WS_MP_PEACEFUL_AI
 static const WSVisibilityHook wsMpPeacefulDiplomacy = {
     L"AnnoWelt.dll", 0xff860u, 0xdf460u, "WorldSettingsMultiplayerPeacefulDiplomacy",
@@ -12,7 +17,6 @@ enum { WS_MP_POINTER_COUNT = WS_MP_DRAW_POINTER_COUNT + 1 };
 enum { WS_MP_POINTER_COUNT = WS_MP_DRAW_POINTER_COUNT };
 #endif
 enum { WS_MP_FRAME, WS_MP_WORLD, WS_MP_DISPLAY, WS_MP_MODULE_COUNT };
-static const uint32_t wsMpDrawCalls[WS_MP_DRAW_CALL_COUNT] = {0, 1, 2, 3, 4, 5, 6, 7, 12};
 enum { WS_MP_RELOAD_NETWORK_ARGUMENT = 2 };
 static const WSVisibilityCall wsMpReloadComplete = {
     L"AnnoFrame.dll", 0x76d8au, 5, {0xb8,1,0,0,0},
@@ -53,8 +57,12 @@ enum {
     WS_MP_ACTIVITY_BRANCH_COUNT = sizeof wsMpActivityBranches / sizeof wsMpActivityBranches[0],
     WS_MP_RELOAD_CALL_INDEX = WS_MP_DRAW_CALL_COUNT + WS_MP_ACTIVITY_CALL_COUNT + WS_MP_ACTIVITY_BRANCH_COUNT,
     WS_MP_CALL_COUNT = WS_MP_RELOAD_CALL_INDEX + 1,
+    WS_MP_PATCHES = WS_MP_POINTER_COUNT + WS_MP_CALL_COUNT,
+    WS_MP_BRIDGES = WS_MP_CALL_COUNT * WS_MP_BRIDGE_SIZE,
 };
+#ifndef WS_UNIFIED_WORLD
 static int wsMpInstalled;
+#endif
 
 static int wsMpDrawPinModules(HMODULE modules[WS_MP_MODULE_COUNT], uint32_t sizes[WS_MP_MODULE_COUNT])
 {
@@ -85,6 +93,10 @@ static int wsMpDrawPinModules(HMODULE modules[WS_MP_MODULE_COUNT], uint32_t size
 #ifdef WS_MP_HAS_WORLD_PIN
         if (isWorld)
             expected = wsMpWorldSha;
+#endif
+#ifdef WS_MP_HAS_GAME_PIN
+        if (!isWorld)
+            expected = wsMpGameSha;
 #endif
         HMODULE loaded = GetModuleHandleW(pin->name);
         uint32_t size;
@@ -148,40 +160,42 @@ static int wsMpDrawCall(HMODULE self, HMODULE module, uint32_t size,
     return 1;
 }
 
-static int wsMpDrawInstall(HMODULE self)
+static int wsMpPrepareDraw(HMODULE self, WSPatch *patches, unsigned char **bridges)
 {
-    enum { PATCHES = WS_MP_POINTER_COUNT + WS_MP_CALL_COUNT, BRIDGES = WS_MP_CALL_COUNT * WS_MP_BRIDGE_SIZE };
     HMODULE modules[WS_MP_MODULE_COUNT] = {0};
     uint32_t sizes[WS_MP_MODULE_COUNT] = {0};
-    WSPatch patches[PATCHES] = {0};
-    WSPage pages[PATCHES] = {0};
-    WSThread threads[WS_MAX_THREADS] = {0};
-    uint32_t pageCount = 0, threadCount = 0;
-    unsigned char *bridges[2] = {0};
-    int applied = 0;
 
     if (!wsMpDrawPinModules(modules, sizes))
         return 0;
+#ifndef WS_UNIFIED_WORLD
     for (uint32_t i = 0; i < WS_MP_DRAW_POINTER_COUNT; ++i) {
         const WSVisibilityHook *entry = &wsVisibilityHookPlan[i];
         uint32_t owner = !wcscmp(entry->module, L"AnnoWelt.dll") ? WS_MP_WORLD : WS_MP_DISPLAY;
         if (!wsMpDrawPointer(self, modules[owner], sizes[owner], entry, &patches[i]))
             return 0;
     }
+#endif
 #ifdef WS_MP_PEACEFUL_AI
     if (!wsMpDrawPointer(self, modules[WS_MP_WORLD], sizes[WS_MP_WORLD], &wsMpPeacefulDiplomacy,
         &patches[WS_MP_DRAW_POINTER_COUNT]))
         return 0;
 #endif
+    for (uint32_t i = 0; i < 2u; ++i) {
+        bridges[i] = wsAllocateNear(modules[i], sizes[i], WS_MP_BRIDGES);
+        if (!bridges[i])
+            return 0;
+    }
     for (uint32_t i = 0; i < WS_MP_DRAW_CALL_COUNT + WS_MP_ACTIVITY_CALL_COUNT; ++i) {
+#ifdef WS_UNIFIED_WORLD
+        const WSVisibilityCall *entry = &wsMpActivityCalls[i];
+#else
         const WSVisibilityCall *entry = i < WS_MP_DRAW_CALL_COUNT ? &wsVisibilityCallPlan[wsMpDrawCalls[i]] :
             &wsMpActivityCalls[i - WS_MP_DRAW_CALL_COUNT];
+#endif
         uint32_t owner = !wcscmp(entry->module, L"AnnoWelt.dll") ? WS_MP_WORLD : WS_MP_FRAME;
-        if (!bridges[owner])
-            bridges[owner] = wsAllocateNear(modules[owner], sizes[owner], BRIDGES);
-        if (!bridges[owner] || !wsMpDrawCall(self, modules[owner], sizes[owner], entry,
+        if (!wsMpDrawCall(self, modules[owner], sizes[owner], entry,
             bridges[owner] + i * WS_MP_BRIDGE_SIZE, &patches[WS_MP_POINTER_COUNT + i]))
-            goto done;
+            return 0;
     }
     for (uint32_t i = 0; i < WS_MP_ACTIVITY_BRANCH_COUNT; ++i) {
         const WSMultiplayerActivityBranch *entry = &wsMpActivityBranches[i];
@@ -189,31 +203,92 @@ static int wsMpDrawInstall(HMODULE self)
         unsigned char *bridge = bridges[WS_MP_WORLD] + index * WS_MP_BRIDGE_SIZE;
         if (!wsMpCallSite(modules[WS_MP_WORLD], sizes[WS_MP_WORLD], entry->rva, entry->length, entry->before,
             bridge, &patches[WS_MP_POINTER_COUNT + index]))
-            goto done;
+            return 0;
         memcpy(bridge, entry->leaf, entry->leafLength);
     }
     if (!wsMpDrawCall(self, modules[WS_MP_FRAME], sizes[WS_MP_FRAME], &wsMpReloadComplete,
         bridges[WS_MP_FRAME] + WS_MP_RELOAD_CALL_INDEX * WS_MP_BRIDGE_SIZE,
         &patches[WS_MP_POINTER_COUNT + WS_MP_RELOAD_CALL_INDEX]))
-        goto done;
+        return 0;
     for (uint32_t i = 0; i < 2u; ++i) {
         DWORD prior;
-        if (!bridges[i] || !VirtualProtect(bridges[i], BRIDGES, PAGE_EXECUTE_READ, &prior) ||
-            !FlushInstructionCache(GetCurrentProcess(), bridges[i], BRIDGES))
-            goto done;
+        if (!VirtualProtect(bridges[i], WS_MP_BRIDGES, PAGE_EXECUTE_READ, &prior) ||
+            !FlushInstructionCache(GetCurrentProcess(), bridges[i], WS_MP_BRIDGES))
+            return 0;
     }
 
     /* Pin this DLL for the installed process lifetime before releasing any
      * patched call site. Rollback may also require retaining its callbacks. */
     HMODULE pinned;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-        (LPCWSTR)(uintptr_t)self, &pinned))
+    return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+        (LPCWSTR)(uintptr_t)self, &pinned) && pinned == self;
+}
+
+#ifdef WS_UNIFIED_WORLD
+_Static_assert(WS_MP_PATCHES == WS_MP_EXTRA_COUNT, "Expected seven multiplayer calls and one diplomacy dispatch");
+static unsigned char *wsMpBridges[2];
+static unsigned char wsMpExpectedBridges[2][WS_MP_BRIDGES];
+static WSPatch wsMpExpectedSites[WS_MP_PATCHES];
+static int wsMpHugeExecutableFrame(HMODULE frame);
+
+static int wsPrepareMultiplayer(HMODULE self, WSPatch *patches, uint32_t *count)
+{
+    if (*count != WS_MAX_HOOKS || !wsMpHugeExecutableFrame(wsEngineModules[WS_ENGINE_MODULE_FRAME]) ||
+        !wsMpPrepareDraw(self, patches + *count, wsMpBridges))
+        return wsError("The additional multiplayer callbacks could not be verified and prepared.");
+    memcpy(wsMpExpectedSites, patches + *count, sizeof wsMpExpectedSites);
+    for (uint32_t i = 0; i < 2u; ++i)
+        memcpy(wsMpExpectedBridges[i], wsMpBridges[i], WS_MP_BRIDGES);
+    *count += WS_MP_PATCHES;
+    return 1;
+}
+
+/* The common transaction handles page grouping, overlap, commit and rollback.
+ * Release these allocations only on a verified rollback or preflight failure. */
+static int wsDiscardMultiplayer(void)
+{
+    int ok = 1;
+    for (uint32_t i = 0; i < 2u; ++i) {
+        if (wsMpBridges[i] && !VirtualFree(wsMpBridges[i], 0, MEM_RELEASE))
+            ok = 0;
+        else
+            wsMpBridges[i] = NULL;
+    }
+    return ok;
+}
+
+static int wsMultiplayerReadyUnlocked(void)
+{
+    if (wsInstallState != 1)
+        return 0;
+    for (uint32_t i = 0; i < WS_MP_PATCHES; ++i) {
+        const WSPatch *patch = &wsMpExpectedSites[i];
+        if (!patch->address || !patch->length || patch->length > sizeof patch->after ||
+            !wsReadable(patch->address, patch->length) || memcmp(patch->address, patch->after, patch->length))
+            return 0;
+    }
+    for (uint32_t i = 0; i < 2u; ++i)
+        if (!wsMpBridges[i] || !wsReadable(wsMpBridges[i], WS_MP_BRIDGES) ||
+            memcmp(wsMpBridges[i], wsMpExpectedBridges[i], WS_MP_BRIDGES))
+            return 0;
+    return 1;
+}
+#else
+static int wsMpDrawInstall(HMODULE self)
+{
+    WSPatch patches[WS_MP_PATCHES] = {0};
+    WSPage pages[WS_MP_PATCHES] = {0};
+    WSThread threads[WS_MAX_THREADS] = {0};
+    uint32_t pageCount = 0, threadCount = 0;
+    unsigned char *bridges[2] = {0};
+    int applied = 0;
+    if (!wsMpPrepareDraw(self, patches, bridges))
         goto done;
     SYSTEM_INFO system;
     GetSystemInfo(&system);
-    if (wsGroupPages(patches, PATCHES, pages, &pageCount, system.dwPageSize) &&
-        wsSuspendThreads(threads, &threadCount, patches, PATCHES))
-        applied = wsApplyPatches(patches, PATCHES, pages, pageCount);
+    if (wsGroupPages(patches, WS_MP_PATCHES, pages, &pageCount, system.dwPageSize) &&
+        wsSuspendThreads(threads, &threadCount, patches, WS_MP_PATCHES))
+        applied = wsApplyPatches(patches, WS_MP_PATCHES, pages, pageCount);
     wsResumeThreads(threads, threadCount);
 
 done:
@@ -223,12 +298,16 @@ done:
     }
     return applied;
 }
+#endif
 
 __declspec(dllexport) BOOL WINAPI WorldSettingsEnableMultiplayerVisibility(uint32_t mapMode, uint32_t activityMode)
 {
     if (mapMode > 2u || activityMode > 1u)
         return FALSE;
     uint32_t policy = (1u + mapMode + 3u * activityMode) << 12u;
+#ifdef WS_UNIFIED_WORLD
+    return WorldSettingsEnginePatchStatus() == WS_ENGINE_PATCH_COUNT && WorldSettingsSetMultiplayerVisibility(policy);
+#else
     AcquireSRWLockExclusive(&wsInstallLock);
     if (!wsInstallState && !wsMpInstalled) {
         HMODULE self = NULL;
@@ -239,4 +318,5 @@ __declspec(dllexport) BOOL WINAPI WorldSettingsEnableMultiplayerVisibility(uint3
     BOOL enabled = wsMpInstalled == 1 && WorldSettingsSetMultiplayerVisibility(policy);
     ReleaseSRWLockExclusive(&wsInstallLock);
     return enabled;
+#endif
 }

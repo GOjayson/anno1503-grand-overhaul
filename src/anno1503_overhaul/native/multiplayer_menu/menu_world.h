@@ -1,4 +1,5 @@
-/* Optional World Settings is loaded only after a generated menu request. */
+/* Unified installs activate this same pinned World Settings library on launch.
+ * The preserved multiplayer-only path loads it on a generated menu request. */
 static const WCHAR menu_world_runtime[] = L"AnnoGrandWorldSettings\\AnnoWorldSettings.dll";
 
 static DWORD menu_game_folder(WCHAR path[MAX_PATH])
@@ -61,13 +62,25 @@ static HMODULE menu_load_world_runtime(void)
     return menu_world_library;
 }
 
+#ifdef WS_UNIFIED_WORLD
+static bool menu_enter_multiplayer(void)
+{
+    typedef BOOL (WINAPI *EnterMenu)(void);
+    const HMODULE active = GetModuleHandleW(L"AnnoWorldSettings.dll");
+    if (!active || active != menu_load_world_runtime())
+        return false;
+    const EnterMenu enter = (EnterMenu)GetProcAddress(active, "WorldSettingsEnterMultiplayerMenu");
+    return enter && enter();
+}
+#endif
+
 static bool menu_apply_visibility(uint32_t map_mode, uint32_t enemy_mode)
 {
     static MenuVisibilityEnable enable;
     const HMODULE library = menu_load_world_runtime();
     if (!library)
         return false;
-    if (!enable) {
+    if (!enable || !menu_disable_visibility) {
         enable = (MenuVisibilityEnable)GetProcAddress(library, "WorldSettingsEnableMultiplayerVisibility");
         menu_disable_visibility = (MenuVisibilityDisable)GetProcAddress(library, "WorldSettingsDisableMultiplayerVisibility");
     }
@@ -130,12 +143,16 @@ static bool menu_apply_world_width(DWORD width)
 static void menu_clear_world(void)
 {
 #if defined(ANNO_MENU_WORLD_VISIBILITY)
-    if (menu_disable_visibility)
+    if (menu_disable_visibility) {
         menu_disable_visibility();
+        menu_disable_visibility = NULL;
+    }
 #endif
 #if defined(ANNO_MENU_WORLD_DISASTERS)
-    if (menu_disable_disasters)
+    if (menu_disable_disasters) {
         menu_disable_disasters();
+        menu_disable_disasters = NULL;
+    }
 #endif
     anno_shadow_clear();
 }

@@ -81,12 +81,22 @@ static int wsSetMultiplayerPresetRoot(HWND owner, const wchar_t *root)
     const wchar_t game[] = L"\\Anno1503.exe";
     const wchar_t marker[] = L"\\.anno1503-grand-overhaul-copy.json";
     wchar_t actual[MAX_PATH], path[MAX_PATH], roundTrip[MAX_PATH];
+    const wchar_t retained[] = L"\\OverhaulWorker.exe";
     DWORD length = GetModuleFileNameW(NULL, actual, ARRAYSIZE(actual));
-    if (!length || length >= ARRAYSIZE(actual) || length < ARRAYSIZE(worker) ||
-        _wcsicmp(actual + length - (ARRAYSIZE(worker) - 1), worker))
+    if (!length || length >= ARRAYSIZE(actual))
         return 0;
-    length -= ARRAYSIZE(worker) - 1;
-    actual[length] = 0;
+    if (length >= ARRAYSIZE(worker) &&
+        !_wcsicmp(actual + length - (ARRAYSIZE(worker) - 1), worker)) {
+        length -= ARRAYSIZE(worker) - 1;
+        actual[length] = 0;
+    } else if (length >= ARRAYSIZE(retained) &&
+        !_wcsicmp(actual + length - (ARRAYSIZE(retained) - 1), retained)) {
+        length = GetCurrentDirectoryW(ARRAYSIZE(actual), actual);
+        if (!length || length >= ARRAYSIZE(actual))
+            return 0;
+    } else {
+        return 0;
+    }
     if (!root || _wcsicmp(root, actual) || length + ARRAYSIZE(marker) > ARRAYSIZE(path))
         return 0;
     memcpy(path, actual, length * sizeof *path);

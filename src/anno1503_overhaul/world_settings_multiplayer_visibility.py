@@ -12,17 +12,19 @@ VISIBILITY_VIEW_EXPORT = "WorldSettingsMultiplayerVisibilityView"
 VISIBILITY_RELOAD_EXPORT = "WorldSettingsMultiplayerFinishReload"
 VISIBILITY_ACTIVITY_EXPORTS = {"WorldSettingsVisibilityProjectActivityTiles", "WorldSettingsVisibilityActivityMinimapProperty"}
 PEACEFUL_AI_EXPORT = "WorldSettingsMultiplayerPeacefulDiplomacy"
-_NATIVE = Path(__file__).with_name("native") / "world_settings_multiplayer"
+_NATIVE = (Path(__file__).resolve().parents[2] / "src/anno1503_overhaul/native/world_settings_multiplayer")
 
 
 def apply_multiplayer_visibility(files, *, frame_sha256, display_sha256, scene_sha256=None, world_sha256=None,
-                                 peaceful_ai=False):
+                                 game_sha256=None, peaceful_ai=False):
     """Embed the exact staged module identities and add the multiplayer draw hooks."""
     pins = {"Frame": frame_sha256, "Display": display_sha256}
     if scene_sha256 is not None:
         pins["Scene"] = scene_sha256
     if world_sha256 is not None:
         pins["World"] = world_sha256
+    if game_sha256 is not None:
+        pins["Game"] = game_sha256
     hashes = []
     for module, value in pins.items():
         if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
@@ -33,6 +35,8 @@ def apply_multiplayer_visibility(files, *, frame_sha256, display_sha256, scene_s
         hashes.append("#define WS_MP_HAS_SCENE_PIN 1\n")
     if world_sha256 is not None:
         hashes.append("#define WS_MP_HAS_WORLD_PIN 1\n")
+    if game_sha256 is not None:
+        hashes.append("#define WS_MP_HAS_GAME_PIN 1\n")
     if peaceful_ai:
         hashes.append("#define WS_MP_PEACEFUL_AI 1\n")
 

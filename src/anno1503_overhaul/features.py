@@ -167,13 +167,18 @@ def default_catalog() -> FeatureCatalog:
         Feature(
             id="lan_multiplayer",
             name="Local-host multiplayer",
-            description="Research locally hosted multiplayer and its verified player capacity.",
-            status="research",
+            description="Host or join a LAN or direct Internet game. World Settings adds custom maps.",
+            status="experimental",
             priority="priority",
-            notes=(
-                "Networking, transport, simulation synchronisation and save compatibility require investigation.",
-                "Eight players and the flag count are unverified; no working local-host implementation is claimed.",
-            ),
+            notes=("Same-flag co-op supports two players. Larger generated lobbies use separate flags.",),
+        ),
+        Feature(
+            id="culture_buildings",
+            name="Culture Buildings",
+            description="Build residences and ornaments in ten architectural styles.",
+            status="experimental",
+            priority="planned",
+            notes=("Culture Buildings saves need a compatible installation.",),
         ),
         Feature(
             id="knowledge_overhaul",

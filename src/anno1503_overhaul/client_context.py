@@ -216,7 +216,8 @@ def capture_client_context(source_game: Path, pid: int, creation_time: int) -> C
     return ClientContext(pid, creation_time, source, environment, arguments[1:], keys)
 
 
-def launch_copy(context: ClientContext, copy_game: Path, *, source_identity=None, source_probe=None):
+def launch_copy(context: ClientContext, copy_game: Path, *, source_identity=None, source_probe=None,
+                menu_worker: Path | None = None):
     """One identical-copy start; the default still requires all games closed.
 
     The explicit bootstrap allowance keeps only this context's freshly verified
@@ -245,9 +246,18 @@ def launch_copy(context: ClientContext, copy_game: Path, *, source_identity=None
                 or inputs.get('exe_sha256') != EXE_SHA256 or source_probe.processes() != [context.pid]
                 or _menu_identity(source_probe.inspect(context.pid), context.pid, context.creation_time) != source_identity):
             raise ContextError('Only the exact verified normal-client source menu may remain during copy startup.')
+    environment = {key: value for key, value in context._environment.items()
+                   if key.casefold() != "anno_grand_menu_worker"}
+    if menu_worker is not None:
+        worker = checked_path(menu_worker)
+        path = str(worker)
+        if (not worker.is_file() or worker.name.casefold() != "overhaulworker.exe"
+                or path[1:3] != ":\\" or '"' in path or len(path.encode("utf-16-le")) // 2 >= 260):
+            raise ContextError("The retained multiplayer worker path is invalid.")
+        environment["ANNO_GRAND_MENU_WORKER"] = path
     context._used = True
     try:
-        return subprocess.Popen([str(copied), *context._arguments], cwd=target, env=context._environment.copy())
+        return subprocess.Popen([str(copied), *context._arguments], cwd=target, env=environment)
     except Exception:
         # Never include Popen argument/environment representations in an error.
         raise ContextError('The identical game copy could not start through the normal-client context.') from None
@@ -340,7 +350,8 @@ def _menu_identity(observation: dict, pid: int, not_before: int):
 
 
 def start_game(uri: str, source_game: Path, copy_game: Path, source_probe, *, copy_probe,
-               event=None, progress=None, timeout: float = 300, copy_timeout: float | None = None):
+               event=None, progress=None, timeout: float = 300, copy_timeout: float | None = None,
+               menu_worker: Path | None = None):
     """Normal Ubisoft authentication, then one identical-copy context relay.
 
     ``source_probe`` must be the existing read-only NativeReadiness observer
@@ -410,7 +421,8 @@ def start_game(uri: str, source_game: Path, copy_game: Path, source_probe, *, co
         # The client must still have its normal source session alive when the
         # copied SDK initializes. Closing it first was observed to fail normal
         # platform initialization. The guarded allowance names only this menu.
-        child = launch_copy(captured, target, source_identity=chosen, source_probe=bootstrap_probe)
+        worker = {"menu_worker": menu_worker} if menu_worker is not None else {}
+        child = launch_copy(captured, target, source_identity=chosen, source_probe=bootstrap_probe, **worker)
         if copy_timeout is not None:
             deadline = time.monotonic() + copy_timeout
         notify('feature_copy_initialization_requested', dict(pid=child.pid, normal_source_menu_still_alive=True))

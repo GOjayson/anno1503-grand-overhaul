@@ -9,13 +9,18 @@ Restoration returns managed files to the verified vanilla baseline.
 
 | Module | Priority | Current status | Selection constraints |
 | --- | --- | --- | --- |
-| World Settings | Priority | Beta 0.9.0-beta.1 adds the Original game / Custom world choice; bounded creation, tutorial/campaign and reload checks passed | Food is optional; each selection needs its exact local payload/runtime profile and marked copy; automated and actual game evidence remain separate |
-| Food overhaul | Priority | Source 0.6.0-dev.1 adds tier diets, an informative household Food bar and consistent icons. Bounded Food-only and combined World live checks passed, including both save-loading routes. Full tier progression and long-session balance remain unverified. Food 0.5 remains preserved | Food 0.6 requires a new world and explicit Food-only or combined profile; exact inputs and Food versions are checked |
-| Automatic launch | Supporting platform | Preserved combined launcher plus a guarded normal-client handoff for the independent host | Exact fresh process, main menu, executable, module and selected-profile checks; no startup-value logging or permanent client-registration changes |
-| Bug Fixes | Optional | Corrects the King of Ore quest and quiets 118 effects per installed language. A bounded Food 0.6 + World + Bug Fixes game check passed | Off by default. May accompany Food 0.6 + World, or World with Food disabled, using exact optional asset recipes. Standalone supports the reviewed Ubisoft Connect build in Dutch, English, French, German, Italian and Spanish. Food/World profiles retain their Dutch input requirements; preserved Food 0.5 + World + Bug Fixes is unsupported. |
-| Smarter AI | Planned | Existing combined AI adaptations are a starting point, not a completed overhaul | Unavailable as a new independent module until implemented and validated |
-| Local-host multiplayer | Priority research | No new transport, lobby or capacity implementation provided by this migration | Unavailable; establish engine/network feasibility and session limits first |
-| Knowledge overhaul | Planned | Design and native-state investigation pending | Unavailable; establish education/research behavior, persistence and interactions first |
+| World Settings | Default | Generate custom worlds with independent climate and island size limits | Single-player and multiplayer use the same installation. Select Local-host multiplayer for LAN games. |
+| Food overhaul | Optional | Food 0.6 adds five foods. Household supply affects housing growth and advancement. | Start a new world. Retain the matching installation for older saves. |
+| Bug Fixes | Optional | Quest and sound corrections plus a city statistics correction with Food 0.6 | The supported language set depends on the selected features. |
+| Culture Buildings | Optional | Ten styles, 20 residence options and 137 decorations | Keep this feature installed for worlds using these buildings. |
+| Local-host multiplayer | Experimental | LAN and direct IPv4 play, including two-player LAN save and resume with separate flags | Match releases and feature selections on all PCs. Generated maps require World Settings. |
+| Automatic launch | Included | Start Anno through the normal Ubisoft client | Setup checks the managed copy and startup files. |
+| Smarter AI | Planned | Existing AI adaptations do not cover the full economy | Unavailable as a separate module |
+| Knowledge overhaul | Planned | Education and research changes under consideration | Unavailable |
+
+All five checkboxes can be selected together in the Windows beta. See
+[what was tested](BETA_011_VALIDATION.md) for the scope of the game checks.
+The development history below describes earlier builds individually.
 
 The installer provides **Check installation**, **Install selected features**
 and **Restore original game**. The restore action affects its independent copy
@@ -305,16 +310,12 @@ Smarter AI also needs behavior goals independently of player count: reliable
 food supply, settlement, resource planning, transport, trading and diplomacy.
 Changing declaration frequency alone does not establish more capable AI.
 
-## Local-host multiplayer target
+## Local-host multiplayer
 
-The priority is a local host and joining human players. **Eight human players**
-is a desired capacity to investigate, not a current supported number. The
-number of available flags does not prove that capacity.
-
-Research the native session/transport model, player roles, world initialization,
-save/resume and synchronization first. A first implementation should prove a
-small host/join session with matching features and stable simulation before
-larger sessions are offered.
+Two-player LAN matches with separate flags have live save and reload checks
+on classic and generated New Earth maps. Each PC needs its own local save.
+Direct Internet play, shared-flag co-op and larger groups have different
+limits. See [multiplayer setup and coverage](MULTIPLAYER.md).
 
 ## Knowledge overhaul direction
 

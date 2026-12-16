@@ -2,15 +2,17 @@
 
 from collections import Counter
 from dataclasses import replace
+from hashlib import sha256
 from importlib.util import find_spec
 from pathlib import Path
 import struct
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from anno1503_overhaul.culture_buildings import culture_menu, full_cultures, structure_art
+from anno1503_overhaul.culture_buildings import compose, culture_menu, full_cultures, menu, structure_art
 
 
 LANGUAGES = {"de", "en", "nl"}
@@ -93,6 +95,31 @@ class CultureRegistryTests(unittest.TestCase):
                         self.assertNotIn(ident, shown)
                         self.assertEqual(selector.names[ident], building.labels)
 
+    def test_classic_and_addon_tooltips_keep_every_original_label(self):
+        selector = culture_menu._selector(full_cultures.categories())
+        classic = b"[TOOLTIP:BAUMENU_WIGWAMS]"
+        addon = b"[TOOLTIP:BAUMENU_WIGWAMS_ADDON]"
+        choices = [f"Choice {i}\r\n".encode() for i in range(30)]
+        labels = [*choices[:18], b"Cathedral\r\n", b"Flower bed\r\n"]
+        base = classic + b"\r\n" + b"".join(labels)
+        expansion = addon + b"\r\n" + b"".join(choices)
+        data = expansion + base + b"[ANLAGEN]\r\n1:Existing\r\n[END]\r\n"
+        for path, (language, _) in culture_menu.LANGUAGES.items():
+            with (self.subTest(language=language),
+                  patch.dict(menu.CLASSIC_TOOLTIP_HASHES, {path: sha256(base).hexdigest()}),
+                  patch.dict(menu.ADDON_TOOLTIP_HASHES, {path: sha256(expansion).hexdigest()})):
+                output = culture_menu._localized_selector(data, path, selector)
+                link = (selector.main_link.labels[language] + "\r\n").encode("cp1252")
+                for tag, expected in ((classic, [*labels[:18], link, *labels[18:]]),
+                                      (addon, [*choices, link])):
+                    start, end = menu._section(output, tag)
+                    self.assertEqual(output[start:end], tag + b"\r\n" + b"".join(expected))
+                for page in selector.grids:
+                    self.assertEqual(output.count(f"[{page.tooltip}]\r\n".encode()), 1)
+                for changed in (data.replace(b"Cathedral", b"Other"), data.replace(b"Choice 29", b"Other")):
+                    with self.assertRaisesRegex(ValueError, "ornament tooltips"):
+                        culture_menu._localized_selector(changed, path, selector)
+
     def test_pagination_stays_inside_each_culture(self):
         first, second, *_ = full_cultures.categories()
         prototype = first.buildings[0]
@@ -129,6 +156,40 @@ class CultureRegistryTests(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(ValueError):
                     culture_menu._selector((invalid, second))
+
+
+class CultureOverlayTests(unittest.TestCase):
+    def test_exact_profile_accepts_effective_staged_paths_and_rejects_mixed_build(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            resolved, pins = {}, {}
+            for name in compose.OVERLAY_INPUTS:
+                original = ("stock " + name).encode()
+                installed = ("food " + name).encode()
+                staged = root / "staged" / name
+                staged.parent.mkdir(parents=True, exist_ok=True)
+                staged.write_bytes(installed)
+                resolved[name] = staged
+                pins[name] = {"before_sha256": sha256(original).hexdigest(),
+                              "after_sha256": sha256(installed).hexdigest()}
+
+            replacements = {name: ("culture " + name).encode() for name in compose.OVERLAY_OUTPUTS}
+            output_policy = {name: {"after_size": len(content), "after_sha256": sha256(content).hexdigest()}
+                             for name, content in replacements.items()}
+            with (patch.object(compose, "FOOD_FILES", pins),
+                  patch.object(compose, "file_policy", return_value=output_policy),
+                  patch.object(compose, "_build_overlay", side_effect=lambda *_: iter(replacements.items())) as build):
+                self.assertEqual(compose.prepare_overlay(resolved.__getitem__, food_overhaul=True), replacements)
+                self.assertEqual(build.call_args.args[0], {name: path.resolve() for name, path in resolved.items()})
+                atlas = "ToolGfx/fenster.inc"
+                resolved[atlas].write_bytes(("stock " + atlas).encode())
+                with self.assertRaisesRegex(ValueError, r"reviewed Food 0.6 input for ToolGfx/fenster.inc"):
+                    compose.prepare_overlay(resolved.__getitem__, food_overhaul=True)
+                build.assert_called_once()
+                resolved[atlas].write_bytes(("food " + atlas).encode())
+                replacements[atlas] = b"unexpected composition output"
+                with self.assertRaisesRegex(ValueError, r"unexpected ToolGfx/fenster.inc output"):
+                    compose.prepare_overlay(resolved.__getitem__, food_overhaul=True)
 
 
 def archive_chunk(tag, payload):

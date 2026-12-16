@@ -389,6 +389,24 @@ class FrozenRunner(unittest.TestCase):
             world_settings_activated=False, new_world_required=True))
         generic.assert_not_called();gui.assert_not_called()
 
+    def test_unified_shortcut_accepts_one_absolute_copy_and_never_retries(self):
+        copy = self.base / 'installed copy'
+        with (patch.object(sys, 'frozen', True, create=True),
+              patch.object(runner, 'application_root', return_value=self.app),
+              patch('anno1503_overhaul.installer.launch_installed_game') as launch,
+              patch.object(runner, 'dispatch') as generic, redirect_stderr(io.StringIO())):
+            for args in ([], ['--copy'], ['--copy', 'relative'], ['--other', str(copy)],
+                         ['--copy', str(copy), '--multiplayer']):
+                with self.subTest(args=args):
+                    self.assertEqual(runner.main(['--launch-unified', *args]), 2)
+            launch.assert_not_called()
+            for error, expected in ((None, 0), (RuntimeError('uncertain startup'), 2)):
+                launch.reset_mock()
+                launch.side_effect = error
+                self.assertEqual(runner.main(['--launch-unified', '--copy', str(copy)]), expected)
+                launch.assert_called_once_with(copy, _unified_shortcut=True)
+        generic.assert_not_called()
+
     def test_food_command_bad_arguments_or_uncertain_startup_never_retry(self):
         from anno1503_overhaul import food_launch
         with patch.object(sys, 'frozen', True, create=True), \

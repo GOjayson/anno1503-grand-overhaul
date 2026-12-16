@@ -475,6 +475,7 @@ def export_multiplayer_scene_from_game(
     human_slots: int = 4, resolve_starts: StartResolver | None = None,
     populated_assets: dict[str, bytes] | None = None, recipe_root: Path | None = None,
     allow_factions: bool = False, allow_cultures: bool = False, allow_faction_activity: bool = False,
+    terrain_archive_sha256: str | None = None,
 ) -> bytes:
     """Use a verified local installation as the scenario and island input root."""
     root = checked_path(game)
@@ -487,8 +488,9 @@ def export_multiplayer_scene_from_game(
 
     def read_dimensions() -> dict[int, tuple[int, int]]:
         definition = safe_child(root, "Anlagen.dat", exists=True)
-        if file_sha(definition) != VANILLA_ARCHIVE_HASHES["Anlagen.dat"]:
-            raise ValueError("Island rotation requires the licensed native terrain definitions.")
+        expected = VANILLA_ARCHIVE_HASHES["Anlagen.dat"] if terrain_archive_sha256 is None else terrain_archive_sha256
+        if file_sha(definition) != expected:
+            raise ValueError("Island rotation requires the licensed and verified terrain definitions.")
         return definition_dimensions(definition)
 
     licensed_factions = None

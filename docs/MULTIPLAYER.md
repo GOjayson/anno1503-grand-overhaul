@@ -1,35 +1,142 @@
-# Local-host multiplayer research
+# Local-host multiplayer
 
-Private History Edition tests ran direct LAN and Internet matches between a
-Windows host and a Hyper-V guest, including New Earth with optional World
-Settings. The test history below records the tested configurations and open
-issues.
+The **v0.11.0-beta.1 candidate** adds LAN and direct Internet play to the
+[Windows installer](INSTALLER.md#next-release-candidate). The steps below
+cover the tested two-player LAN setup with a separate flag for each player.
 
-The public source includes the multiplayer research and a runnable preflight.
-Building the in-game candidate requires local licensed game inputs and private
-build and staging helpers. Multiplayer support in the public installer is
-pending. See the [roadmap](ROADMAP.md#priority-research-local-host-multiplayer).
+## Start a two-player LAN match
+
+1. On each PC, use a separate licensed History Edition installation and
+   Ubisoft Connect session. Use the same Windows Setup build and select
+   the **same features** on both PCs, even for base maps. Enable
+   **Local-host multiplayer**. Add **World Settings** for custom maps.
+   Food overhaul 0.6, Bug Fixes and Culture Buildings are optional.
+2. Select **Start Anno** on both PCs. If World Settings is enabled, wait
+   for activation to finish. Open **Multiplayer** from Anno's main menu.
+   The host chooses **LAN Server** and enters the host's local IPv4
+   address. The guest chooses **LAN Client** and enters that same address
+   under **Host IPv4 address**. On a PC with several adapters, the guest
+   can specify its own LAN address under **Local IPv4 address**.
+3. Set **Players (including host)** to **2** on both PCs. Leave
+   **Share the host’s flag (co-op)** off. Use distinct player names.
+   Choose up to 24 plain ASCII characters per name so the names appear
+   as entered in Anno. Leave a name blank to reuse the last saved LAN name.
+4. If World Settings is installed, choose the map before pairing. Without
+   World Settings, continue to step 5 for a base map.
+
+   | New match | Host | Guest |
+   | --- | --- | --- |
+   | Base New Earth | Leave the preview empty. **Use base game maps** clears a previous selection. | Leave **Join a World Settings map** off. |
+   | Custom New Earth | Open **World Settings…**, choose **Use this world** in the editor and wait for **Custom map ready**. | Check **Join a World Settings map**. |
+
+5. On the host, select **Host game**. On the guest, select **Join game**.
+   After pairing, the host confirms the session name and chooses
+   **New Game → New Earth (2–4)**. The guest joins the listed session.
+   Choose different flags in the lobby. Once both players and their flags
+   appear, the host selects **Start**.
+
+The LAN connection uses TCP 51503 for pairing and UDP 41503 for the game.
+For a custom map, both computers generate and compare the world before
+entering the native lobby. Keep the same installation to reopen the save.
+
+## Save and resume a two-player LAN match
+
+Have the host make a named manual save while both players are connected.
+Each PC saves its own copy in its active multiplayer profile. The host sends
+the selected filename when loading. Both players need their own file from
+the same checkpoint. An exit autosave can contain a later game state.
+
+1. Return to the game menu and open **LAN Server** and **LAN Client** with
+   the same host, guest, feature selections and exact LAN names. Keep co-op off.
+2. **Use ordinary LAN pairing even for a World Settings save.** Keep World
+   Settings installed. Leave the host preview empty and the guest's **Join a
+   World Settings map** unchecked. Pair with **Host game** and **Join game**.
+3. The host opens **Load Game** (**Spel laden**) and highlights the manual
+   save. Have the guest join the listed session and wait. The host then
+   confirms the selection with **OK**. If the save list stays open, check
+   that the correct save is highlighted and confirm once the guest is present.
+4. Wait for the two saved flags to appear automatically. Check that each
+   player has the correct flag before the host selects **Start**.
+
+### If the selected player profile is unavailable
+
+- Check the LAN names first. The host matches each occupied human seat by
+  its saved display name. Missing or ambiguous matches block Start. Local
+  profile folder names can differ from LAN names.
+- Return to the menu on both PCs and pair again. Try the guest-first
+  confirmation order above. One generated-world reload failed before play
+  and then succeeded with the same files, settings and running games.
+  The cause is still unknown. The Dutch message may show a literal `\n`.
+- If an older save is missing, check each player's own multiplayer save
+  folders. A recent manual multiplayer save can help identify the active
+  folder. Earlier builds sometimes used the LAN display name or a different
+  local profile. Back up the files first. If you find the matching save in
+  an older folder on that PC, copy it into that player's active folder,
+  keeping the original filename. Keep the original and avoid overwriting
+  an existing file. Setup does not migrate saves between profiles.
+
+### What the candidate tests covered
+
+With all five features enabled, the Windows host and a Hyper-V guest kept
+both games running through the following LAN tests on 16 December 2026.
+
+| Match | Live results |
+| --- | --- |
+| Base New Earth | Three fresh manual saves loaded directly. A fourth, older save loaded after the guest copied its own file into the active profile. All 32 observed synchronization checks matched. |
+| Generated New Earth | A Huge 2048 × 2048 world with 50 islands resumed from two manual saves in three attempts. Ship positions and balances matched the selected saves. All eight observed synchronization checks matched. |
+
+Both PCs opened **Ornaments → Cultural Buildings** in classic New Earth.
+After reload, two themed Pioneer houses and one standard house held 24
+residents in total. Both decorative markets were in place, and the three
+households displayed their Food supply. Some placements had user assistance.
+The generated-map test covered ships and terrain before settlement.
+
+The tests covered short sessions with separate flags. Cold-start reloads,
+exit autosave recovery in a live match, custom visibility and disaster
+settings after reload, guest ship movement on this build, residential
+upgrades and long games still need verification. Offline fixtures checked
+manual and server-down save records and lobby assignments separately.
+See the [remaining installer checks](INSTALLER.md#release-checklist-for-the-packaged-installer).
+
+## Other multiplayer options
+
+- **Internet** offers direct IPv4 hosting and joining. The host uses TCP
+  51503 and UDP 61503. Earlier tests used one router's public address.
+  A match across two independent Internet connections remains unverified.
+- **Share the host’s flag (co-op)** is for two players starting a new New
+  Earth game. Both players select it. The host chooses the shared flag.
+  The two-player resume steps above cover separate flags only.
+- Three or four players can choose a compatible base scenario. Five to
+  eight require World Settings and a generated New Earth map. Larger
+  rooms use separate flags and matching player counts. For five to eight
+  players, use standard visibility, default starting positions and no
+  ordinary AI opponents. Eight-player
+  pairing and generation have offline coverage only. Live play and
+  save recovery in larger rooms remain experimental.
 
 ## Run the preflight
 
+This optional source tool checks stock installations and exchanges player
+identities. The packaged game handles pairing in its own menu.
+
 From the source checkout in PowerShell, set `PYTHONPATH` to `src`. Each player
-chooses an independent stock History Edition game folder. Close the game
-before checking its files.
+sets `$game` to an independent stock History Edition game folder. Close the
+game before checking its files.
 
 ```powershell
 $env:PYTHONPATH = 'src'
-python -m anno1503_overhaul lan check --game 'C:\Games\Anno1503-Stock'
+python -m anno1503_overhaul lan check --game "$game"
 ```
 
-Use the host PC's private LAN IPv4 address in both commands. Each player may
-choose a display name with `--name` before connecting.
+Set `$hostAddress` to the host PC's private LAN IPv4 address on both PCs.
+Each player may choose a display name with `--name` before connecting.
 
 ```powershell
 # On the host PC
-python -m anno1503_overhaul lan host --game 'C:\Games\Anno1503-Stock' --bind 192.168.1.20 --name 'Harbor Master'
+python -m anno1503_overhaul lan host --game "$game" --bind "$hostAddress" --name 'Harbor Master'
 
 # On the guest PC
-python -m anno1503_overhaul lan join 192.168.1.20 --game 'C:\Games\Anno1503-Stock' --name 'Navigator'
+python -m anno1503_overhaul lan join "$hostAddress" --game "$game" --name 'Navigator'
 ```
 
 The commands use TCP port 51503 by default. If the port is already in use, add
@@ -54,6 +161,12 @@ Two Windows console processes used separate local identities and the same
 verified stock copy over loopback. They exchanged display names and produced
 the same fingerprint. A later rename preserved the guest ID. Automated tests
 also exercise mismatched game files, duplicate identities and invalid input.
+
+---
+
+**Historical test notes follow.** The remaining sections describe earlier
+builds, including temporary launchers, ports and compatibility rules. Use
+the [current LAN instructions](#start-a-two-player-lan-match) for the candidate.
 
 ## Early stock game observations
 
@@ -394,9 +507,10 @@ generated match. **Use base game maps** clears the host's selection.
 The private candidate installer can stage a copy with World Settings
 unselected. That copy has the same multiplayer adapter and worker without
 the companion DLL, and its in-game host and join dialogs omit the custom
-map controls. The base-game compatibility fingerprint allows the two
-install selections to pair on stock maps. Generated maps also require
-the exact companion fingerprint on both peers.
+map controls. This earlier test build allowed different World Settings
+selections on stock maps. **The v0.11.0-beta.1 managed installer requires
+the same build and feature selections on both PCs even for stock maps.**
+Generated maps also require matching World Settings files.
 
 The reviewed multiplayer controls cover 256, 512 and 1024 tile worlds,
 island count, size, spacing, climate, map layout, seed, fertility and

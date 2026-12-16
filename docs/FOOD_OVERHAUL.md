@@ -1,15 +1,15 @@
 # Food overhaul
 
-**Food 0.6.0-dev.1 is included in the 0.10.0-beta.1 Windows release, with separate
-Food-only and Food + World Settings profiles. Start a new endless world.** Bounded Food-only and combined live
-checks passed, including both save-loading routes. Complete tier progression
-and long-session economy balance remain unverified.
-See the separate [Food-only validation](FOOD_06_VALIDATION.md) and
-[Food + World Settings validation](FOOD_WORLD_VALIDATION.md).
+Select **Food overhaul** in Windows Setup for Food 0.6 and **start a new
+endless world**. Leaving Food unchecked keeps the standard food economy.
+In 0.11.0-beta.1, the food delivered to a household determines the food
+component of growth, population loss and promotion. You can combine Food
+with World Settings, Bug Fixes, Culture Buildings and Local-host multiplayer.
 
-Food remains optional. Leaving it unchecked keeps the standard food economy.
-This candidate targets the inspected AMD64 History Edition build and Dutch UI
-inputs; unknown builds or modified inputs are refused.
+The supported build uses AMD64 History Edition and Dutch UI inputs. See
+[current validation](BETA_011_VALIDATION.md) and the earlier
+[Food-only](FOOD_06_VALIDATION.md) and [Food with World Settings](FOOD_WORLD_VALIDATION.md)
+checks. Full tier progression and long-session balance remain unverified.
 
 ## Five foods, with diets for each population tier
 
@@ -57,10 +57,10 @@ consume the individual foods; the summary does not consume anything twice or
 create sales income. It is derived when the house information is refreshed
 and adds no saved need or traded-good ID.
 
-The released 0.6.0-dev.1 build uses Fish as the staple for housing
-growth, food-related population loss and promotion.
+In 0.10.0-beta.1, Fish alone served as the staple for growth,
+food-related population loss and promotion.
 
-## Combined food and housing progression in source builds
+## Combined food and housing progression in 0.11.0-beta.1
 
 Food 0.6 packages prepared with the updated housing rules check the food
 delivered to each house. Each unlocked food counts up to its share of the
@@ -99,20 +99,19 @@ preparation time; it is not added to this public repository.
 ## Installation and saves
 
 Use the Windows release installer on a separate managed game copy. Select
-**Food overhaul** and explicitly choose **Food 0.6**, then choose the profile:
+**Food overhaul** for Food 0.6 and choose the other features you want.
 
 - **Food only:** leave **World Settings** unchecked. This uses the Food-only
   startup route and does not activate World Settings.
 - **Food + World Settings:** check both features. This uses its own reviewed
   combined profile. All world-generation choices remain inside the game,
   including the preview and starting options.
-- **Bug Fixes:** optionally select this alongside either Food profile. With
-  Food + World Settings it uses an explicitly bound package that also checks
-  the quest correction and quieter sound effects. All selected changes share
-  one restoration journal; the native Food and World fingerprints stay exact.
+- Select **Bug Fixes** with either Food profile to include the city statistics
+  correction alongside the quest and sound fixes. It stops repeated 500-resident
+  announcements. A previously affected save may announce the milestone once more.
 
 Run **Check installation** before **Install selected features**, then use
-**Start installed game** to launch the installed profile through the normal
+**Start Anno** to launch the installed profile through the normal
 Ubisoft client. The Windows ZIP includes Python and the reviewed offline
 compiler. Food-only and Food + World preparation reconstruct the reviewed
 outputs from supported original game files and the mod source. Neither needs

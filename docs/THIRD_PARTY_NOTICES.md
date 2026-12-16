@@ -37,6 +37,7 @@ It does not distribute Anno game files or prepared mod DLLs.
 | PyInstaller bootloader | 6.16.0 | `licenses/PyInstaller.txt`: GPLv2-or-later with the Bootloader Exception | [PyInstaller](https://pyinstaller.org) |
 | pefile | 2024.8.26 | `licenses/pefile.txt`: MIT | [pefile source](https://github.com/erocarrera/pefile) |
 | Capstone package | Metadata 5.0.9; the inspected wrapper reports 5.0.7 | `licenses/Capstone.txt`: BSD 3-Clause and included notices | [Capstone](https://www.capstone-engine.org) |
+| Pillow | 13.0.0 | `licenses/Pillow.txt` and included dependency notices | [Pillow source](https://github.com/python-pillow/Pillow) |
 | Tcl/Tk | 8.6.15 / 8.6.15 | `licenses/TclTk.txt`: the installed permissive `license.terms`; the original copy also remains with Tk | No project URL is recorded in the inspected license file. |
 | Zig compiler | 0.16.0 | `licenses/Zig.txt` and `tools/compiler/LICENSE`: MIT (Expat) | [Zig](https://ziglang.org/) |
 

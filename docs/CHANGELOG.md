@@ -1,16 +1,51 @@
 # Changelog
 
-## Unreleased
+## 0.11.0-beta.1 — release candidate
 
-- Replace the three paired climate controls with separate limits for Polar, Tundra, Northern, Prairie, Jungle and Steppe.
-- Add minimum and maximum small, medium and large island counts within each climate, including native and faction islands.
-- Validate totals, size availability and climate/size intersections while preserving essential resources, overlap checks and existing presets.
+Changes since [0.10.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.10.0-beta.1).
 
-This source update is separate from the published installer. The preceding
-game checks remain bound to their original builds; see the [environment
-options guide](WORLD_ENVIRONMENT_OPTIONS.md).
+### One Windows installer and launcher
 
-- Add [Culture Buildings](CULTURE_BUILDINGS.md) to the source build. The separate single-player builder adds ten styles, 20 residence options, 137 decorations and locally generated icons. It has independent Food On and Food Off profiles.
+- Add **Culture Buildings** and **Local-host multiplayer** to World Settings, Food overhaul and Bug Fixes. All five can be enabled together. World Settings remains the only default selection.
+- Use **Start Anno** or the World Settings shortcut to reach the normal game menu. With **World Settings** and **Local-host multiplayer** installed, World Settings works in single-player and multiplayer during one launch. Return to the main menu to switch modes.
+- Apply overlapping changes to the same managed copy and keep one restoration record. Check the selected game files, build and launch components before starting. Bundle the multiplayer worker, Pillow for icon generation and its license notices.
+
+### Multiplayer
+
+- Host or join LAN and direct IPv4 sessions through **Multiplayer → Custom**. Choose a player name, use separate flags or share the host's flag in two-player co-op. The lobby checks matching versions, feature selections, player counts and modes.
+- Play a stock map or use the host's World Settings preview to create a custom New Earth game. Both computers build the map locally and check that it matches. The host can keep the preview open while editing, cancel or return to an earlier selection.
+- Add experimental larger lobbies. Five to eight players require a generated map and have additional restrictions. Live two-player tests give the strongest evidence. See [multiplayer scope](MULTIPLAYER.md).
+- Restore two-player LAN games with separate flags from each computer's own save. The game checks the local profile and edition, matches the saved player names and restores flags and ownership. No new preview is needed on reload.
+
+### Culture Buildings
+
+- Open **Ornaments → Cultural Buildings** in classic and Add-On worlds, including classic LAN games. Choose Venetian, African, Moorish, Bedouin, Mongolian, Aztec, Inuit, Native American, Polynesian or Pirate architecture.
+- Add 20 residence choices and 137 decorations. Pioneer homes can advance through Merchants. Aristocrat homes unlock separately. Markets and workshops are decorative.
+- Build menu icons from the player's own game sprites. A gold diamond identifies Aristocrat homes. See [Culture Buildings](CULTURE_BUILDINGS.md).
+
+### World Settings
+
+- Set independent minimum and maximum counts for Polar, Tundra, Northern, Prairie, Jungle and Steppe islands. Set limits for small, medium and large islands within each climate. Native and faction islands count toward the totals.
+- Check conflicting ranges, climate and size availability, space and essential resources during generation. Supported older presets retain their paired limits until you choose **Clear old paired limits**. New presets use version 6. A seed may produce a different layout across generator versions.
+
+### Food overhaul and Bug Fixes
+
+- Base Food 0.6 housing growth, food-related population loss and promotion on the unlocked foods delivered to that household. Each contributes up to its share of the tier's diet. Other goods, services and materials retain their own requirements.
+- With **Bug Fixes** and Food 0.6, correct the city statistics calculation that caused repeated 500-inhabitant announcements. An affected save may announce the milestone once more.
+
+### For contributors
+
+- Add Culture Buildings asset generation, the optional Pillow dependency and checks for the Culture Buildings command-line tools in CI.
+- Add LAN preflight and pairing tools, multiplayer map planning, per-player visibility and save checks. Add regression tests for menus, map handoff, player assignments and switching modes.
+- Record all five available features in the Windows build inventory. Keep separate version checks for the existing World Settings, Food and Bug Fixes recipes.
+
+### Compatibility and known issues
+
+- Install on a separate supported copy. Keep earlier saves with their matching installation. Start a new world for Food 0.6. Preserved Food 0.5 builds cannot be combined with Culture Buildings or multiplayer.
+- A generated LAN save produced a profile error once. Reconnecting and letting the guest request entry before the host confirmed the save worked. Older saves can also be in a different local profile folder. Saves are not transferred automatically.
+- Setup can clip its bottom controls at 1024 × 768. Use Tab to reach them. Huge worlds, larger lobbies, direct Internet connections and long sessions still need broader testing.
+
+See [installation and recovery](INSTALLER.md) and [validation by build](BETA_011_VALIDATION.md).
 
 ## 0.10.0-beta.1
 

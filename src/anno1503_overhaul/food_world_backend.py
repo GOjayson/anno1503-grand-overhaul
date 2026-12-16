@@ -198,6 +198,7 @@ def build_edits(root, spec, progress=print):
     islands.validate_required_copy(root)
     outputs = _payloads(spec)
     food_policy = policy.food_files()
+    culture = spec.get('culture_files', {})
     record = tx.read_manifest(root)
     installed = record is not None and record['status'] == 'installed'
     bug_fixes = _bug_fix_files(root, spec, installed=installed)
@@ -206,12 +207,16 @@ def build_edits(root, spec, progress=print):
         raise ValueError('Combined Bug Fixes overlaps another selected feature.')
     if installed:
         entries = {entry['name']: entry for entry in record['edits']}
+        record_path = tx._path(root, INSTALL_RECORD, target=False)
+        installation = _json(record_path) if record_path.is_file() else {}
+        selected = installation.get('profile', {}).get('features', {})
         if (record['source_state'] != 'vanilla'
                 or len(entries) != len(record['edits'])
-                or set(entries) != set(food_policy) | set(outputs) | set(bug_fixes)):
+                or set(entries) != set(food_policy) | set(outputs) | set(bug_fixes) | set(culture)
+                or (selected.get('culture_buildings') is True) != bool(culture)):
             raise ValueError('The combined restoration journal differs.')
         backup = tx._path(root, tx.BACKUP, target=False)
-        for name, expected in {**food_policy, **bug_fixes}.items():
+        for name, expected in {**food_policy, **bug_fixes, **culture}.items():
             entry = entries[name]
             if (entry.get('existed') is not True
                     or any(entry.get(key) != value for key, value in expected.items())):

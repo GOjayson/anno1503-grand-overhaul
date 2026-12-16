@@ -45,7 +45,7 @@ class HugeEngineSourceTests(unittest.TestCase):
         altered[PE(frame).offset(0x1C3F6, 1)] ^= 1
         with self.assertRaisesRegex(ValueError, "preimage differs"):
             prove_huge_frame(bytes(altered), sha256(altered).hexdigest(), plan)
-        with self.assertRaisesRegex(ValueError, "reviewed World-only engine plan"):
+        with self.assertRaisesRegex(ValueError, "reviewed engine plan for its native profile"):
             prove_huge_frame(frame, sha256(frame).hexdigest(), plan + b"\n")
 
 

@@ -68,7 +68,8 @@ def export_snapshot(licensed_game: Path, snapshot: bytes, *, catalogue_root: Pat
                     allow_unexplored: bool = False, allow_fully_explored: bool = False, allow_reveal_activity: bool = False,
                     allow_huge: bool = False, allow_ai: bool = False, allow_disasters: bool = False, human_slots: int = 4,
                     resolve_starts=None, populated_assets: dict[str, bytes] | None = None, allow_peaceful_ai: bool = False,
-                    allow_factions: bool = False, allow_cultures: bool = False, allow_faction_activity: bool = False) -> bytes:
+                    allow_factions: bool = False, allow_cultures: bool = False, allow_faction_activity: bool = False,
+                    terrain_archive_sha256: str | None = None) -> bytes:
     from .world_settings_multiplayer_scene import export_multiplayer_scene_from_game
 
     catalogue = safe_child(catalogue_root, CATALOGUE, exists=True).read_bytes()
@@ -78,7 +79,7 @@ def export_snapshot(licensed_game: Path, snapshot: bytes, *, catalogue_root: Pat
         allow_disasters=allow_disasters, allow_reveal_activity=allow_reveal_activity, allow_peaceful_ai=allow_peaceful_ai,
         human_slots=human_slots, resolve_starts=resolve_starts, populated_assets=populated_assets,
         recipe_root=catalogue_root, allow_factions=allow_factions, allow_cultures=allow_cultures,
-        allow_faction_activity=allow_faction_activity,
+        allow_faction_activity=allow_faction_activity, terrain_archive_sha256=terrain_archive_sha256,
     )
 
 

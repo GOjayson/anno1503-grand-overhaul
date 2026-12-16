@@ -10,11 +10,8 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from . import append_entries, archive_entries, categories, plan_culture_menu, require_endpoint_rules
-from .culture_menu import LANGUAGES
-from .fountain import _entry_id
-from .full_cultures import save_targets
-from .menu import ATLAS_HASHES, INDEX_HASHES
+from .compose import ARCHIVE_HASHES, MENU_FILES, RESIDENTS, _build_overlay
+from .full_cultures import categories, require_endpoint_rules, save_targets
 from .. import city_statistics, client_context, food_launch, installer, packages, world_runtime_build
 from ..filesystem import (
     COPY_MARKER, atomic_json, checked_path, clone_game, file_sha, operation_lock,
@@ -28,26 +25,12 @@ from ..processes import require_game_closed
 
 
 MANIFEST = ".culture-buildings.json"
-RESIDENTS = "Data/BGruppen.dat"
 WORLD = "AnnoWelt.dll"
 FOOD_CITY_GUARD_HASHES = {
     # The first Food 0.6 build predates the combined housing progression update.
     FOOD06_WELT_SHA256: "20cda6bfdcd7b21b704e058f06aabba760b39acf8311621ec50823b4b8e76741",
     FOOD_PROGRESSION_WELT_SHA256: city_statistics.FOOD06_GUARDED_WELT_SHA256,
 }
-ARCHIVE_HASHES = {
-    "off": {
-        "Anlagen.dat": "bcbaf29c584bbd4d4a892500e28bfe3249c809f2c00a1463ae62804602faaec4",
-        "Anlagen.addon": "b2317a5c24b8c9fe796cf40f3fedaefcfa30ad3f185df9e69b2dca6a03d8dd75",
-        "Anlagen.classic": "0f356a649cc6eab98e8239d3077882383ddab9e983f3222458d74b83e5bf2c46",
-    },
-    "on": {
-        "Anlagen.dat": "a0dc15e7671817adb8c44a7a563202b56a9ebc594ac3bdb3017fc98d27a52158",
-        "Anlagen.addon": "f981f90abce0e0a73eee102bd50aa41431bde29233ebe62a787ad844c911504f",
-        "Anlagen.classic": "d2e101e8d0d81400f92dd5762d12e260eff8963347c995e286a23267917716bd",
-    },
-}
-MENU_FILES = {"View.dll", *(path.as_posix() for path in (*ATLAS_HASHES, *INDEX_HASHES, *LANGUAGES))}
 
 
 @dataclass(frozen=True)
@@ -136,29 +119,23 @@ def _stage(inputs: Inputs, staged: Path) -> dict:
         edits[name] = {"before": before[name], "after": sha256(content).hexdigest()}
 
     catalog = categories()
-    for path, content in plan_culture_menu(inputs.donor, cultures=catalog, render_buildings=True).items():
-        stage_file(path.as_posix(), content)
-    declared_ids = set(save_targets())
-    for name in ARCHIVE_HASHES[inputs.profile]:
-        path = paths[name]
-        additions = archive_entries(path)
-        if {_entry_id(entry) for entry in additions} != declared_ids:
-            raise ValueError(f"The building IDs in {path.name} differ from the menu.")
-        stage_file(name, append_entries(path, additions))
+    paths[RESIDENTS] = safe_child(inputs.donor, RESIDENTS, exists=True)
+    for name, content in _build_overlay(paths, catalog):
+        stage_file(name, content)
     city_guard_hash = inputs.city_guard_hash
     if city_guard_hash is not None:
         guarded = city_statistics.bound_supply_statistics(paths[WORLD].read_bytes())
         if sha256(guarded).hexdigest() != city_guard_hash:
             raise ValueError("The city supply statistics fix differs from the reviewed Food Overhaul module.")
         stage_file(WORLD, guarded)
-    if edits.keys() != paths.keys():
+    if edits.keys() != inputs.output_files:
         raise ValueError("The staged Culture Buildings file list differs from the expected profile.")
     for name, preimage in before.items():
         _check_file(inputs.donor, name, preimage)
     return {
         "schema": 1,
         "food_overhaul": inputs.profile,
-        "building_ids": sorted(declared_ids),
+        "building_ids": sorted(save_targets()),
         "building_icons": sum(len(category.buildings) for category in catalog),
         "files": edits,
     }

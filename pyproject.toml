@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "anno1503-grand-overhaul"
-version = "0.10.0b1"
+version = "0.11.0b1"
 description = "Modular overhaul development for Anno 1503 History Edition"
 requires-python = ">=3.10"
 authors = [{name = "GOjayson"}]
@@ -24,4 +24,4 @@ anno1503-installer = "anno1503_overhaul.selector:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-anno1503_overhaul = ["native/world_options/*.h", "native/world_options/*.inc", "native/world_settings_multiplayer/*.inc", "native/*.c"]
+anno1503_overhaul = ["native/world_options/*.h", "native/world_options/*.inc", "native/world_settings_multiplayer/*.inc", "native/multiplayer_menu/*.h", "native/multiplayer_menu/*.c", "native/*.c"]

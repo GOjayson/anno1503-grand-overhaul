@@ -21,7 +21,7 @@ STOCK_AI_CAPACITY_EXPORT = "WorldSettingsMultiplayerStockAICapacity"
 FACTION_MASK_EXPORT = "WorldSettingsMultiplayerFactionMask"
 FACTION_FREQUENCY_EXPORT = "WorldSettingsMultiplayerFactionFrequency"
 CULTURE_CAPACITY_EXPORT = "WorldSettingsMultiplayerCultureCapacity"
-_NATIVE = Path(__file__).with_name("native") / "world_settings_multiplayer"
+_NATIVE = (Path(__file__).resolve().parents[2] / "src/anno1503_overhaul/native/world_settings_multiplayer")
 
 
 def _load_preview_runtime(runtime, expected_sha256):
@@ -50,7 +50,9 @@ def _validated_preview(buffer, size):
     return value
 
 
-def choose_preview(runtime, expected_sha256, owner=0, *, allow_start_layout=False, preset_root=None):
+def choose_preview(
+    runtime, expected_sha256, owner=0, *, allow_start_layout=False, preset_root=None, installed=False,
+):
     """Return the reviewed companion's exact selected preview bytes or None."""
     import ctypes as c
 
@@ -59,7 +61,8 @@ def choose_preview(runtime, expected_sha256, owner=0, *, allow_start_layout=Fals
     if preset_root is not None and hasattr(native, PREVIEW_PRESETS_EXPORT):
         root = checked_path(Path(preset_root))
         library = checked_path(Path(runtime))
-        if (not owner or read_copy_marker(root)["phase"] != "vanilla"
+        phase = "installed" if installed else "vanilla"
+        if (not owner or read_copy_marker(root)["phase"] != phase
                 or library.parent != root / "AnnoGrandWorldSettings"):
             raise ValueError("Multiplayer presets require the running, verified game copy.")
         choose = getattr(native, PREVIEW_PRESETS_EXPORT)
