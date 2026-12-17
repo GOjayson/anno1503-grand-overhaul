@@ -20,6 +20,7 @@ KIND = "anno1503-food06-installer-package"
 PROFILE = "food-only-" + VERSION
 VIEW_PAYLOAD = "food/native/View.food06.dll"
 WELT_PAYLOAD = "food/native/AnnoWelt.food06.dll"
+LOCALE_POLICY = "food/food_locales.json"
 _NEW_SOURCES = {
     "food/support/food_diet.py": "src/anno1503_overhaul/food_diet.py",
     "food/support/food_artwork.py": "src/anno1503_overhaul/food_artwork.py",
@@ -66,7 +67,39 @@ def _spec(view_sha: str, welt_sha: str) -> dict:
                 scope=_scope(), actual_game_test_performed=False)
 
 
-def _worker_source(view_sha: str, welt_sha: str) -> bytes:
+def _locale_policy(source: Path) -> dict:
+    """Derive exact pins for all installed packs from the licensed source.
+
+    The six localized UI pairs are byte-identical. Localized text is unique
+    and gets its own stock and transformed SHA-256 per pack. Preserve the
+    existing Dutch-only package recipe, including legacy backup recovery.
+    """
+    from . import vanilla
+    from .food_locales import localized_food_text
+    from .food_world_policy import FOOD_FILES
+
+    try:
+        locales = vanilla.installed_locales(source)
+        if not any(locale != "Nl" for locale in locales):
+            return {}
+        result = {}
+        for locale in locales:
+            for suffix in ("ToolGfx/fenster.inc", "ToolGfx/fenster.tex", "Texte.dat"):
+                name = f"Languages/{locale}/{suffix}"
+                if locale == "Nl" or suffix != "Texte.dat":
+                    result[name] = dict(FOOD_FILES["Languages/Nl/" + suffix])
+                    continue
+                before = common._read(source, name)
+                digest = vanilla.verify_locale_text(locale, before)
+                after = localized_food_text(locale, before)
+                result[name] = dict(before_size=len(before), before_sha256=digest,
+                                    after_size=len(after), after_sha256=common._sha(after), offset=None)
+        return result
+    except (ValueError, vanilla.VanillaError) as exc:
+        raise common.PackageError("Cannot prepare the installed Food languages: " + str(exc)) from exc
+
+
+def _worker_source(view_sha: str, welt_sha: str, *, locale_sha: str | None = None) -> bytes:
     # This source is part of the reconstructed package recipe, never supplied
     # by a downloaded provider or imported from an editable Python install.
     source = '''"""Food-only 0.6 preparation; a new world is required."""
@@ -107,7 +140,7 @@ def build_edits(root, spec, progress=print):
     if hashlib.sha256(welt).hexdigest() != EXPECTED_WELT:
         raise base.fm.ModError('The reviewed Food 0.6 household supply guards changed.')
     progress('Food 0.6 requires a NEW world. Existing Food 0.5 saves are not migrated.')
-    state, edits = base.build_edits(root, spec, progress)
+@@PREPARE@@
     if state != 'vanilla':
         raise base.fm.ModError('Restore the managed copy to verified original files before installing Food 0.6.')
     indexed = {edit.name: edit for edit in edits}
@@ -130,12 +163,25 @@ def build_edits(root, spec, progress=print):
               for edit in edits if edit.before != changed[edit.name]]
     if any(not isinstance(edit.after, bytes) for edit in result):
         raise base.fm.ModError('Food 0.6 returned a mutable output.')
-    return state, result
+@@VERIFY@@    return state, result
 '''
     # repr produces Python literals, including booleans; JSON does not.
     source = source.replace("@@BASE@@", common.FOOD_SPEC_SHA256).replace("@@VIEW@@", view_sha)
     source = source.replace("@@WELT@@", welt_sha).replace("@@SPEC@@", repr(_spec(view_sha, welt_sha)))
-    return source.encode("utf-8")
+    prepare = "    state, edits = base.build_edits(root, spec, progress)"
+    verify = ""
+    if locale_sha is not None:
+        prepare = '''    import food_locales
+    if Path(food_locales.__file__).resolve() != PACKAGE / 'support' / 'food_locales.py':
+        raise RuntimeError('Unexpected Food locale helper.')
+    locale_bytes = (PACKAGE / 'food_locales.json').read_bytes()
+    if hashlib.sha256(locale_bytes).hexdigest() != '@@LOCALE@@':
+        raise base.fm.ModError('The selected Food languages changed.')
+    locale_policy = json.loads(locale_bytes)
+    state, edits = food_locales.build_edits(base, root, spec, progress, locale_policy)'''
+        prepare = prepare.replace("@@LOCALE@@", locale_sha)
+        verify = "    food_locales.verify_edits(result, locale_policy)\n"
+    return source.replace("@@PREPARE@@", prepare).replace("@@VERIFY@@", verify).encode("utf-8")
 
 
 def _recipe(source: str, copy: str | None, view: bytes, welt: bytes, *,
@@ -148,7 +194,14 @@ def _recipe(source: str, copy: str | None, view: bytes, welt: bytes, *,
         common._amd64(value, "Food 0.6 household " + name + " derivative")
     files = common._source_recipe(copy, kinds=("food",))
     files["food/food05_mod.py"] = files["food/food_mod.py"]
-    files["food/food_mod.py"] = _worker_source(view_pin, welt_pin)
+    localized = _locale_policy(Path(source))
+    locale_sha = None
+    if localized:
+        files[LOCALE_POLICY] = common._encoded(localized)
+        files["food/support/food_locales.py"] = common._read(
+            common.ROOT, "src/anno1503_overhaul/food_locales.py")
+        locale_sha = common._sha(files[LOCALE_POLICY])
+    files["food/food_mod.py"] = _worker_source(view_pin, welt_pin, locale_sha=locale_sha)
     for destination, public in _NEW_SOURCES.items():
         files[destination] = common._read(common.ROOT, public)
     files["food/food06_patch.json"] = common._encoded(_spec(view_pin, welt_pin))

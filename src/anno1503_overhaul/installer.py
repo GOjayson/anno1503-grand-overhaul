@@ -191,7 +191,7 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
         BUG_FIXES_PACKAGE_KIND, ambient_sound_fingerprints, king_of_ore_fingerprints,
         prepare_bug_fixes_package, prepare_food_package, validate_package,
     )
-    from .vanilla import plan_vanilla_recovery
+    from .vanilla import installed_locales, plan_vanilla_recovery
 
     profile = _selection(profile)
     features = profile['features']
@@ -216,6 +216,7 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
     if requested_food_version == FOOD05_VERSION and features['world_settings'] and features['bug_fixes']:
         raise InstallerError('Preserved Food 0.5 + World Settings does not support Bug Fixes. Choose Food 0.6 or leave Food unchecked.')
     source, target = validate_roots(source_game, copy_game, REPO)
+    languages = installed_locales(source)
     if target.exists():
         marker = read_copy_marker(target)
         if Path(marker['source_root']).resolve() != source:
@@ -225,6 +226,9 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
         journal = adapter.read_manifest(target)
         if journal and journal['status'] not in {'restored', 'rolled_back'}:
             raise InstallerError('Restore original game in this copy before changing or reinstalling its features.')
+        if installed_locales(target) != languages:
+            raise InstallerError('The installed languages differ between the original game and this copy. '
+                                 'Choose a new Modded copy folder to include the current language packs.')
     quests = []
     sounds = []
     if features['bug_fixes']:
@@ -233,7 +237,8 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
         quests = king_of_ore_fingerprints(king_of_ore_assets(source))
         if target.exists() and king_of_ore_fingerprints(king_of_ore_assets(target)) != quests:
             raise InstallerError('The copy and source have different King of Ore language files.')
-    localized_bug_fixes = bug_fixes_only and any(quest['locale'] != 'Nl' for quest in quests)
+    localized_bug_fixes = (bug_fixes_only and not culture and mode == 'singleplayer'
+                           and any(quest['locale'] != 'Nl' for quest in quests))
     recovery_options = {'localized_bug_fixes': True} if localized_bug_fixes else {}
     progress('Preparing the selected mod files…')
     if package is None:
@@ -345,7 +350,7 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
     inventory = game_inventory(source) if not target.exists() else []
     result = dict(schema=1, source_root=str(source), copy_root=str(target), package_root=str(package),
                 package_manifest_sha256=file_sha(package / 'manifest.json'),
-                profile=profile, baseline='vanilla', recovery_files=len(recovery),
+                profile=profile, baseline='vanilla', recovery_files=len(recovery), languages=list(languages),
                 copy_files=len(inventory), copy_bytes=sum(item['size'] for item in inventory),
                 creates_copy=not target.exists(), checked_at=_now(), game_files_changed=False,
                 food_version=actual_food_version)
@@ -493,15 +498,15 @@ def _prepare_overlays(source, root, workspace, prepared, bug_fix_edits, features
     staging.mkdir()
     changes = StagedGameEdits(root, staging, prepared, bug_fix_edits)
     if features['culture_buildings']:
-        from .culture_buildings.compose import OVERLAY_OUTPUTS, prepare_overlay
+        from .culture_buildings.compose import prepare_overlay
         from .culture_buildings.reviewed import file_policy
         progress('Building Culture Buildings from the selected game files…')
-        payload = prepare_overlay(changes.path, food_overhaul=features['food_overhaul'])
-        policy = file_policy(features['food_overhaul'])
-        if any((len(data), hashlib.sha256(data).hexdigest()) !=
+        payload = prepare_overlay(changes.path, food_overhaul=features['food_overhaul'], source=source)
+        policy = file_policy(features['food_overhaul'], source=source)
+        if payload.keys() != policy.keys() or any((len(data), hashlib.sha256(data).hexdigest()) !=
                (policy[name]['after_size'], policy[name]['after_sha256']) for name, data in payload.items()):
             raise InstallerError('The Culture Buildings derivative differs from the reviewed files.')
-        changes.apply(payload, replaces=OVERLAY_OUTPUTS)
+        changes.apply(payload, replaces=policy.keys())
     multiplayer = None
     if features['lan_multiplayer']:
         from .beta_paths import compiler_path
@@ -696,7 +701,7 @@ def _launch_culture(root, record, journal, progress):
     _, source_modules = food_launch.verified_ubisoft_native(source, food)
     entries = {entry['name']: entry for entry in journal['edits']}
     food_on = record['profile']['features']['food_overhaul']
-    for name, expected in file_policy(food_on).items():
+    for name, expected in file_policy(food_on, source=source).items():
         if name not in entries or any(entries[name].get(key) != value for key, value in expected.items()):
             raise InstallerError('The installed Culture Buildings recipe differs: ' + name)
     native = {item['name']: item['sources']['vanilla'] for item in food['native_modules']}

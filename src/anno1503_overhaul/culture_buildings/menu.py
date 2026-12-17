@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
+import re
 from .. import food_artwork as formats
 
 
@@ -60,6 +61,23 @@ ADDON_TOOLTIP_HASHES = {
 }
 
 
+def atlas_paths(locales):
+    """Map each installed atlas to its byte-identical reviewed reference."""
+    for path in ATLAS_HASHES:
+        if path.parts[0] == "Languages":
+            for locale in locales:
+                yield Path("Languages", locale, "ToolGfx", path.name), path
+        else:
+            yield path, path
+
+
+def text_paths(locales):
+    yield Path("Texte.dat")
+    yield Path("Languages/Texte.dat")
+    for locale in locales:
+        yield Path("Languages", locale, "Texte.dat")
+
+
 @dataclass(frozen=True)
 class OrnamentGrid:
     table_rva: int
@@ -89,10 +107,8 @@ def _verified_source(path: Path, expected: set[str]) -> bytes:
 
 
 def _section(data: bytes, header: bytes) -> tuple[int, int]:
-    marker = header + b"\r\n"
-    if data.count(marker) != 1:
+    markers = tuple(re.finditer(rb"(?m)^" + re.escape(header) + rb"\r?\n", data))
+    if len(markers) != 1:
         raise ValueError(f"Expected one text section {header.decode()}")
-    start = data.index(marker)
-    if start and data[start - 2:start] != b"\r\n":
-        raise ValueError(f"Invalid text section boundary {header.decode()}")
-    return start, data.index(b"\r\n[", start) + 2
+    start = markers[0].start()
+    return start, data.index(b"\n[", start) + 1

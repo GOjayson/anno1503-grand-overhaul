@@ -107,7 +107,7 @@ def _recipe(source,copy,stock_native,assets,private_ai,runtime, *, bug_fixes_ena
         spec['bug_fixes'] = bug_fixes
     if culture_buildings:
         from .culture_buildings.reviewed import file_policy
-        spec['culture_files'] = file_policy(False)
+        spec['culture_files'] = file_policy(False, source=source)
         spec['native_sha256'] = dict(pins, **{'View.dll': spec['culture_files']['View.dll']['after_sha256']})
     files['world/world_patch.json'] = common._encoded(spec)
     files['world/activation/preview_snapshot.py'] = common._read(common.ROOT,'src/anno1503_overhaul/world_options_snapshot.py')

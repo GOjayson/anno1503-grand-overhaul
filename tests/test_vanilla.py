@@ -1,6 +1,7 @@
 """Filesystem recovery checks; no Anno installation or process is touched."""
 from contextlib import ExitStack
 import hashlib
+import itertools
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from anno1503_overhaul import vanilla
+
+RETAIL_UI_HASHES = vanilla.VANILLA_UI_HASHES
 
 
 def sha(data):
@@ -144,6 +147,74 @@ class VanillaRecoveryTests(unittest.TestCase):
                 with self.assertRaises(vanilla.VanillaError):
                     vanilla.verify_vanilla(self.target, self.package, localized_bug_fixes=True)
                 path.write_bytes(self.original[name])
+
+    def test_strict_recovery_accepts_every_nonempty_retail_language_set(self):
+        labels = {code: b"original " + code.encode() for code in vanilla.LOCALES}
+        self.spec["files"]["Languages/Nl/Texte.dat"] = dict(sources={"vanilla": sha(labels["Nl"])})
+        raw = json.dumps(self.spec).encode()
+        (self.package / "food_patch.json").write_bytes(raw)
+        ui_pins = {}
+        for code in labels:
+            for suffix in ("inc", "tex"):
+                name = f"Languages/{code}/ToolGfx/fenster.{suffix}"
+                ui_pins[name] = sha(self.original["ToolGfx/fenster." + suffix])
+        self.stack.enter_context(patch.dict(vanilla.VANILLA_UI_HASHES, ui_pins))
+        self.stack.enter_context(patch.object(vanilla, "FOOD_SPEC_SHA256", sha(raw)))
+        self.stack.enter_context(patch.dict(vanilla.TEXT_BASELINES, {
+            code: (len(data), hashlib.sha1(data).hexdigest()) for code, data in labels.items()}))
+        for length in range(1, len(labels) + 1):
+            for codes in itertools.combinations(labels, length):
+                with self.subTest(codes=codes):
+                    for code in reversed(codes):
+                        folder = self.source / "Languages" / code
+                        (folder / "ToolGfx").mkdir(parents=True)
+                        (folder / "Texte.dat").write_bytes(labels[code])
+                        for suffix in ("inc", "tex"):
+                            name = "ToolGfx/fenster." + suffix
+                            (folder / name).write_bytes(self.original[name])
+                    self.assertEqual(vanilla.installed_locales(self.source), codes)
+                    plan = vanilla.plan_vanilla_recovery(self.source, self.package)
+                    self.assertEqual({e.name for e in plan}, set(self.original) - {"Anno1503.exe"})
+                    if length < len(labels):
+                        shutil.rmtree(self.source / "Languages")
+        # A combined Culture installation verifies the originals in the
+        # journal, even while the translated text is active in the copy.
+        shutil.copytree(self.source / "Languages", self.target / "Languages")
+        vanilla.apply_vanilla_recovery(self.target, self.source, self.package, lambda _: None)
+        name = "Languages/Eng/Texte.dat"
+        (self.target / name).write_bytes(b"edited")
+        with self.assertRaisesRegex(vanilla.VanillaError, name):
+            vanilla.verify_vanilla(self.target, self.package)
+        files = vanilla.verify_vanilla(self.target, self.package, original_files={name: self.source / name})
+        self.assertEqual(files["files"][name], sha(labels["Eng"]))
+        (self.source / name).write_bytes(labels["Fra"])
+        with self.assertRaisesRegex(vanilla.VanillaError, name):
+            vanilla.plan_vanilla_recovery(self.source, self.package)
+        (self.source / name).write_bytes(labels["Eng"])
+        bad = "Languages/Spa/ToolGfx/fenster.inc"
+        (self.source / bad).write_bytes(b"changed")
+        with self.assertRaisesRegex(vanilla.VanillaError, bad):
+            vanilla.plan_vanilla_recovery(self.source, self.package)
+        (self.source / bad).unlink()
+        with self.assertRaisesRegex(vanilla.VanillaError, bad):
+            vanilla.plan_vanilla_recovery(self.source, self.package)
+
+    def test_retail_ui_pairs_are_separately_pinned_and_unknown_files_fail(self):
+        self.assertEqual(vanilla.LOCALES, ("Eng", "Fra", "Ger", "Ita", "Nl", "Spa"))
+        with patch.object(vanilla, "VANILLA_UI_HASHES", RETAIL_UI_HASHES):
+            for code in (*vanilla.LOCALES, "Unknown"):
+                directory = self.source / "Languages" / code / "ToolGfx"
+                directory.mkdir(parents=True)
+                for suffix in ("inc", "tex"):
+                    (directory / ("fenster." + suffix)).touch()
+                if code == "Unknown":
+                    with self.assertRaisesRegex(vanilla.VanillaError, "Languages/Unknown/ToolGfx/fenster.inc"):
+                        vanilla._ui_items(self.source)
+                    continue
+                items = {name: digest for name, digest, *_ in vanilla._ui_items(self.source)}
+                for suffix in ("inc", "tex"):
+                    self.assertEqual(items[f"Languages/{code}/ToolGfx/fenster.{suffix}"],
+                                     RETAIL_UI_HASHES[f"Languages/Nl/ToolGfx/fenster.{suffix}"])
 
     def test_wrong_whole_archive_hash_is_detected_before_any_file_publication(self):
         for root in (self.source, self.target):

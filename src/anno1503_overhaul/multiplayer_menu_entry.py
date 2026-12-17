@@ -26,6 +26,7 @@ from .world_settings_multiplayer_native import (
 )
 from .world_settings_multiplayer import FEATURE
 from .world_runtime_build import STOCK_SHA256
+from .vanilla import LOCALES
 
 
 _REQUEST = Struct(f"<IIQQQ32s16s16sIIII{SNAPSHOT_SIZE}s")
@@ -37,6 +38,11 @@ _FEATURES = {"lan_multiplayer", "world_settings", "food_overhaul", "bug_fixes", 
 _WORLD_OPTIONS = {"visibility", "huge", "stock_ai", "disasters", "factions", "cultures"}
 _STOCK_ORIGINALS = {name.casefold(): digest for name, digest in STOCK_INPUTS.items()}
 _STOCK_ORIGINALS["annodisplay.dll"] = _STOCK_DISPLAY
+_LOCALIZED_DISPLAY = {
+    f"languages/{locale.casefold()}/{asset}"
+    for locale in LOCALES
+    for asset in ("texte.dat", "toolgfx/fenster.inc", "toolgfx/fenster.tex")
+}
 
 
 def _text(raw: bytes) -> str:
@@ -142,13 +148,13 @@ def _installed_profile(
         if name in edits and edits[name]["before_sha256"] != stock:
             raise LanRoomError("An installed multiplayer module lacks the reviewed stock preimage: " + name)
 
-    # The Bug Fixes quest text and sound files vary with installed languages.
-    # They were verified above; only their selection/version contributes to
-    # peer identity. The shared Food milestone fix remains covered by the DLL.
+    # Food/Culture labels and UI pairs, Bug Fixes quest text and audio were
+    # verified locally above. Peers can have different sets of those files.
+    # Keep shared data, native modules and all gameplay assets in the digest.
     gameplay_inputs = {
         entry["name"]: entry["after_sha256"]
         for name, entry in edits.items()
-        if not (name.startswith("languages/") and (
+        if name not in _LOCALIZED_DISPLAY and not (name.startswith("languages/") and (
             "/samples/" in name or name.endswith("/scenes/0200single/singleplayer14.htm")
         ))
     }

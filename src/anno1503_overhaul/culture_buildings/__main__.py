@@ -10,7 +10,8 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from .compose import ARCHIVE_HASHES, MENU_FILES, RESIDENTS, _build_overlay
+from .compose import ARCHIVE_HASHES, RESIDENTS, _build_overlay, menu_files
+from .reviewed import locale_texts
 from .full_cultures import categories, require_endpoint_rules, save_targets
 from .. import city_statistics, client_context, food_launch, installer, packages, world_runtime_build
 from ..filesystem import (
@@ -22,6 +23,7 @@ from ..food_diet import FOOD06_BGRUPPEN_SHA256
 from ..food_household import FOOD06_VIEW_SHA256
 from ..food_supply import FOOD06_WELT_SHA256, FOOD_PROGRESSION_WELT_SHA256
 from ..processes import require_game_closed
+from ..vanilla import installed_locales
 
 
 MANIFEST = ".culture-buildings.json"
@@ -49,7 +51,7 @@ class Inputs:
 
     @property
     def output_files(self) -> set[str]:
-        result = MENU_FILES | ARCHIVE_HASHES[self.profile].keys()
+        result = set(menu_files(installed_locales(self.original))) | ARCHIVE_HASHES[self.profile].keys()
         if self.city_guard_hash is not None:
             result.add(WORLD)
         return result
@@ -102,6 +104,8 @@ def _inputs(original: Path, donor: Path, profile: str) -> Inputs:
     }.items():
         _check_file(donor, name, expected)
     require_endpoint_rules(safe_child(donor, RESIDENTS, exists=True))
+    if not installed_locales(original) or installed_locales(original) != installed_locales(donor):
+        raise ValueError("Select an original game and a donor with matching language packs.")
     return Inputs(original, donor, profile, executable, source_modules, donor_modules, residents)
 
 
@@ -120,7 +124,9 @@ def _stage(inputs: Inputs, staged: Path) -> dict:
 
     catalog = categories()
     paths[RESIDENTS] = safe_child(inputs.donor, RESIDENTS, exists=True)
-    for name, content in _build_overlay(paths, catalog):
+    locales = installed_locales(inputs.original)
+    expected = {path: effective for path, _, effective in locale_texts(inputs.original, locales, inputs.profile == "on")}
+    for name, content in _build_overlay(paths, catalog, locales, expected):
         stage_file(name, content)
     city_guard_hash = inputs.city_guard_hash
     if city_guard_hash is not None:

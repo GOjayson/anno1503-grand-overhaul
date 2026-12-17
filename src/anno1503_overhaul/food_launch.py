@@ -21,7 +21,7 @@ from types import ModuleType
 from . import packages as common
 from .filesystem import checked_path, file_sha, read_copy_marker, safe_child
 from .food_diet import FOOD06_BGRUPPEN_SHA256
-from .food06_package import KIND, VERSION, validate_food06_package
+from .food06_package import KIND, LOCALE_POLICY, VERSION, validate_food06_package
 from .processes import require_game_closed
 
 
@@ -35,6 +35,28 @@ def _imported_source(name: str) -> bytes:
     if len(matches) != 1:
         raise FoodLaunchError("The reviewed Food startup source is absent from provenance.")
     return common._require_sha(common._read(common.ROOT, name), matches[0]["imported_sha256"], name)
+
+
+def _verify_locale_files(root: Path, package: Path, metadata: dict, journal: dict):
+    """Bind the on-disk files checked by the journal to the reviewed recipe."""
+    from .vanilla import installed_locales
+
+    locales = installed_locales(root)
+    pin = metadata.get("files", {}).get(LOCALE_POLICY)
+    if pin is None:
+        if any(locale != "Nl" for locale in locales):
+            raise FoodLaunchError("The installed language packs differ from the Food package.")
+        return
+    raw = common._require_sha(common._read(package, LOCALE_POLICY), pin, "Food language policy")
+    policy = common._json(raw, "Food language policy")
+    if set(locales) != {name.split("/")[1] for name in policy}:
+        raise FoodLaunchError("The installed language packs differ from the Food package.")
+    entries = {item["name"]: item for item in journal["edits"]}
+    for name, expected in policy.items():
+        entry = entries.get(name)
+        if (entry is None or entry.get("existed") is not True
+                or any(entry.get(key) != value for key, value in expected.items())):
+            raise FoodLaunchError("The installed Food language file differs from its recipe: " + name)
 
 
 def verify_food06_installation(copy_game) -> dict:
@@ -78,6 +100,7 @@ def verify_food06_installation(copy_game) -> dict:
             or city_statistics_guard and features.get("bug_fixes") is not True):
         raise FoodLaunchError("The Food package and installation have different city statistics guard selections.")
     journal = installer._verify_journal(root)
+    _verify_locale_files(root, package, metadata, journal)
     installer._verify_food06_bug_fixes(root, record, journal)
 
     raw = common._require_sha(common._read(package / "food", "food_patch.json"),

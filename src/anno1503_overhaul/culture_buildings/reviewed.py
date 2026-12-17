@@ -1,6 +1,11 @@
-"""Exact file fingerprints of the two independently rebuilt Culture profiles."""
+"""Exact Culture profiles and language-specific text derived from stock files."""
 
+from hashlib import sha256
+from pathlib import Path
+
+from ..filesystem import safe_child
 from ..food_world_policy import FOOD_FILES
+from . import menu
 
 
 _OUTPUTS = {False: {'Anlagen.addon': (205993224, '1f3a3aff84f3a85e0f54c09e8a71c1114a2b140b167de6e8261cd42a294bfab3'),
@@ -33,11 +38,51 @@ _OUTPUTS = {False: {'Anlagen.addon': (205993224, '1f3a3aff84f3a85e0f54c09e8a71c1
         'View.dll': (1010688, '37558af57b6c91102adba7d5cd4a8f2ec31143939cc1e6f3c81decfc197ecac9')}}
 
 
-def file_policy(food_overhaul: bool) -> dict[str, dict]:
-    """Expected whole-file journal entries after composing into the base profile."""
-    return {
-        name: dict(before_size=FOOD_FILES[name]['before_size'],
-                   before_sha256=FOOD_FILES[name]['before_sha256'],
-                   after_size=size, after_sha256=digest, offset=None)
-        for name, (size, digest) in _OUTPUTS[food_overhaul].items()
-    }
+def locale_texts(source: Path, locales: tuple[str, ...], food_overhaul: bool):
+    """Derive each additional text input from the player's verified original."""
+    from ..vanilla import TEXT_BASELINES, verify_locale_text
+
+    for locale in locales:
+        if locale == "Nl":
+            continue  # Both Dutch profiles already have exact input and output pins.
+        path = Path("Languages", locale, "Texte.dat")
+        with safe_child(source, path.as_posix(), exists=True).open("rb") as stream:
+            original = stream.read(TEXT_BASELINES[locale][0] + 1)
+        verify_locale_text(locale, original)
+        effective = original
+        if food_overhaul:
+            from ..food_locales import localized_food_text
+            effective = localized_food_text(locale, original)
+        yield path, original, effective
+
+
+def file_policy(food_overhaul: bool, *, source: Path | None = None) -> dict[str, dict]:
+    """Expected journal from unmodified source bytes, never the staged results."""
+    outputs = _OUTPUTS[food_overhaul]
+
+    def pinned(name):
+        size, digest = outputs[name]
+        return dict(before_size=FOOD_FILES[name]['before_size'],
+                    before_sha256=FOOD_FILES[name]['before_sha256'],
+                    after_size=size, after_sha256=digest, offset=None)
+
+    if source is None:
+        return {name: pinned(name) for name in outputs}
+
+    from ..vanilla import installed_locales
+    from .culture_menu import _insert_labels, _selector
+    from .full_cultures import categories
+
+    locales = installed_locales(source)
+    policy = {name: pinned(name) for name in outputs
+              if not name.startswith("Languages/Nl/") or "Nl" in locales}
+    for path, template in menu.atlas_paths(locales):
+        if path != template:
+            for suffix in (".inc", ".tex"):
+                policy[path.with_suffix(suffix).as_posix()] = pinned(template.with_suffix(suffix).as_posix())
+    selector = _selector(categories())
+    for path, original, effective in locale_texts(source, locales, food_overhaul):
+        after = _insert_labels(effective, path, selector)
+        policy[path.as_posix()] = dict(before_size=len(original), before_sha256=sha256(original).hexdigest(),
+                                      after_size=len(after), after_sha256=sha256(after).hexdigest(), offset=None)
+    return policy

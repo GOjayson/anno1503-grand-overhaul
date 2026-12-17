@@ -24,16 +24,16 @@ _VISIBILITY = "developer/source/engine_resume/ai_loader/visibility_native_pins.h
 # Each pair is ordered by Culture Buildings off, then on.
 _RUNTIMES = {
     "stock": (
-        "4b71f4515cd898d64e726c7cfd04c35de8ebabe6480632515511253b32cc6900",
-        "835eb43f29ee67abcc4ba06a1e89908fdf98448fa37f7db2a867b91c0543014b",
+        "ee6a4872bb891e6fbea6600402d555b34f3ad7b0650625381068cd4c6088f3ac",
+        "aad864c29dac41e819c1b20ecfaa4327f9d761bbd72e04837eaaca6fea78e26e",
     ),
     "food": (
-        "569e85ab14a8d4c592d0c39180b7415236d30e795d3538ae2729e0abb958e2a0",
-        "e76b72ecfcbebc04b59100409c301e8417dae40ba5e75cddb6361c7619726f00",
+        "ae7168dda1341f6377cefab041d9798ff49598c14e23f0a8175728c2a20a0496",
+        "af98ab30f266e0aab6d3129959f49fdf1f87944b08f5fa737051d00fd0158acb",
     ),
     "food-city-statistics": (
-        "f9c6a3d9eefe3fe3be1a29d88c6e56d073a547628b4e0f8bfd0ad954ac4c8237",
-        "d181267405023333a827c0a5a2042001981e2e74f4fc99a0f9905d531e52d911",
+        "685beda72f3dd267ffc168555aa137be81e6a2e9c5ebd192dbbe9c13b2debb77",
+        "55017f07f8757875679548b3ffc06e7418dc422154596e656d60430d4240fe88",
     ),
 }
 
@@ -42,16 +42,16 @@ _RUNTIMES = {
 # another set of game DLLs at startup.
 _HOSTS = {
     "stock": (
-        "5fc24b93712fe7cf5d0c44c8e3d332453820307cdf3e1a09dacddf0b96c94c06",
-        "6baabddba250069f8c3a2808b56efa0722b5a1c6e9198ade5a41f74146a17622",
+        "d817cbf4ad54e727a253fa75c9a0521da948d00a05f68fabfe68e1741b7b28c9",
+        "6d7c1bf7999a23d1b71ab2950cace2ca4974e85e4a6f83178881c03a6ab6af26",
     ),
     "food": (
-        "f52ca256b2f28b5f27055566e5e33f6223f819a18c1d94255ac7742e4fb27f6b",
-        "80f3e244e39676ddd495913dc07e591ccc80e1bc64b380df13a084d58710bbe1",
+        "b756b3d5c3b91d57757c30eb0b2f7c557b89ad5f1e6232986d20080e60525d23",
+        "4f79aa5404863fdf43fdf3386fb255f209e5b92118b73fd1057c0323fed1bb32",
     ),
     "food-city-statistics": (
-        "691acd9cdd48b2bded24648dfff35da4512f08d8369666096a1e75dc12badb3c",
-        "e3d64c53a3b6ce214c018763d81492860acd54cb0afea7fadde75bd205b23968",
+        "7fae325cdcb4a95f71010f91d5545627e6fe81e8ab3b618f675a4cb592241499",
+        "d08386a47ab65ae91ab706e19bd8697e40d15e1070a570d4caf89415b22480b2",
     ),
 }
 

@@ -27,8 +27,11 @@ RUNTIME_SHA256 = "928667ae84f54f9401103acdf81431cbc9d3d056b11da0eecaf2cb2c02b88f
 ENGINE_PLAN_SHA256 = "229e625e32ee69c13de4e2e619e6df66ed43c56ac61a603099e83f1793b46c0d"
 GUARDED_RUNTIME_SHA256 = "c9d87dadd3f6319c25c2a9d2c71915105cc95f0def76b71c9fc76b5aede6a1cc"
 GUARDED_ENGINE_PLAN_SHA256 = "6c62b49e5cbb7c5b958f712d2ebd31734e6c7f626354b408e382194ee556cf65"
-CULTURE_RUNTIME_SHA256 = "d9d4eca5007425684003afcf2a322e2310e89dbe0ab2a2c286ebfc959007f471"
-CULTURE_GUARDED_RUNTIME_SHA256 = "fcd3da7aeeac87d8b2f129ff42e309cdc939f76c2b463751ad2b030c1e57f887"
+# Public builds select Endless scenes in any of the six supported languages.
+PUBLIC_RUNTIME_SHA256 = "a871dac8df5f91026f8e13de97e678e45516bcb48c73135b2e5feb87d64cf22f"
+PUBLIC_GUARDED_RUNTIME_SHA256 = "ecf748d72c52d43be79f1f0cc92c5aafdd07fd0544ce31cf6789167c3ede0788"
+CULTURE_RUNTIME_SHA256 = "b5ca28c564bee2e4374610ed14ffca64127e06868d78bb059d8135b9107adbbe"
+CULTURE_GUARDED_RUNTIME_SHA256 = "5c2e738785c5369ec5f570fabb39b319630a7bb7a3ca7751906b9fd5394f576b"
 UNWIND_EDITS = (
     (0x14BE8C, (0x68024, 0x6804D, 0x115800), 4,
      "4d800600", "59800600", 0x157DF8),
@@ -41,9 +44,11 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def runtime_hash(city_statistics_guard: bool = False, *, culture_buildings: bool = False) -> str:
+def runtime_hash(city_statistics_guard: bool = False, *, culture_buildings: bool = False, public: bool = False) -> str:
     if culture_buildings:
         return CULTURE_GUARDED_RUNTIME_SHA256 if city_statistics_guard else CULTURE_RUNTIME_SHA256
+    if public:
+        return PUBLIC_GUARDED_RUNTIME_SHA256 if city_statistics_guard else PUBLIC_RUNTIME_SHA256
     return GUARDED_RUNTIME_SHA256 if city_statistics_guard else RUNTIME_SHA256
 
 

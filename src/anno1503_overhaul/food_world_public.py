@@ -65,9 +65,9 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
     stock._bug_fix_manifest(bug_fixes_enabled)
     if type(city_statistics_guard) is not bool or (city_statistics_guard and not bug_fixes_enabled):
         raise common.PackageError('City statistics protection requires the selected Bug Fixes option.')
-    combined._policy(city_statistics_guard=city_statistics_guard)
+    combined._policy(city_statistics_guard=city_statistics_guard, public=True, culture_buildings=culture_buildings)
     host = native.expected_native_hashes(city_statistics_guard=True) if city_statistics_guard else native.HOST_SHA256
-    runtime_pin = native.runtime_hash(city_statistics_guard, culture_buildings=True) if culture_buildings else native.runtime_hash(city_statistics_guard)
+    runtime_pin = native.runtime_hash(city_statistics_guard, culture_buildings=culture_buildings, public=True)
     engine_pin = native.engine_plan_hash(city_statistics_guard)
     originals, source_proof = _originals(source)
     # Reconstruct the complete native host even during validation. This proves
@@ -81,7 +81,8 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
     files.update(food_inputs)
     files.update({'world/'+name.removeprefix('food/'):value for name,value in food_inputs.items()})
     files['world/world_mod.py'] = stock._source('food_world_backend.py')
-    policy_source, native_food_policy = combined._native_food_policy(city_statistics_guard=city_statistics_guard)
+    policy_source, native_food_policy = combined._native_food_policy(city_statistics_guard=city_statistics_guard,
+                                                                   food_inputs=food_inputs)
     files['world/support/food_world_policy.py'] = policy_source
     files['world/support/stock_baseline.py'] = stock._source('vanilla.py')
     files['world/activation/preflight.py'] = stock._preflight_source()
@@ -119,7 +120,7 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
         spec['bug_fixes'] = bug_fixes
     if culture_buildings:
         from .culture_buildings.reviewed import file_policy
-        spec['culture_files'] = file_policy(True)
+        spec['culture_files'] = file_policy(True, source=source)
         spec['native_sha256'] = dict(host, **{'View.dll': spec['culture_files']['View.dll']['after_sha256']})
     files['world/world_patch.json'] = common._encoded(spec)
     files['launcher/launcher_config.json'] = common._encoded(dict(
@@ -148,11 +149,10 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
 
 def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_guard=False, culture_buildings=False):
     result = combined._manifest(str(source), str(copy), files, bug_fixes_enabled=bug_fixes_enabled,
-                                city_statistics_guard=city_statistics_guard)
+                                city_statistics_guard=city_statistics_guard, public=True, culture_buildings=culture_buildings)
     result.pop('frozen_world_spec_sha256')
     if culture_buildings:
         result['culture_buildings'] = True
-        result['runtime_sha256'] = native.runtime_hash(city_statistics_guard, culture_buildings=True)
     spec = common._json(files['world/world_patch.json'], 'public combined specification')
     return dict(result, kind=KIND, public_beta_source=True, historical_private_inputs_used=False,
                 source_native_profile=spec['source_native_profile'], source_native_sha256=spec['source_native_sha256'],
@@ -205,7 +205,7 @@ def prepare_public_food_world_package(output_dir, source_game, copy_game, *, com
                                       bug_fixes_enabled=False, culture_buildings=False):
     """Build one fresh closed package without reading any private input store."""
     stock._bug_fix_manifest(bug_fixes_enabled)
-    combined._policy(city_statistics_guard=bug_fixes_enabled)
+    combined._policy(city_statistics_guard=bug_fixes_enabled, public=True, culture_buildings=culture_buildings)
     culture_options = {'culture_buildings': True} if culture_buildings else {}
     source, copy = stock._paths(str(common._checked_path(Path(source_game))),
                                str(common._checked_path(Path(copy_game), exists=False)))

@@ -104,13 +104,15 @@ class BugFixesInstallerTests(unittest.TestCase):
         }
 
     def add_english_fixture(self, stack):
-        objective = b'Mine 170 tons of iron ore in each city.'
-        quest_rows = [
-            b'<tr><td><a name="single14_' + quest_id + b'">#' + quest_id + b'*</a></td>'
-            b'<td><p>' + objective + b'</p></td></tr>\r\n'
-            for quest_id in (b'300170', b'300171')
-        ]
-        quest = b'<html>\r\n<table>' + b''.join(quest_rows) + b'</table></html>\r\n'
+        # A localized layout with a separate icon column, a split marker and
+        # a third, unrelated occurrence of the text outside the objective rows.
+        quest = (
+            b'<html>\r\n<table><tr><td><a name="single14_300170">#<b>300170</b>*</a></td>'
+            b'<td><img src="active.gif"></td><td><p>Mine 170 tons of iron ore.</p></td></tr>\r\n'
+            b'<tr><td><a name="single14_300171">#300171*</a><p>***HIDE***</p></td>'
+            b'<td><img src="done.gif"></td><td><p>Mine 170 tons of iron ore.</p></td></tr>\r\n'
+            b'<tr><td>Hints</td><td>Mine 170 tons of iron ore.</td></tr></table></html>\r\n'
+        )
         kernel = b'IF fixture condition THEN TELL("HUMAN", "Won"); ENDIF'
         scene = (bug_fixes._ORE_SCENE_HEADER + bug_fixes._ORE_QUEST_REFERENCE
                  + b'[SCRIPT_KERNEL]\r\n$ comment\r\n' + kernel + b'\r\n[SIGNALS]')
@@ -233,6 +235,64 @@ class BugFixesInstallerTests(unittest.TestCase):
         self.assertEqual(save.read_bytes(), b'unrelated save')
         self.assertEqual(snapshot(self.source), self.source_files)
 
+    def test_english_objectives_install_and_restore_with_or_without_world_settings(self):
+        from anno1503_overhaul import beta_package
+
+        self.source = self.base / 'english'
+        self.source.mkdir()
+        (self.source / 'Anno1503.exe').write_bytes(ORIGINAL_EXE)
+        (self.source / 'Sample.dat').write_bytes(ORIGINAL_DATA)
+        with ExitStack() as stack:
+            quest, scene = self.add_english_fixture(stack)
+            source_before = snapshot(self.source)
+            replacement = bug_fixes._KING_OF_ORE_BASELINES['Eng'].objective.encode('cp1252')
+            expected = quest.replace(b'Mine 170 tons of iron ore.', replacement, 2)
+            for world in (False, True):
+                with self.subTest(world_settings=world), ExitStack() as build:
+                    target = self.base / ('with-world' if world else 'bug-fixes')
+                    selected = dict(self.profile, features={'world_settings': world, 'bug_fixes': True})
+                    if world:
+                        self.stage_world_fixture(food=False)
+                        build.enter_context(patch.object(beta_paths, 'compiler_path', return_value=self.base / 'zig'))
+                        build.enter_context(patch.object(beta_package, 'prepare_beta_package', return_value=self.package))
+                        metadata = dict(kind=beta_package.KIND, copy_root=str(target), verified=True,
+                                        food_enabled=False, bug_fixes_enabled=True)
+                        build.enter_context(patch.object(packages, 'validate_package', return_value=metadata))
+                    plan = installer.check_install(self.source, target, selected)
+                    self.assertFalse(target.exists())
+                    self.assertEqual(plan['languages'], ['Eng'])
+                    self.assertEqual(plan['bug_fix_quests'][0]['after_sha256'], digest(expected))
+                    record = installer.install(self.source, target, selected, package=Path(plan['package_root']))
+                    self.assertEqual(record['changed_files'], 3 if world else 2)
+                    self.assertEqual((target / ENG_QUEST).read_bytes(), expected)
+                    self.assertEqual((target / ENG_SCENE).read_bytes(), scene)
+                    self.assertEqual((target / 'AnnoWorldSettings.dll').exists(), world)
+                    self.assertTrue(installer.restore(target)['restored'])
+                    self.assertFalse((target / 'AnnoWorldSettings.dll').exists())
+                    for name, original in source_before.items():
+                        self.assertEqual((target / name).read_bytes(), original)
+                    self.assertEqual(snapshot(self.source), source_before)
+
+    def test_english_objectives_roll_back_with_the_other_pack_on_a_later_failure(self):
+        with ExitStack() as stack:
+            english, _ = self.add_english_fixture(stack)
+            source_before = snapshot(self.source)
+            changed = []
+
+            def stop_before_sound(message):
+                if message == 'Installing: ' + ENG_SAMPLE:
+                    changed.append((self.copy / ENG_QUEST).read_bytes())
+                    raise OSError('simulated sound installation failure')
+
+            with self.assertRaisesRegex(installer.adapter.AdapterError, 'previous setup restored'):
+                installer.install(self.source, self.copy, self.profile, progress=stop_before_sound)
+            replacement = bug_fixes._KING_OF_ORE_BASELINES['Eng'].objective.encode('cp1252')
+            self.assertEqual(changed, [english.replace(b'Mine 170 tons of iron ore.', replacement, 2)])
+            self.assertEqual(installer.adapter.read_manifest(self.copy)['status'], 'rolled_back')
+            for name, original in source_before.items():
+                self.assertEqual((self.copy / name).read_bytes(), original)
+            self.assertEqual(snapshot(self.source), source_before)
+
     def test_mixed_languages_install_and_restore_in_one_journal_with_shared_stock_checks(self):
         with ExitStack() as stack:
             english_quest, english_scene = self.add_english_fixture(stack)
@@ -249,6 +309,7 @@ class BugFixesInstallerTests(unittest.TestCase):
             stack.enter_context(patch.object(vanilla, '_spec', return_value=stock_spec))
             stack.enter_context(patch.object(vanilla, '_items', self.stock_items))
             plan = installer.check_install(self.source, self.copy, self.profile)
+            self.assertEqual(plan['languages'], ['Eng', 'Nl'])
             self.assertEqual([quest['locale'] for quest in plan['bug_fix_quests']], ['Eng', 'Nl'])
             self.assertEqual([sound['path'] for sound in plan['bug_fix_sounds']], [ENG_SAMPLE, NL_SAMPLE])
             self.assertTrue(plan['localized_bug_fixes'])
@@ -277,6 +338,22 @@ class BugFixesInstallerTests(unittest.TestCase):
             with self.assertRaisesRegex(bug_fixes.BugFixError, 'Sound effect differs'):
                 installer.install(self.source, self.copy, self.profile, package=package)
             self.assertEqual(snapshot(self.copy), swapped_sound)
+
+    def test_adding_a_language_requires_a_new_copy_and_preserves_existing_files(self):
+        self.clone_baseline()
+        before = snapshot(self.copy)
+        with ExitStack() as stack:
+            self.add_english_fixture(stack)
+            with self.assertRaisesRegex(installer.InstallerError, 'new Modded copy folder'):
+                installer.check_install(self.source, self.copy, self.profile)
+        self.assertEqual(snapshot(self.copy), before)
+        self.assertFalse(self.package_workspace.exists())
+
+    def test_bug_fixes_refuse_a_second_pack_missing_both_quest_files(self):
+        self.add_sound_fixture('Eng', (-1500, 0, 1500))
+        with self.assertRaisesRegex(bug_fixes.BugFixError, 'required for Eng'):
+            installer.check_install(self.source, self.copy, self.profile)
+        self.assertFalse(self.copy.exists())
 
     def test_bad_source_quest_scene_or_sound_blocks_package_preparation_and_install(self):
         for name, message in ((QUEST, 'King of Ore'), (SCENE, 'King of Ore'),
@@ -358,28 +435,32 @@ class BugFixesInstallerTests(unittest.TestCase):
         self.assertEqual((self.copy / NL_SAMPLE).read_bytes(), self.source_files[NL_SAMPLE])
         self.assertEqual(snapshot(self.source), self.source_files)
 
-    def install_all_mods_fixture(self, stack):
-        """Exercise the common transaction with isolated native-build outputs."""
-        food = self.package / 'food'
+    def stage_world_fixture(self, *, food):
+        food_dir = self.package / 'food'
         world = self.package / 'world'
-        food.mkdir(parents=True)
+        food_dir.mkdir(parents=True)
         world.mkdir()
         (self.package / 'manifest.json').write_text('{}', encoding='utf-8')
-        (food / 'food_patch.json').write_text('{}', encoding='utf-8')
-        (world / 'world_patch.json').write_text(json.dumps({'exe_sha256': digest(ORIGINAL_EXE)}))
+        (food_dir / 'food_patch.json').write_text('{}', encoding='utf-8')
+        (world / 'world_patch.json').write_text(json.dumps({'exe_sha256': digest(ORIGINAL_EXE), 'food_enabled': food}))
         (world / 'world_mod.py').write_text(
             'from types import SimpleNamespace\n'
             'def resolve_copy(spec, root, package=None):\n'
             '    return root\n'
             'def build_edits(root, spec, progress):\n'
-            '    before = (root / "Sample.dat").read_bytes()\n'
-            '    return "vanilla", [\n'
-            '        SimpleNamespace(name="Sample.dat", before=before, after=b"tiered food",\n'
-            '                        file_size=len(before), offset=None),\n'
-            '        SimpleNamespace(name="AnnoWorldSettings.dll", before=None, after=b"World fixture",\n'
-            '                        file_size=None, offset=None),\n'
-            '    ]\n', encoding='utf-8',
+            '    edits = []\n'
+            '    if spec["food_enabled"]:\n'
+            '        before = (root / "Sample.dat").read_bytes()\n'
+            '        edits.append(SimpleNamespace(name="Sample.dat", before=before, after=b"tiered food",\n'
+            '                                     file_size=len(before), offset=None))\n'
+            '    edits.append(SimpleNamespace(name="AnnoWorldSettings.dll", before=None, after=b"World fixture",\n'
+            '                                 file_size=None, offset=None))\n'
+            '    return "vanilla", edits\n', encoding='utf-8',
         )
+
+    def install_all_mods_fixture(self, stack):
+        """Exercise the common transaction with isolated native-build outputs."""
+        self.stage_world_fixture(food=True)
         metadata = dict(kind=installer.PUBLIC_FOOD_WORLD06_PACKAGE_KIND, copy_root=str(self.copy),
                         food_enabled=True, bug_fixes_enabled=True, city_statistics_guard=True, verified=True,
                         new_world_required=True, old_save_migration_supported=False,

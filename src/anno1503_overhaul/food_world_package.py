@@ -18,12 +18,12 @@ from .food_diet import VERSION
 from .world_options import VERSION as WORLD_VERSION, generator_id, SETTINGS_SIZE, PREVIEW_SIZE
 
 
-def _policy(*, city_statistics_guard=False):
+def _policy(*, city_statistics_guard=False, public=False, culture_buildings=False):
     from . import food_world_runtime as native
     from .world_options_build import PINNED_GENERATOR
+    runtime = native.runtime_hash(city_statistics_guard, public=public, culture_buildings=culture_buildings)
     if any(not isinstance(pin, str) or re.fullmatch(r'[0-9a-f]{64}', pin) is None
-           for pin in (native.runtime_hash(city_statistics_guard),
-                       native.engine_plan_hash(city_statistics_guard))):
+           for pin in (runtime, native.engine_plan_hash(city_statistics_guard))):
         raise common.PackageError('The combined Food06 native runtime has not passed build review.')
     if generator_id() != PINNED_GENERATOR:
         raise common.PackageError('World generator source changed after runtime review.')
@@ -47,7 +47,7 @@ def _private_ai(corpus):
     return result
 
 
-def _native_food_policy(*, city_statistics_guard):
+def _native_food_policy(*, city_statistics_guard, food_inputs):
     path = 'src/anno1503_overhaul/food_world_policy.py'
     source = common._read(common.ROOT, path)
     policy = food_files()
@@ -57,6 +57,14 @@ def _native_food_policy(*, city_statistics_guard):
         guarded = food._welt_policy(city_statistics_guard=True)
         source = common._replace(source, plain.encode('ascii'), guarded.encode('ascii'), path)
         world['after_sha256'] = guarded
+    if food.LOCALE_POLICY in food_inputs:
+        # Only the reconstructed package recipe supplies these pins. Bind
+        # both the installer and the isolated launch validator to that set.
+        localized = common._json(food_inputs[food.LOCALE_POLICY], 'Food languages')
+        policy = {k: v for k, v in policy.items() if not k.startswith('Languages/Nl/')}
+        policy.update(localized)
+        source += (b"\nFOOD_FILES = {k: v for k, v in FOOD_FILES.items() if not k.startswith('Languages/Nl/')}\n"
+                   + b"FOOD_FILES.update(" + repr(localized).encode("ascii") + b")\n")
     return source, policy
 
 
@@ -143,7 +151,8 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
     files.update({'world/frozen-inputs/' + name: value for name, value in corpus.items()})
     files['world/frozen_world_patch.json'] = raw
     files['world/world_mod.py'] = common._read(common.ROOT, 'src/anno1503_overhaul/food_world_backend.py')
-    policy_source, native_food_policy = _native_food_policy(city_statistics_guard=city_statistics_guard)
+    policy_source, native_food_policy = _native_food_policy(city_statistics_guard=city_statistics_guard,
+                                                          food_inputs=food_inputs)
     files['world/support/food_world_policy.py'] = policy_source
     files['world/support/stock_baseline.py'] = common._read(common.ROOT, 'src/anno1503_overhaul/vanilla.py')
     bug_fixes = None
@@ -202,8 +211,9 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
     return files
 
 
-def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_guard=False):
-    native = _policy(city_statistics_guard=city_statistics_guard)
+def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_guard=False,
+              public=False, culture_buildings=False):
+    native = _policy(city_statistics_guard=city_statistics_guard, public=public, culture_buildings=culture_buildings)
     versions = {'food_overhaul': VERSION, 'world_settings': WORLD_VERSION}
     if bug_fixes_enabled:
         from .food_world_bug_fixes import VERSION as BUG_FIXES_VERSION
@@ -211,7 +221,7 @@ def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_g
     result = dict(schema_version=1, kind=KIND, profile=PROFILE, version=VERSION,
                 source_root=source, copy_root=copy, food_enabled=True,
                 feature_versions=versions,
-                runtime_sha256=native.runtime_hash(city_statistics_guard),
+                runtime_sha256=native.runtime_hash(city_statistics_guard, public=public, culture_buildings=culture_buildings),
                 engine_plan_sha256=native.engine_plan_hash(city_statistics_guard),
                 view_sha256=food._view_policy(), welt_sha256=food._welt_policy(city_statistics_guard=city_statistics_guard),
                 generator_id=generator_id(),

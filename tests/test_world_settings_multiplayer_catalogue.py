@@ -55,8 +55,35 @@ class GeneratedWorldCatalogueTests(unittest.TestCase):
 
     def test_rejects_an_unreviewed_cache(self):
         stock, _, _ = fixture()
-        with self.assertRaisesRegex(ValueError, "reviewed Dutch"):
+        with self.assertRaisesRegex(ValueError, "reviewed History Edition"):
             catalogue.derive_generated_world_catalogue(stock)
+
+    def test_labels_and_locale_paths_vary_but_index_and_scene_records_must_match(self):
+        _, entries, _ = fixture()
+        index = sha256(b"".join(row[:136] + row[396:] for row in entries)).hexdigest()
+        with patch.object(catalogue, "_STOCK_INDEX_SHA256", index):
+            for locale in ("Eng", "Fra", "Ger", "Ita", "Spa"):
+                localized = []
+                for row in entries:
+                    folder = row[40:88].rstrip(b"\0").replace(b"\\Nl\\", f"\\{locale}\\".encode())
+                    label = f"{locale} label".encode()
+                    localized.append(row[:40] + folder.ljust(48, b"\0") + row[88:136]
+                                     + label.ljust(260, b"\0") + row[396:])
+                stock = b"".join(localized)
+                self.assertTrue(catalogue.is_stock_catalogue(stock))
+                result = catalogue.derive_generated_world_catalogue(stock)
+                self.assertEqual(result[:17 * 400 + 136], stock[:17 * 400 + 136])
+                self.assertEqual(result[18 * 400:], stock[18 * 400:])
+                self.assertIn(b"Custom world (2-4)", result)
+                for unexpected in (
+                    stock.replace(f"\\{locale}\\".encode(), b"\\Bad\\"),
+                    stock.replace(b"NewEarth.sze", b"BadEarth.sze"),
+                    stock.replace(b"Test1.sze", b"Test2.sze"),
+                    stock.replace(catalogue._NEW_EARTH_GUID, bytes(16)),
+                    result,
+                    result.replace(b"Custom world (2-4)\0\0", b"Custom world (2-4)\0x"),
+                ):
+                    self.assertFalse(catalogue.is_stock_catalogue(unexpected))
 
     def test_rejects_a_changed_new_earth_identity_even_if_repinning(self):
         stock, _, new_earth = fixture()

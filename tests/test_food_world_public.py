@@ -27,6 +27,8 @@ class PublicFoodWorldTests(unittest.TestCase):
 
     def setUp(self):
         fixtures.FoodWorldPackageTests.setUp(self)
+        self.stack.enter_context(patch.object(native, 'PUBLIC_RUNTIME_SHA256', self.runtime_pin))
+        self.stack.enter_context(patch.object(native, 'PUBLIC_GUARDED_RUNTIME_SHA256', self.runtime_pin))
         self.source_proof = dict(source_native_profile='vanilla', source_native_sha256={'Anno1503.exe':self.host['Anno1503.exe']},
                                  source_recovery_files=[])
         self.originals = dict(self.stock)
@@ -85,6 +87,49 @@ class PublicFoodWorldTests(unittest.TestCase):
         self.assertEqual(ai[0],self.ai)
         self.assertEqual({item.name for item in host.iterdir()},set(self.originals))
         for name,value in self.originals.items():self.assertEqual((host/name).read_bytes(),value)
+
+    def test_public_mixed_language_worker_and_launcher_bind_only_the_public_runtime(self):
+        from hashlib import sha1
+        from anno1503_overhaul import vanilla
+        from test_food_locales import fixture_text
+
+        with patch.object(native, 'PUBLIC_RUNTIME_SHA256', ''), self.assertRaises(common.PackageError):
+            self.prepare()
+        self.view_builder.assert_not_called()
+        self.stack.enter_context(patch.object(native, 'RUNTIME_SHA256', ''))
+        baselines = {}
+        for locale in ('Eng', 'Fra'):
+            data = fixture_text(locale)
+            path = self.source / 'Languages' / locale / 'Texte.dat'
+            path.parent.mkdir(parents=True)
+            path.write_bytes(data)
+            baselines[locale] = len(data), sha1(data).hexdigest()
+        self.stack.enter_context(patch.dict(vanilla.TEXT_BASELINES, baselines))
+        self.prepare()
+        checked = public.validate_public_food_world_package(self.output, self.source)
+        config = json.loads((self.output / 'launcher/launcher_config.json').read_bytes())
+        self.assertEqual(checked['runtime_sha256'], self.runtime_pin)
+        self.assertEqual(config['runtime_sha256'], self.runtime_pin)
+        spec = json.loads((self.output / 'world/world_patch.json').read_bytes())
+        policy = json.loads((self.output / 'world/food_locales.json').read_bytes())
+        self.assertEqual(set(policy), {f'Languages/{locale}/{file}' for locale in baselines
+                                       for file in ('Texte.dat', 'ToolGfx/fenster.inc', 'ToolGfx/fenster.tex')})
+        self.assertFalse(any(name.startswith('Languages/Nl/') for name in spec['food_files']))
+        self.assertEqual(policy, {name: spec['food_files'][name] for name in policy})
+        for name in ('food/food_locales.json', 'world/food_locales.json', 'world/support/food_locales.py'):
+            with self.subTest(name=name):
+                path = self.output / name
+                original = path.read_bytes()
+                path.write_bytes(original + b' ')
+                self.bless(name)
+                with self.assertRaises(common.PackageError):
+                    public.validate_public_food_world_package(self.output, self.source)
+                path.write_bytes(original)
+                self.bless(name)
+        text = self.source / 'Languages/Eng/Texte.dat'
+        text.write_bytes(b'!' + text.read_bytes()[1:])
+        with self.assertRaisesRegex(common.PackageError, 'Eng/Texte.dat'):
+            public.validate_public_food_world_package(self.output, self.source)
 
     def test_public_helpers_food_outputs_runtime_ai_and_assets_cannot_be_blessed(self):
         self.prepare()

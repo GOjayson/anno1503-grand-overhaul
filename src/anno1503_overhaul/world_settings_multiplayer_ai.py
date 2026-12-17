@@ -1,18 +1,16 @@
 """Author stock ordinary computer players from a verified licensed scene."""
 
-from hashlib import sha256
 from pathlib import Path
 from struct import pack, pack_into, unpack_from
 
-from .filesystem import safe_child
+from .world_scenes import SCENES, matches_scene, read_scene
 from .world_island_catalogue import _chunks
 
 
-_DONOR_DIRECTORY = "Languages/Nl/Scenes/0010SingleEndlos"
 _DONORS = (
-    ("01_1024_easy_256.sze", "3e0d2c72e1ae87b76cc817f0aead7198b4f0509cb11a5246463e338ccf060e05", (3, 5, 2)),
-    ("03_1024_med_256.sze", "f25b19ca1806b3e0d7093167fc240cb5c027efff4049781fe9df4973636d2de8", (1, 6, 9)),
-    ("06_1024_heavy_256.sze", "d31527dc6902de498e5bb43053939fba0d6460cbfe10abef9ec5eed2f71e4453", (4, 0, 5)),
+    ("0010SingleEndlos/01_1024_easy_256.sze", (3, 5, 2)),
+    ("0010SingleEndlos/03_1024_med_256.sze", (1, 6, 9)),
+    ("0010SingleEndlos/06_1024_heavy_256.sze", (4, 0, 5)),
 )
 _DONOR_LIMIT = 64 * 1024
 _HEAD_COLOR = 16 + 76
@@ -21,9 +19,8 @@ _CPU_COLORS = (5, 6, 8)
 
 
 def read_donor(game: Path, difficulty: int) -> bytes:
-    path = safe_child(game, f"{_DONOR_DIRECTORY}/{_DONORS[difficulty][0]}", exists=True)
-    with path.open("rb") as stream:
-        return stream.read(_DONOR_LIMIT + 1)
+    _, data = read_scene(game, _DONORS[difficulty][0])
+    return data
 
 
 def _subfields(payload: bytes):
@@ -97,9 +94,9 @@ def _ships_near_islands(plan, starts, venetian, origins, reserve, *, kind="compu
 
 
 def _verified_donor(donor: bytes, difficulty: int):
-    _, digest, expected_profiles = _DONORS[difficulty]
+    name, expected_profiles = _DONORS[difficulty]
     if (not isinstance(donor, bytes) or len(donor) > _DONOR_LIMIT
-            or sha256(donor).hexdigest() != digest):
+            or not any(matches_scene(donor, pin) for pin in SCENES[name].values())):
         raise ValueError("The local stock computer-player scene differs from the reviewed donor.")
     [(outer_tag, outer)] = _chunks(donor, 0, len(donor))
     [(inner_tag, inner)] = _chunks(outer, 0, len(outer))

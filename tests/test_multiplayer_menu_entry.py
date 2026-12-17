@@ -115,6 +115,10 @@ class MultiplayerMenuEntryTests(unittest.TestCase):
                 edit(entry.MANAGED_CONFIG, None, config_data, None, None),
                 edit(entry.WORLD_RUNTIME, None, companion, None, None),
                 edit(locale_path, None, b"language-specific sound", None, None),
+                edit("Languages/Eng/Texte.dat", None, b"English Food labels", None, None),
+                edit("Languages/Fra/ToolGfx/fenster.inc", None, b"localized UI index", None, None),
+                edit("Languages/Fra/ToolGfx/fenster.tex", None, b"localized UI texture", None, None),
+                edit("Languages/Fra/Scenes/extra.sze", None, b"gameplay input", None, None),
             ))
             options, config_digest = entry._managed_config(game)
             with (
@@ -128,7 +132,8 @@ class MultiplayerMenuEntryTests(unittest.TestCase):
                 reply = entry._handle(base, game, **options, config_digest=config_digest, runtime_id="release")
                 self.assertEqual(entry._REPLY.unpack(reply)[0], 0)
                 self.assertEqual(set(fingerprint.call_args.kwargs["installed_inputs"]),
-                                 {display_name, entry.MANAGED_CONFIG, entry.WORLD_RUNTIME})
+                                 {display_name, entry.MANAGED_CONFIG, entry.WORLD_RUNTIME,
+                                  "Languages/Fra/Scenes/extra.sze"})
                 record["launch_mode"] = "unified"
                 atomic_json(game / INSTALL_RECORD, record)
                 with self.assertRaisesRegex(LanRoomError, "Install Multiplayer"):

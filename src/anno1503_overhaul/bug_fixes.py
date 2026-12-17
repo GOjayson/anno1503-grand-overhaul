@@ -49,7 +49,7 @@ class _KingOfOreBaseline:
     quest_sha1: str
     scene_size: int
     scene_sha1: str
-    ore_words: tuple[str, ...]
+    ore_pattern: str
     objective: str
 
 
@@ -57,27 +57,27 @@ class _KingOfOreBaseline:
 _KING_OF_ORE_BASELINES = {
     'Eng': _KingOfOreBaseline(
         1163, '6a7547b162f089bd071e0ef1b736aa9c6a8fcf60',
-        1123739, 'ec6737ff826c9dbd0e97ee2dd80e113367168c2b', ('ore', 'iron'),
+        1123739, 'ec6737ff826c9dbd0e97ee2dd80e113367168c2b', r'\b(?:ore|iron)\b',
         'Have at least 170 tons of iron ore in stock in each of your six starting cities before time runs out.',
     ),
     'Fra': _KingOfOreBaseline(
         1189, '31c451c6fb191619f599890e7aafd80ac0647e51',
-        1123740, '68c602b75c4498814301b4f87bd8764c3d77fe2b', ('minerai', 'fer'),
+        1123740, '68c602b75c4498814301b4f87bd8764c3d77fe2b', r'minerai|\bfer\b',
         'Stockez au moins 170 tonnes de minerai de fer dans chacune de vos six villes de départ avant la fin du temps imparti.',
     ),
     'Ger': _KingOfOreBaseline(
         1245, '267411ad20527fdacf95abf669e6fd1aee51de21',
-        1123728, '4d5c843ae10c03e6fe834f51d0da8424c0c40394', ('erz',),
+        1123728, '4d5c843ae10c03e6fe834f51d0da8424c0c40394', r'erz',
         'Lagere vor Ablauf der Zeit in jeder deiner sechs Startstädte mindestens 170 Tonnen Eisenerz.',
     ),
     'Ita': _KingOfOreBaseline(
         1254, 'fa325de80f9a73059ade69bf7f1c16fd55bd31e0',
-        1123742, 'f11e6e172880eafb215390b5a44e6a73ccee07bd', ('mineral', 'ferro'),
+        1123742, 'f11e6e172880eafb215390b5a44e6a73ccee07bd', r'mineral|ferro',
         'Accumula almeno 170 tonnellate di minerale di ferro in ciascuna delle tue sei città iniziali entro il tempo limite.',
     ),
     'Spa': _KingOfOreBaseline(
         1181, '84da3b13bdc11bcb2506e251b558565b9cf66ac0',
-        1123736, '75c630bc20e3c7d4ebbb9a1e4a4228132e88f92e', ('mineral', 'hierro', 'mena'),
+        1123736, '75c630bc20e3c7d4ebbb9a1e4a4228132e88f92e', r'mineral|hierro|mena',
         'Almacena al menos 170 toneladas de mineral de hierro en cada una de tus seis ciudades iniciales antes de que se agote el tiempo.',
     ),
 }
@@ -85,9 +85,11 @@ _ORE_SCENE_HEADER = b'ANNO\0' + b'\0' * 7
 _ORE_QUEST_REFERENCE = b'QUEST\0\x14\0\x12singleplayer14.htm\0'
 _ORE_KERNEL_SHA256 = 'f8ba650ccc3272b7fde233c4eaa013f59ec79101c0d2d87d58ee8aa76b30deae'
 _QUEST_ROW = re.compile(rb'<tr\b[^>]*>(.*?)</tr\s*>', re.IGNORECASE | re.DOTALL)
-_QUEST_CELL = re.compile(rb'<td\b[^>]*>(.*?)</td\s*>', re.IGNORECASE | re.DOTALL)
-_QUEST_ANCHOR = re.compile(rb'<a\b[^>]*\bname\s*=\s*["\']single14_(30017[01])["\']', re.IGNORECASE)
-_QUEST_MARKUP_OR_TEXT = re.compile(rb'<[^>]*>|([^<>]+)')
+_QUEST_ANCHOR = re.compile(
+    rb'<a\b[^>]*\sname\s*=\s*["\']?single14_(30017[01])(?=["\'\s/>])', re.IGNORECASE,
+)
+_QUEST_TOKEN = re.compile(rb'<!--.*?-->|<[^>]*>|#30017[01]\*?|\*\*\*HIDE\*\*\*|\Z', re.IGNORECASE | re.DOTALL)
+_QUEST_BOUNDARY = re.compile(rb'</?(?:td|th|p|div|img|a)\b', re.IGNORECASE)
 _QUEST_LINE_BREAK = re.compile(rb'(?:\r\n|\n|\r)[\t ]*')
 
 
@@ -139,37 +141,61 @@ def _preserve_objective_wrapping(objective: bytes, original: bytes, name: str) -
     return b''.join(parts)
 
 
+def _quest_paragraphs(row: bytes):
+    """Keep offsets into the original bytes, including text split by inline tags."""
+    spans = []
+    start = 0
+    for token in _QUEST_TOKEN.finditer(row):
+        if row[start:token.start()].strip():
+            spans.append((start, token.start()))
+        # Never fold a quest control such as ***HIDE*** into the replacement.
+        if spans and (not token[0].startswith(b'<') or _QUEST_BOUNDARY.match(token[0])):
+            yield spans
+            spans = []
+        start = token.end()
+
+
 def _localized_ore_quest(data: bytes, baseline: _KingOfOreBaseline, name: str) -> bytes:
-    edits = {}
+    # The caller has verified the entire retail file and the scenario rules.
+    # The named link can surround the objective itself or its ID. Neither the
+    # number of cells nor the presentation of "#300170*" identifies the text.
+    edits = []
+    ids = []
     encoding = 'utf-8' if (data.startswith(b'\xef\xbb\xbf') or re.search(
         rb'charset\s*=\s*["\']?utf-8\b', data, re.IGNORECASE,
     )) else 'cp1252'
     for row in _QUEST_ROW.finditer(data):
-        anchor = _QUEST_ANCHOR.search(row[1])
-        if anchor is None:
+        anchors = _QUEST_ANCHOR.findall(row[1])
+        if not anchors:
             continue
-        quest_id = anchor[1]
-        cells = tuple(_QUEST_CELL.finditer(row[1]))
-        if (quest_id in edits or len(cells) != 2 or not _QUEST_ANCHOR.search(cells[0][1])
-                or b'#' + quest_id + b'*' not in cells[0][1]):
-            raise BugFixError('Unexpected King of Ore objective markup: ' + name)
-        body = cells[1]
-        strings = [m for m in _QUEST_MARKUP_OR_TEXT.finditer(body[1]) if m[1] and m[1].strip()]
-        if len(strings) != 1:
-            raise BugFixError('Expected a single King of Ore objective text span: ' + name)
-        visible = strings[0]
-        original = visible[1].strip()
-        sentence = ' '.join(unescape(original.decode(encoding)).casefold().split())
-        if (not re.search(r'(?<![0-9])170(?![0-9])', sentence)
-                or not any(word in sentence for word in baseline.ore_words)):
-            raise BugFixError('Expected the original King of Ore objective text: ' + name)
-        start = row.start(1) + body.start(1) + visible.start(1)
-        start += len(visible[1]) - len(visible[1].lstrip())
-        corrected = _preserve_objective_wrapping(baseline.objective.encode(encoding), original, name)
-        edits[quest_id] = (start, start + len(original), corrected)
-    if tuple(edits) != (b'300170', b'300171') or len(tuple(_QUEST_ANCHOR.finditer(data))) != 2:
+        if len(anchors) != 1 or anchors[0] in ids:
+            raise BugFixError('Ambiguous King of Ore objective ID: ' + name)
+        ids.append(anchors[0])
+        candidates = []
+        for spans in _quest_paragraphs(row[1]):
+            original = b''.join(row[1][start:end] for start, end in spans)
+            sentence = unescape(original.decode(encoding)).casefold()
+            if (re.search(r'(?<![0-9])170(?![0-9])', sentence)
+                    and re.search(baseline.ore_pattern, sentence)):
+                candidates.append((spans, original))
+        if len(candidates) != 1:
+            raise BugFixError('Expected one King of Ore objective for ' + anchors[0].decode() + ': ' + name)
+        spans, original = candidates[0]
+        corrected = _preserve_objective_wrapping(baseline.objective.encode(encoding), original.strip(), name)
+        # Preserve inline emphasis around the unchanged quantity when present.
+        # Otherwise write the translation once, leaving the original tags intact.
+        replacements = [corrected] + [b''] * (len(spans) - 1)
+        if len(spans) == 3 and row[1][slice(*spans[1])].strip() == b'170':
+            replacements = corrected.partition(b'170')
+        for index, (start, end) in enumerate(spans):
+            if index == 0:
+                start += len(original) - len(original.lstrip())
+            if index == len(spans) - 1:
+                end -= len(original) - len(original.rstrip())
+            edits.append((row.start(1) + start, row.start(1) + end, replacements[index]))
+    if ids != [b'300170', b'300171'] or _QUEST_ANCHOR.findall(data) != ids:
         raise BugFixError('Expected both King of Ore objectives in order: ' + name)
-    for start, end, corrected in reversed(tuple(edits.values())):
+    for start, end, corrected in reversed(edits):
         data = data[:start] + corrected + data[end:]
     return data
 
@@ -187,7 +213,7 @@ def king_of_ore_assets(root: Path, *, locales: Iterable[str] | None = None) -> t
         scene_name = f'Languages/{locale}/Scenes/0200Single/Single_14.sze'
         quest = safe_child(root, quest_name)
         scene = safe_child(root, scene_name)
-        if locales is None and not quest.exists() and not scene.exists():
+        if locales is None and not safe_child(root, f'Languages/{locale}').is_dir():
             continue
         if not quest.is_file() or not scene.is_file():
             raise BugFixError('The King of Ore quest and scenario files are required for ' + locale + '.')

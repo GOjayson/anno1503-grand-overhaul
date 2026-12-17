@@ -1,11 +1,10 @@
 """Prepare native owners for the culture settlements in generated New Earth."""
 
 from collections import Counter
-from hashlib import sha256
 from pathlib import Path
 from struct import pack, unpack_from
 
-from .filesystem import safe_child
+from .world_scenes import read_scene
 from .world_island_catalogue import _chunks
 from .world_settings_multiplayer_ai import _subfields
 from .world_settings_multiplayer_factions import _field, _linked_populated_island
@@ -18,27 +17,20 @@ _CULTURES = {
 _STOCK_SEATS = {10: 32, 11: 8, 12: 16, 13: 64}
 _SEATS = range(10, 31)
 _CAPACITY = len(_SEATS)
-_DONOR_LIMIT = 5 * 1024 * 1024
 _DONORS = (
-    ("Languages/Nl/Scenes/0011SingleEndlosAddon/endless01.sze",
-     "236351e7e62c2a6f4ee6bb08a1d5b7dfdceeabe2510baa5def446af029ef8585", {2: 128, 4: 2, 5: 1}),
-    ("Languages/Nl/Scenes/0011SingleEndlosAddon/endless02.sze",
-     "a5a36ca6c7710cfe67b64e3b543dfcd1972511080bf5814d352155b02508e833", {6: 4}),
+    ("0011SingleEndlosAddon/endless01.sze", {2: 128, 4: 2, 5: 1}),
+    ("0011SingleEndlosAddon/endless02.sze", {6: 4}),
 )
 
 
 def donor_names(game: Path, requested: set[int]) -> dict[int, bytes]:
     """Take only the authentic 32-byte player names from the needed stock cultures."""
     names = {}
-    for relative, digest, seats in _DONORS:
+    for relative, seats in _DONORS:
         expected = requested.intersection(seats.values())
         if not expected:
             continue
-        path = safe_child(game, relative, exists=True)
-        with path.open("rb") as stream:
-            source = stream.read(_DONOR_LIMIT + 1)
-        if len(source) > _DONOR_LIMIT or sha256(source).hexdigest() != digest:
-            raise ValueError("The local culture donor scenario differs from the reviewed file.")
+        _, source = read_scene(game, relative)
         [(root, body)] = _chunks(source, 0, len(source))
         [(section, body)] = _chunks(body, 0, len(body))
         if root != b"ANNOADDON1" or section != b"SCENE":

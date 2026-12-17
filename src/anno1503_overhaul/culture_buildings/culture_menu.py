@@ -8,6 +8,7 @@ import struct
 from ..world_native import _align, checksum
 from ..world_runtime_build import PE
 from . import menu
+from .full_cultures import LABEL_LANGUAGES
 
 
 # Each detour replaces complete stock instructions in both reviewed View.dll builds.
@@ -70,7 +71,12 @@ class _Selector:
 LANGUAGES = {
     Path("Texte.dat"): ("de", "Zurück zu Ziergebäuden"),
     Path("Languages/Texte.dat"): ("en", "Back to Ornaments"),
+    Path("Languages/Eng/Texte.dat"): ("en", "Back to Ornaments"),
+    Path("Languages/Fra/Texte.dat"): ("fr", "Retour aux ornements"),
+    Path("Languages/Ger/Texte.dat"): ("de", "Zurück zu Ziergebäuden"),
+    Path("Languages/Ita/Texte.dat"): ("it", "Torna agli ornamenti"),
     Path("Languages/Nl/Texte.dat"): ("nl", "Terug naar siergebouwen"),
+    Path("Languages/Spa/Texte.dat"): ("es", "Volver a los adornos"),
 }
 
 SELECTOR_ID = 520
@@ -114,8 +120,8 @@ MARKER_FONT = {
 
 
 def _labelset(labels):
-    if set(labels) != {"de", "en", "nl"}:
-        raise ValueError("Every culture name and entry needs German, English and Dutch labels")
+    if set(labels) != set(LABEL_LANGUAGES):
+        raise ValueError("Every culture name and entry needs labels in all six game languages")
     for value in labels.values():
         if (not isinstance(value, str) or not value or len(value.encode("cp1252")) > 72
                 or any(c in value for c in "\r\n\0[]%")):
@@ -125,12 +131,18 @@ def _labelset(labels):
 def _selector(categories):
     if not 1 <= len(categories) <= len(CULTURE_IDS):
         raise ValueError("The culture selector needs one to ten cultures")
-    title = {"de": "Kulturgebäude", "en": "Cultural Buildings", "nl": "Culturele gebouwen"}
+    title = {"de": "Kulturgebäude", "en": "Cultural Buildings", "nl": "Culturele gebouwen",
+             "fr": "Bâtiments culturels", "it": "Edifici culturali", "es": "Edificios culturales"}
     return_to_selector = {"de": "Zurück zur Kulturauswahl", "en": "Back to Cultural Buildings",
-                          "nl": "Terug naar culturele gebouwen"}
-    previous = {"de": "Vorherige Seite", "en": "Previous Page", "nl": "Vorige pagina"}
-    following = {"de": "Nächste Seite", "en": "Next Page", "nl": "Volgende pagina"}
+                          "nl": "Terug naar culturele gebouwen", "fr": "Retour aux bâtiments culturels",
+                          "it": "Torna agli edifici culturali", "es": "Volver a los edificios culturales"}
+    previous = {"de": "Vorherige Seite", "en": "Previous Page", "nl": "Vorige pagina",
+                "fr": "Page précédente", "it": "Pagina precedente", "es": "Página anterior"}
+    following = {"de": "Nächste Seite", "en": "Next Page", "nl": "Volgende pagina",
+                 "fr": "Page suivante", "it": "Pagina successiva", "es": "Página siguiente"}
     back_to_ornaments = {lang: label for lang, label in LANGUAGES.values()}
+    for labels in (title, return_to_selector, previous, following, back_to_ornaments):
+        _labelset(labels)
     main = _Cell(SELECTOR_ID, title, (menu.ADDON_ORNAMENTS, 3), "CULT")
     back = _Cell(SELECTOR_ID, return_to_selector, (menu.ADDON_ORNAMENTS, 3), "<")
     previous_cell = _Cell(PREVIOUS_ID, previous, (menu.ADDON_ORNAMENTS, 3), "<")
@@ -412,30 +424,50 @@ def _build_view(view, pages, *, selector):
     return updated.data
 
 
-def _localized_selector(data, path, selector):
+def _localized_selector(data, path, selector, *, expected_text=None):
+    if expected_text is not None and data != expected_text:
+        raise ValueError(f"Unexpected Culture Buildings text input for {path}")
+    if expected_text is None and path not in menu.CLASSIC_TOOLTIP_HASHES:
+        # Without a verified Food preimage, only the original local text is valid.
+        from ..vanilla import verify_locale_text
+        verify_locale_text(path.parts[1], data)
+    return _insert_labels(data, path, selector)
+
+
+def _insert_labels(data, path, selector):
+    """Add the selector to verified stock or Food text, preserving the pack's encoding."""
     language, _ = LANGUAGES[path]
-    label = (selector.main_link.labels[language] + "\r\n").encode("cp1252")
     for grid in menu.ORNAMENT_GRIDS:
         start, end = menu._section(data, grid.tooltip)
-        if sha256(data[start:end]).hexdigest() != grid.tooltip_hashes[path]:
+        pinned = grid.tooltip_hashes.get(path)
+        if pinned and sha256(data[start:end]).hexdigest() != pinned:
             raise ValueError(f"Unexpected original ornament tooltips in {path} for {grid.art}")
         # Native tooltip indices skip empty slots. Each link fills the first
         # gap, so its label follows the header and all preceding choices.
         lines = data[start:end].splitlines(keepends=True)
-        lines.insert(1 + grid.link_slot, label)
+        count = 30 if grid.art == menu.ADDON_ORNAMENTS else 20
+        if len(lines) < 1 + count or any(not line.strip() for line in lines[1:1 + count]) or any(
+                line.strip() for line in lines[1 + count:]):
+            raise ValueError(f"Unexpected number of ornament tooltips in {path} for {grid.art}")
+        ending = b"\r\n" if lines[0].endswith(b"\r\n") else b"\n"
+        lines.insert(1 + grid.link_slot, selector.main_link.labels[language].encode("cp1252") + ending)
         data = data[:start] + b"".join(lines) + data[end:]
-    _, end = menu._section(data, b"[TOOLTIP:BAUMENU_WIGWAMS_ADDON]")
+    addon = b"[TOOLTIP:BAUMENU_WIGWAMS_ADDON]"
+    start, end = menu._section(data, addon)
+    ending = b"\r\n" if data.startswith(addon + b"\r\n", start) else b"\n"
     tooltips = []
     for grid in selector.grids:
         tooltips.append(f"[{grid.tooltip}]")
         tooltips.extend(cell.labels[language] for cell in grid.cells)
-    data = data[:end] + ("\r\n".join(tooltips) + "\r\n").encode("cp1252") + data[end:]
+    data = data[:end] + ending.join(line.encode("cp1252") for line in tooltips) + ending + data[end:]
     start, end = menu._section(data, b"[ANLAGEN]")
     prefixes = tuple(f"{ident}:".encode("ascii") for ident in selector.names)
     if any(line.startswith(prefixes) for line in data[start:end].splitlines()):
         raise ValueError(f"A culture building name already exists in {path}")
-    names = "".join(f"{ident}:{labels[language]}\r\n" for ident, labels in selector.names.items())
-    return data[:end] + names.encode("cp1252") + data[end:]
+    ending = b"\r\n" if data.startswith(b"[ANLAGEN]\r\n", start) else b"\n"
+    names = b"".join(f"{ident}:{labels[language]}".encode("cp1252") + ending
+                     for ident, labels in selector.names.items())
+    return data[:end] + names + data[end:]
 
 
 def _paint_marker(frame, marker, palette):
@@ -531,17 +563,23 @@ def _texture_selector(index, textures, selector, building_icons=None):
     return formats._chunk("ANNO", formats._chunk("ACCESS", index_payload)), formats._chunk("ANNO", bytes(payload))
 
 
-def _selector_atlases(resolve, selector, building_icons=None):
+def _selector_atlases(resolve, selector, building_icons=None, *, locales=("Nl",)):
     outputs = {}
-    for path, hashes in menu.ATLAS_HASHES.items():
+    # The supported packs ship the same indexed UI. Verify each pair before
+    # reusing rendered art, without requiring the Dutch directory to exist.
+    rendered = {}
+    for path, template in menu.atlas_paths(locales):
         index_path = path.with_suffix(".inc")
-        index = menu._verified_source(resolve(index_path.as_posix()), menu.INDEX_HASHES[index_path])
-        textures = menu._verified_source(resolve(path.as_posix()), hashes)
-        outputs[index_path], outputs[path] = _texture_selector(index, textures, selector, building_icons)
+        index = menu._verified_source(resolve(index_path.as_posix()), menu.INDEX_HASHES[template.with_suffix(".inc")])
+        textures = menu._verified_source(resolve(path.as_posix()), menu.ATLAS_HASHES[template])
+        key = (index, textures)
+        if key not in rendered:
+            rendered[key] = _texture_selector(index, textures, selector, building_icons)
+        outputs[index_path], outputs[path] = rendered[key]
     return outputs
 
 
-def _building_icon_atlases(resolve, cultures, selector):
+def _building_icon_atlases(resolve, cultures, selector, *, locales=("Nl",)):
     try:
         from .building_icons import BuildingIcons, StructureArt
     except ModuleNotFoundError as error:
@@ -554,23 +592,27 @@ def _building_icon_atlases(resolve, cultures, selector):
     if any(source is None for source, _ in sources.values()):
         raise ValueError("Every culture building needs an in-game art source")
     with StructureArt(resolve("Anlagen.addon")) as native:
-        return _selector_atlases(resolve, selector, BuildingIcons(native, sources))
+        return _selector_atlases(resolve, selector, BuildingIcons(native, sources), locales=locales)
 
 
 def plan_building_icons(game_root, cultures):
     """Build the same culture atlases with native art in every building slot."""
-    return _building_icon_atlases(lambda name: game_root / name, cultures, _selector(cultures))
+    from ..vanilla import installed_locales
+    return _building_icon_atlases(lambda name: game_root / name, cultures, _selector(cultures),
+                                  locales=installed_locales(game_root))
 
 
-def _plan_selector(resolve, cultures, *, render_buildings=False) -> dict[Path, bytes]:
+def _plan_selector(resolve, cultures, *, render_buildings=False, locales=("Nl",),
+                   expected_texts=None) -> dict[Path, bytes]:
     selector = _selector(cultures)
     path = Path("View.dll")
     view = menu._verified_source(resolve(path.as_posix()), menu.VIEW_HASHES)
     outputs = {path: _build_view(view, selector.grids, selector=selector)}
-    outputs.update(_building_icon_atlases(resolve, cultures, selector) if render_buildings
-                   else _selector_atlases(resolve, selector))
-    for path in LANGUAGES:
-        outputs[path] = _localized_selector(resolve(path.as_posix()).read_bytes(), path, selector)
+    outputs.update(_building_icon_atlases(resolve, cultures, selector, locales=locales) if render_buildings
+                   else _selector_atlases(resolve, selector, locales=locales))
+    for path in menu.text_paths(locales):
+        outputs[path] = _localized_selector(resolve(path.as_posix()).read_bytes(), path, selector,
+                                            expected_text=(expected_texts or {}).get(path))
     return outputs
 
 
@@ -581,4 +623,6 @@ def plan_culture_menu(
     render_buildings: bool = False,
 ) -> dict[Path, bytes]:
     """Stage a culture construction selector on reviewed game inputs."""
-    return _plan_selector(lambda name: game_root / name, cultures, render_buildings=render_buildings)
+    from ..vanilla import installed_locales
+    return _plan_selector(lambda name: game_root / name, cultures, render_buildings=render_buildings,
+                          locales=installed_locales(game_root))

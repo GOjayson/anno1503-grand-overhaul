@@ -18,6 +18,7 @@ import uuid
 
 from .filesystem import CopyError, checked_path, relative_name, safe_child, file_sha
 from . import vanilla
+from .world_scenes import read_scene
 from . import world_runtime_build as native
 from .world_native import derive_public_ai_candidate
 from .world_options_factions import derive_faction_ai, PROFILE_INPUT_SHA256
@@ -94,14 +95,10 @@ def derive_beta_assets(source_game, *, recipe_root=None):
         pirate.validate_source_copy(record, source, bytes(output))
         result['assets/' + record['copy_relative_path']] = bytes(output)
         inputs[record['source']] = _sha(source)
-    scene_path = safe_child(game, venetian.SOURCE, exists=False)
-    if not scene_path.is_file():
-        raise BetaInputError(
-            'The supported Dutch endless-game scene needed for the Venetian town is missing: '
-            + venetian.SOURCE + '. This beta cannot yet derive the town from another language.')
-    scene = scene_path.read_bytes()
-    if _sha(scene) != venetian.SOURCE_SHA:
-        raise BetaInputError('The supported endless-game scene for the Venetian town differs: ' + venetian.SOURCE)
+    try:
+        scene_path, scene = read_scene(game, '0010SingleEndlos/01_1024_easy_256.sze')
+    except ValueError as exc:
+        raise BetaInputError(str(exc)) from exc
     world.validate_required_copy(game)
     trailer_source = safe_child(game, venetian.TRAILER_SOURCE, exists=True).read_bytes()
     unused, trailer = venetian.envelope(trailer_source)
@@ -111,7 +108,7 @@ def derive_beta_assets(source_game, *, recipe_root=None):
     name = 'assets/' + venetian.ASSET
     world.validate_data_payload(name, output)
     result[name] = output
-    inputs[venetian.SOURCE] = _sha(scene)
+    inputs[scene_path] = _sha(scene)
     inputs.update(world.required_copy_inputs())
     if len(result) != 16:
         raise BetaInputError('The complete pirate and Venetian asset inventory differs.')

@@ -46,8 +46,8 @@ class ComputerSceneTests(unittest.TestCase):
                peaceful=False, disasters=False):
         base = native_scene(profiles([-1] * 32), stock_scene()[32:])
         donors = tuple(donor_scene(mode) for mode in range(3))
-        known = tuple((name, sha256(data).hexdigest(), defaults)
-                      for (name, _, defaults), data in zip(ai._DONORS, donors, strict=True))
+        known = {name: {"Eng": (len(data), sha256(data).hexdigest())}
+                 for (name, _), data in zip(ai._DONORS, donors, strict=True)}
         if preview is None:
             data = bytearray(preview_for_world(world, count))
             pack_into("<i", data, 16 + 4 * SETTINGS_FIELDS.index("difficulty"), difficulty)
@@ -56,7 +56,7 @@ class ComputerSceneTests(unittest.TestCase):
         files, entries = templates()
         with (
             patch.object(exporter, "SOURCE_SHA256", sha256(base).hexdigest()),
-            patch.object(ai, "_DONORS", known),
+            patch.dict(ai.SCENES, known),
             patch.object(exporter, "catalogue_rows", return_value=entries),
         ):
             return exporter.export_multiplayer_scene(

@@ -74,6 +74,10 @@ def resolve_copy(spec, root=None, package=None):
                     copy_root=str(bound), source_exe_sha256=spec['exe_sha256'])
     if _json(tx._path(bound, MARKER, target=False)) != expected:
         raise ValueError('The combined World Settings marker differs.')
+    languages = {name.split('/')[1] for name in spec['food_files']
+                 if name.startswith('Languages/') and name.count('/') == 2 and name.endswith('/Texte.dat')}
+    if languages and set(stock.installed_locales(bound)) != languages:
+        raise ValueError('The installed language packs differ from this Food + World package.')
     return bound
 
 

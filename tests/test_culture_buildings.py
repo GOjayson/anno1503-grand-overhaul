@@ -2,8 +2,9 @@
 
 from collections import Counter
 from dataclasses import replace
-from hashlib import sha256
+from hashlib import sha1, sha256
 from importlib.util import find_spec
+from itertools import combinations
 from pathlib import Path
 import struct
 import sys
@@ -12,10 +13,12 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from anno1503_overhaul.culture_buildings import compose, culture_menu, full_cultures, menu, structure_art
+from anno1503_overhaul import vanilla
+from anno1503_overhaul.culture_buildings import compose, culture_menu, full_cultures, menu, reviewed, structure_art
+from anno1503_overhaul.food_locales import localized_food_text
 
 
-LANGUAGES = {"de", "en", "nl"}
+LANGUAGES = {"de", "en", "nl", "fr", "it", "es"}
 CATALOGUE = (
     ("VENETIAN", 25),
     ("AFRICAN", 12),
@@ -58,7 +61,9 @@ class CultureRegistryTests(unittest.TestCase):
                 self.assertEqual({entry.ident: entry.art_source for entry in category.buildings}, expected)
                 for building in category.buildings:
                     self.assertEqual(set(building.labels), LANGUAGES)
-                    self.assertTrue(all(label.encode("cp1252") for label in building.labels.values()))
+                    # Keep every translation within the longest existing German label.
+                    self.assertTrue(all(0 < len(label.encode("cp1252")) <= 42
+                                        for label in building.labels.values()))
                     self.assertIsInstance(building.art_source, int)
                     self.assertTrue(3000 <= building.art_source < 4000)
                     art_sources[building.art_source] += 1
@@ -190,6 +195,122 @@ class CultureOverlayTests(unittest.TestCase):
                 replacements[atlas] = b"unexpected composition output"
                 with self.assertRaisesRegex(ValueError, r"unexpected ToolGfx/fenster.inc output"):
                     compose.prepare_overlay(resolved.__getitem__, food_overhaul=True)
+
+
+def fixture_text(locale):
+    lines = []
+    for section, count in (("WARE_ROHSTOFF", 21), ("WARE_BAUMAT", 4), ("WARE_BEDARF", 14),
+                           ("TOOLTIP:BAUMENU_WIGWAMS", 20), ("TOOLTIP:BAUMENU_WIGWAMS_ADDON", 30)):
+        lines.append("[" + section + "]")
+        lines.extend(f"{locale} {i}" for i in range(count))
+    lines.extend(["[ANLAGEN]", "1310:Market", "1313:Jewelry", "1316:Wine", "[END]", ""])
+    return "\r\n".join(lines).encode("cp1252")
+
+
+class CultureLocaleTests(unittest.TestCase):
+    def setUp(self):
+        work = TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.texts = {}
+        self.selector = culture_menu._selector(full_cultures.categories())
+        pins = {}
+        for locale in vanilla.LOCALES:
+            path = Path("Languages", locale, "Texte.dat")
+            data = fixture_text(locale)
+            (self.root / path).parent.mkdir(parents=True)
+            (self.root / path).write_bytes(data)
+            self.texts[locale] = data
+            pins[locale] = (len(data), sha1(data).hexdigest())
+        patcher = patch.dict(vanilla.TEXT_BASELINES, pins)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_journal_inventory_matches_every_pack_subset_with_both_diets(self):
+        for food in (False, True):
+            reference = reviewed.file_policy(food)
+            all_packs = reviewed.file_policy(food, source=self.root)
+            self.assertEqual(len(all_packs), 28)
+            self.assertEqual({name: all_packs[name] for name in reference}, reference)
+            for n in range(1, len(vanilla.LOCALES) + 1):
+                for locales in combinations(vanilla.LOCALES, n):
+                    with self.subTest(food=food, locales=locales), patch.object(
+                            vanilla, "installed_locales", return_value=locales):
+                        policy = reviewed.file_policy(food, source=self.root)
+                        names = compose.menu_files(locales).union(compose.ARCHIVES)
+                        self.assertEqual(len(names), 10 + 3 * n)
+                        self.assertEqual(policy, {name: all_packs[name] for name in names})
+                        for locale in locales:
+                            for suffix in ("inc", "tex"):
+                                self.assertEqual(policy[f"Languages/{locale}/ToolGfx/fenster.{suffix}"],
+                                                 reference[f"Languages/Nl/ToolGfx/fenster.{suffix}"])
+
+    def test_locale_entries_come_from_original_text_and_the_selected_food_recipe(self):
+        for food in (False, True):
+            policy = reviewed.file_policy(food, source=self.root)
+            for locale, original in self.texts.items():
+                if locale == "Nl":  # Dutch entries use previously recorded fixed SHA-256 pins.
+                    continue
+                with self.subTest(food=food, locale=locale):
+                    path = Path("Languages", locale, "Texte.dat")
+                    language, _ = culture_menu.LANGUAGES[path]
+                    effective = localized_food_text(locale, original) if food else original
+                    result = culture_menu._localized_selector(effective, path, self.selector,
+                                                              expected_text=effective)
+                    self.assertEqual(policy[path.as_posix()], {
+                        "before_size": len(original), "before_sha256": sha256(original).hexdigest(),
+                        "after_size": len(result), "after_sha256": sha256(result).hexdigest(), "offset": None,
+                    })
+                    self.assertEqual(result.split(b"[TOOLTIP:", 1)[0], effective.split(b"[TOOLTIP:", 1)[0])
+                    self.assertIn(f"{locale} 29\r\n".encode(), result)
+                    for ident, labels in self.selector.names.items():
+                        self.assertIn(f"\r\n{ident}:{labels[language]}\r\n".encode("cp1252"), result)
+                    with self.assertRaisesRegex(ValueError, "text input"):
+                        culture_menu._localized_selector(effective + b"!", path, self.selector,
+                                                        expected_text=effective)
+
+    def test_accented_labels_use_the_packs_encoding_and_line_endings(self):
+        path = Path("Languages/Fra/Texte.dat")
+        original = self.texts["Fra"].replace(b"\r\n", b"\n")
+        with patch.dict(vanilla.TEXT_BASELINES, {"Fra": (len(original), sha1(original).hexdigest())}):
+            output = culture_menu._localized_selector(original, path, self.selector)
+        self.assertNotIn(b"\r", output)
+        self.assertIn(b"B\xe2timents culturels\n", output)
+        self.assertIn(b"Fontaine v\xe9nitienne", output)
+
+    def test_unrecognized_or_incomplete_pack_fails_closed(self):
+        path = Path("Languages/Fra/Texte.dat")
+        original = self.texts["Fra"]
+        (self.root / path).write_bytes(self.texts["Eng"])
+        with self.assertRaisesRegex(ValueError, "Languages/Fra/Texte.dat"):
+            reviewed.file_policy(False, source=self.root)
+        with self.assertRaisesRegex(ValueError, "Languages/Fra/Texte.dat"):
+            culture_menu._localized_selector(self.texts["Eng"], path, self.selector)
+        short = original.replace(b"Fra 29\r\n", b"")
+        with (patch.dict(vanilla.TEXT_BASELINES, {"Fra": (len(short), sha1(short).hexdigest())}),
+              self.assertRaisesRegex(ValueError, "number of ornament tooltips")):
+            culture_menu._localized_selector(short, path, self.selector)
+
+    def test_shared_localized_atlas_is_rendered_once_but_every_file_is_checked(self):
+        locales = ("Eng", "Spa")
+        index, texture = {}, {}
+        for path, template in menu.atlas_paths(locales):
+            for suffix, pins in ((".inc", index), (".tex", texture)):
+                data = template.with_suffix(suffix).as_posix().encode()
+                target = self.root / path.with_suffix(suffix)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+                pins[template.with_suffix(suffix)] = {sha256(data).hexdigest()}
+        with (patch.dict(menu.INDEX_HASHES, index), patch.dict(menu.ATLAS_HASHES, texture),
+              patch.object(culture_menu, "_texture_selector", return_value=(b"index", b"atlas")) as render):
+            outputs = culture_menu._selector_atlases(self.root.joinpath, self.selector, locales=locales)
+            self.assertEqual(render.call_count, 3)
+            self.assertEqual(len(outputs), 8)
+            for locale in locales:
+                self.assertEqual(outputs[Path(f"Languages/{locale}/ToolGfx/fenster.tex")], b"atlas")
+            (self.root / "Languages/Spa/ToolGfx/fenster.inc").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "fenster.inc"):
+                culture_menu._selector_atlases(self.root.joinpath, self.selector, locales=locales)
 
 
 def archive_chunk(tag, payload):

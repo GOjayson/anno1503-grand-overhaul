@@ -21,13 +21,15 @@ from .world_options import apply_options, generator_id, PRIVATE, SETTINGS_SIZE, 
 from .world_options_visibility_calls import CALLS, DISPLAY_SHA256, verify_visibility_call_preimages
 from .world_options_visibility_hooks import IMPORT_HOOKS, verify_import_visibility_preimages
 from .world_options_disasters import DISASTER_CALLS, verify_disaster_preimages
+from .world_scene_routes import ROUTE_UNIT, stage_endless_routes
 
 
 PINNED_RUNTIMES = {
     'world-only': '9a55e5bd6450bee84043f3dfe977defbc40fda10fd7ef9bae7422a964d08f362',
     'food-world': 'a73a048002265774a1007a621822e230981819f19c391c646857ea23739291b8',
 }
-CULTURE_WORLD_RUNTIME_SHA256 = '59dd69eb07345a9f4f2a52b7abaeb811ab5f6986390171eac94fab87ee850fe5'
+PUBLIC_WORLD_RUNTIME_SHA256 = '62a68cef6fc7d7a96b9ca8c50f92bc8f1d96abce5034dcaaf066e89e10cae8e6'
+CULTURE_WORLD_RUNTIME_SHA256 = '5b0d57d68c9f69d63c106e14463ced2303813331a2f983448e01a3c28ecdeab8'
 PINNED_GENERATOR = 'ws6-eb699b0c8b3d23da9c9d3e197e8ad0e2b961562bc51e83d0ef3ad8b03a567a1c'
 REQUIRED_EXPORTS = old.REQUIRED_EXPORTS | {'WorldSettingsSettingsSize', 'WorldSettingsBuildPlan',
     'WorldSettingsPlanCount', 'WorldSettingsPlanIsland', 'WorldSettingsStartingIslandEligible',
@@ -50,7 +52,7 @@ REQUIRED_EXPORTS = old.REQUIRED_EXPORTS | {'WorldSettingsSettingsSize', 'WorldSe
     'WorldSettingsCopyVisibilityPerformance'} | {row[4] for row in CALLS} | {row[5] for row in IMPORT_HOOKS} | {row[4] for row in DISASTER_CALLS}
 UNITS = [PRIVATE + name for name in ('WorldSettings.c', 'world_backend.c', 'world_ai.c')]
 UNITS += ['developer/source/world_factory.c', old.AI_LOADER,
-          'developer/source/engine_resume/route_coverage/selection.c',
+          ROUTE_UNIT,
           'developer/source/runtime_dev3/compiled_hooks.c']
 
 
@@ -190,7 +192,7 @@ def _public_runtime_inputs(input_root):
 
 
 def public_runtime_hash(*, culture_buildings=False):
-    return CULTURE_WORLD_RUNTIME_SHA256 if culture_buildings else PINNED_RUNTIMES['world-only']
+    return CULTURE_WORLD_RUNTIME_SHA256 if culture_buildings else PUBLIC_WORLD_RUNTIME_SHA256
 
 
 def _culture_visibility(files, proof, game, *, food_overhaul):
@@ -334,7 +336,8 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
         from .food_world_runtime import PROFILE, derive_sources as food06_sources, runtime_hash
         if profile != PROFILE or publish:
             raise old.RuntimeBuildError('Food 0.6 uses its separate candidate build and review route.')
-        expected_runtime = runtime_hash(city_statistics_guard, culture_buildings=_culture_buildings)
+        expected_runtime = runtime_hash(city_statistics_guard, culture_buildings=_culture_buildings,
+                                        public=_public_inputs is not None)
     elif _food06_asset_source is not None or _food06_asset_root is not None:
         raise old.RuntimeBuildError('Food 0.6 asset inputs belong only to its separate native profile.')
     elif city_statistics_guard:
@@ -342,7 +345,8 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
     if not _food06_profile:
         if profile not in PINNED_RUNTIMES:
             raise old.RuntimeBuildError('Choose the stock World-only or Food + World native profile.')
-        expected_runtime = public_runtime_hash(culture_buildings=True) if _culture_buildings else PINNED_RUNTIMES[profile]
+        expected_runtime = (public_runtime_hash(culture_buildings=_culture_buildings)
+                            if _public_inputs is not None and not _multiplayer_preview else PINNED_RUNTIMES[profile])
     if os.name != 'nt':
         raise old.RuntimeBuildError('Native compilation requires 64-bit Windows and the reviewed Zig toolchain.')
     repo, game = checked_path(old.ROOT), checked_path(game)
@@ -383,6 +387,10 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
                 activity_inputs=_public_inputs['activity_inputs'])
         proof['public_beta_inputs'] = verified['manifest']
         zig = checked_path(verified['compiler_path'])
+        # The public single-player chooser also runs in the unified LAN host.
+        # Leave historical and dedicated multiplayer preview builds unchanged.
+        if (unified or not _multiplayer_preview) and ROUTE_UNIT in UNITS:
+            stage_endless_routes(files)
     if _culture_buildings:
         _culture_visibility(files, proof, game, food_overhaul=_food06_profile)
     if unified:

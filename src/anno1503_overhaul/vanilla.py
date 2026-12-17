@@ -21,6 +21,40 @@ class VanillaError(RuntimeError):
     """The available local inputs cannot establish an exact stock baseline."""
 
 
+# This module is also copied verbatim into standalone World Settings packages.
+# The retail manifest supplies one size and one SHA-1 block for each text file.
+# Never read trust data from a player's mutable installation manifest at runtime.
+TEXT_BASELINES = {
+    "Eng": (46085, "917a67010b4051ff18e91e3e54a5f7da6f97c667"),
+    "Fra": (50805, "747ef833788241f5b1339e6c59edb0c22251ef5e"),
+    "Ger": (47340, "caa5a3f8266f7f6380fe1989d721a0092b631b12"),
+    "Ita": (49872, "b7afdfa3bc92f29ec3e32e3e8584ad443b6e05b2"),
+    "Nl": (47172, "02f43bcd43e885a092a234af2dcd2adbe006dac5"),
+    "Spa": (50924, "c80167d67b023458f3004f99e5415b1bbc5f3aa7"),
+}
+LOCALES = tuple(TEXT_BASELINES)
+
+
+def installed_locales(root: Path) -> tuple[str, ...]:
+    """Return all present language packs in a stable order, independent of OS locale."""
+    languages = _path(Path(root), "Languages")
+    if not languages.is_dir():
+        return ()
+    result = []
+    for locale in LOCALES:
+        folder = _path(Path(root), "Languages/" + locale)
+        if folder.is_dir():
+            result.append(locale)
+    return tuple(result)
+
+
+def verify_locale_text(locale: str, data: bytes) -> str:
+    if TEXT_BASELINES.get(locale) != (len(data), hashlib.sha1(data, usedforsecurity=False).hexdigest()):
+        raise ValueError(f"Unsupported original language file: Languages/{locale}/Texte.dat. "
+                         "Check the selected original game and its installed language packs.")
+    return _sha(data)
+
+
 FOOD_SPEC_SHA256 = "aa88900d4f55661720c5927ba7e66cb3dc3dfaa17a55ddedb89d4fb5a61bdae5"
 MARKER = ".anno1503-grand-overhaul-copy.json"
 # Reviewed stock archive fingerprints from the earliest preserved Fish backup.
@@ -35,9 +69,12 @@ VANILLA_UI_HASHES = {
     "ToolGfx/fenster.tex": "8cc32a5e92594d0f915e72329349bb2b915eb5e4ba75afcc22a86da4ef4732b8",
     "ToolGfx/fenster8.inc": "634341be7c876af8b27d673ded2d5d57ca4511d1f11452b384b5a7b40499220a",
     "ToolGfx/fenster8.tex": "f0b97e0c83f5e4fd36c2d3f21555bcbfe1b04eaa05b1e372eb17c8e0597438ec",
-    "Languages/Nl/ToolGfx/fenster.inc": "634341be7c876af8b27d673ded2d5d57ca4511d1f11452b384b5a7b40499220a",
-    "Languages/Nl/ToolGfx/fenster.tex": "2135e79aa74e906ef25d10cf79ac98fdbd70ab40f23c851685d1ef1a4c5ca777",
 }
+# All six localized pairs have identical sizes and identical manifest blocks.
+# Retain the full-file SHA-256 checks for each installed copy of both files.
+for _locale in LOCALES:
+    VANILLA_UI_HASHES[f"Languages/{_locale}/ToolGfx/fenster.inc"] = "634341be7c876af8b27d673ded2d5d57ca4511d1f11452b384b5a7b40499220a"
+    VANILLA_UI_HASHES[f"Languages/{_locale}/ToolGfx/fenster.tex"] = "2135e79aa74e906ef25d10cf79ac98fdbd70ab40f23c851685d1ef1a4c5ca777"
 _BACKUP = re.compile(
     r"(?:FishMod_Backup_0_1|GameMeat_Test_Backup_0_2|FoodMarket_Backup_0_3|"
     r"FoodMod_Backup_0_4|FoodMod_Backup_0_4_1|FoodMod_Backup_0_5)"
@@ -143,13 +180,15 @@ def _spec(food_package):
         raise VanillaError("Malformed Food specification.") from exc
 
 
-def _items(root, spec, *, localized_bug_fixes=False):
+def _items(root, spec, *, localized_bug_fixes=False, original_files=None):
     result = []
     for item in spec["native_modules"]:
         result.append((item["name"], item["sources"]["vanilla"], None, None,
                        None, item["sources"]["vanilla"]))
     for name, item in spec["files"].items():
         if localized_bug_fixes and name in {"Texte.dat", "Languages/Texte.dat", "Languages/Nl/Texte.dat"}:
+            continue
+        if name == "Languages/Nl/Texte.dat" and "Nl" not in installed_locales(root):
             continue
         result.append((name, item["sources"]["vanilla"], None, None,
                        None, item["sources"]["vanilla"]))
@@ -160,7 +199,27 @@ def _items(root, spec, *, localized_bug_fixes=False):
         result.append((name, item["sources"]["vanilla"], item["region_offset"],
                        item["region_size"], item["source_size"], VANILLA_ARCHIVE_HASHES[name]))
     if not localized_bug_fixes:
-        result.extend(_ui_items(root))
+        ui = _ui_items(root)
+        result.extend(ui)
+        if "Languages/Nl/Texte.dat" in spec["files"]:
+            locales = installed_locales(root)
+            if not locales:
+                raise VanillaError("The original game needs at least one supported language pack.")
+            for locale in locales:
+                prefix = "Languages/" + locale + "/"
+                if not any(item[0] == prefix + "ToolGfx/fenster.inc" for item in ui):
+                    raise VanillaError("Missing language UI files in " + prefix + "ToolGfx.")
+                if locale == "Nl":
+                    continue  # Covered by the original SHA-256 and historical recovery recipe.
+                name = prefix + "Texte.dat"
+                path = (original_files or {}).get(name, _path(root, name))
+                if not path.is_file() or _reparse(path) or path.stat().st_size != TEXT_BASELINES[locale][0]:
+                    raise VanillaError("Missing or unsupported language text: " + name)
+                try:
+                    digest = verify_locale_text(locale, path.read_bytes())
+                except ValueError as exc:
+                    raise VanillaError(str(exc)) from exc
+                result.append((name, digest, None, None, None, digest))
     names = [item[0].casefold() for item in result]
     if len(set(names)) != len(names):
         raise VanillaError("Duplicate stock-recovery target.")
@@ -183,6 +242,9 @@ def _ui_items(root):
             pair = [folder / (stem + suffix) for suffix in (".inc", ".tex")]
             if not any(os.path.lexists(p) for p in pair):
                 continue
+            if not all(os.path.lexists(p) for p in pair):
+                raise VanillaError("Missing UI file: " + next(
+                    p.relative_to(root).as_posix() for p in pair if not os.path.lexists(p)))
             for path in pair:
                 name = path.relative_to(root).as_posix()
                 _path(root, name)
@@ -298,7 +360,8 @@ def verify_vanilla(game, food_package, *, localized_bug_fixes=False, original_fi
         raise VanillaError("Unsupported Anno 1503 executable.")
     verified = {"Anno1503.exe": spec["exe_sha256"]}
     scope = {"localized_bug_fixes": True} if localized_bug_fixes else {}
-    for name, digest, offset, length, expected_size, whole_digest in _items(root, spec, **scope):
+    for name, digest, offset, length, expected_size, whole_digest in _items(
+            root, spec, original_files=original_files, **scope):
         path = original_files.get(name) if original_files is not None else None
         size, actual = _file_info(path if path is not None else _path(root, name))
         if (expected_size is not None and size != expected_size) or actual != whole_digest:

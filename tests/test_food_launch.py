@@ -139,6 +139,24 @@ class FoodDiskProfileTests(unittest.TestCase):
                 self.assertEqual(checked["copy_inputs"]["private_native_sha256"], {})
         self.assertEqual(self.journal.call_count, 2)
 
+    def test_language_journal_must_match_the_verified_package_and_installed_languages(self):
+        entry = dict(before_size=122, before_sha256="b" * 64, after_size=128, after_sha256="c" * 64, offset=None)
+        policy = {f"Languages/{locale}/Texte.dat": entry for locale in ("Eng", "Fra")}
+        for name in policy:
+            (self.copy / name).parent.mkdir(parents=True)
+        raw = common._encoded(policy)
+        (self.package / launch.LOCALE_POLICY).write_bytes(raw)
+        self.metadata["files"] = {launch.LOCALE_POLICY: common._sha(raw)}
+        self.journal.return_value["edits"] = [dict(entry, name=n, existed=True) for n in policy]
+        launch.verify_food06_installation(self.copy)
+        (self.copy / "Languages/Ger").mkdir()
+        with self.assertRaisesRegex(launch.FoodLaunchError, "language packs"):
+            launch.verify_food06_installation(self.copy)
+        (self.copy / "Languages/Ger").rmdir()
+        self.journal.return_value["edits"][0]["after_sha256"] = "e" * 64
+        with self.assertRaisesRegex(launch.FoodLaunchError, "Eng/Texte.dat"):
+            launch.verify_food06_installation(self.copy)
+
     def test_food05_world_is_not_a_food06_copy_and_food06_world_is_not_an_original(self):
         food05_welt = next(entry["after_sha256"] for entry in self.food["native_modules"]
                            if entry["name"] == "AnnoWelt.dll")

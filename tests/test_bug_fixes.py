@@ -1,8 +1,9 @@
-"""Verify the asset transforms with synthetic markup and samples."""
+"""Verify quest and audio transforms, including optional local scene checks."""
 from __future__ import annotations
 
 from dataclasses import replace
 import hashlib
+import os
 from pathlib import Path
 import struct
 import sys
@@ -17,6 +18,28 @@ from anno1503_overhaul import bug_fixes
 
 
 class KingOfOreTests(unittest.TestCase):
+    def test_local_english_and_italian_scenes_match_the_manifest_and_stockpile_rule(self):
+        source = os.environ.get('ANNO1503_TEST_STOCK_GAME')
+        game = Path(source) if source else ROOT / '.local/game-copies/World Settings'
+        scene = game / bug_fixes.KING_OF_ORE_SCENE_PATH
+        if not scene.is_file():
+            self.skipTest('Local Dutch History Edition King of Ore scene is unavailable.')
+        original = scene.read_bytes()
+        self.assertEqual(hashlib.sha256(original).hexdigest(), bug_fixes.KING_OF_ORE_SCENE_SHA256)
+        # The localized scenario differs only in its title and enclosing chunk sizes.
+        # Verify the full retail fingerprint before using it as a parser fixture.
+        start = original.index(b'ALIASNAME') + 16
+        old_size, = struct.unpack_from('<I', original, start - 4)
+        for locale, title in (('Eng', b'The King of Ore\0'), ('Ita', b'Il re dei minerali\0')):
+            with self.subTest(locale=locale):
+                variant = bytearray(original[:start] + title + original[start + old_size:])
+                for offset, size in ((12, len(variant) - 16), (28, len(variant) - 32), (start - 4, len(title))):
+                    struct.pack_into('<I', variant, offset, size)
+                pin = bug_fixes._KING_OF_ORE_BASELINES[locale]
+                self.assertEqual(len(variant), pin.scene_size)
+                self.assertEqual(hashlib.sha1(variant, usedforsecurity=False).hexdigest(), pin.scene_sha1)
+                bug_fixes._verify_ore_scene(bytes(variant), locale)
+
     def test_both_objective_rows_are_corrected_and_other_bytes_are_kept(self):
         before = bug_fixes._ORE_OBJECTIVE_BEFORE
         after = (
@@ -115,6 +138,46 @@ class LocalizedKingOfOreTests(unittest.TestCase):
         self.assertIn('Startstädte'.encode(), asset.after)
         with self.assertRaisesRegex(bug_fixes.BugFixError, 'required for Eng'):
             bug_fixes.king_of_ore_assets(self.root)
+
+    def test_marker_and_link_can_be_in_different_cells_and_keep_all_formatting(self):
+        for locale, text in self.fixture_objectives.items():
+            with self.subTest(locale=locale):
+                original = text.encode('cp1252')
+                corrected = self.baselines[locale].objective.encode('cp1252')
+                rows = [
+                    b'<tr><td>#' + key + b'</td><td><p><img src="icon.gif">'
+                    b'<a name="single14_' + key + b'">' + original + b'</a></p>' +
+                    (b'<p>***HIDE***</p>' if key == b'300171' else b'') + b'</td></tr>'
+                    for key in (b'300170', b'300171')
+                ]
+                body = b''.join(rows)
+                other = b'<tr><td><a name="auftragsingle_301014">' + original + b'</a></td></tr>'
+                self.write_fixture(locale, other + body + other)
+                asset, = bug_fixes.king_of_ore_assets(self.root, locales=(locale,))
+                self.assertEqual(asset.after, other + body.replace(original, corrected) + other)
+
+    def test_inline_quest_controls_and_split_text_keep_their_tags_and_ids(self):
+        template = (b'<tr><td><a name=single14_300170>#300170*</a>OBJECTIVE</td></tr>'
+                    b'<tr><td><a name="single14_300171">#300171*</a>***HIDE***OBJECTIVE</td></tr>')
+        quest = template.replace(b'OBJECTIVE', b'Mine <b>170</b> tons of iron ore.')
+        self.write_fixture('Eng', quest)
+        edit, = bug_fixes.king_of_ore_assets(self.root)
+        corrected = self.baselines['Eng'].objective.encode()
+        self.assertEqual(edit.after, template.replace(b'OBJECTIVE', corrected.replace(b'170', b'<b>170</b>')))
+
+    def test_ambiguous_objectives_and_incorrect_quantities_are_refused(self):
+        quest = self.fixture_quest('Eng')
+        original = self.fixture_objectives['Eng'].encode()
+        for malformed in (
+            quest.replace(original, original + b'</p><p>' + original, 1),
+            quest.replace(b'single14_300170', b'single14_300171'),
+            quest.replace(original, original.replace(b'170', b'1170'), 1),
+            quest.replace(original, b'Bring 170 tons of timber before noon.', 1),
+        ):
+            with self.subTest(malformed=malformed):
+                self.write_fixture('Eng', malformed)
+                with self.assertRaises(bug_fixes.BugFixError):
+                    bug_fixes.king_of_ore_assets(self.root)
 
     def test_translated_line_wrap_preserves_existing_crlf_and_indent(self):
         quest = self.fixture_quest('Fra').replace(b'dans chaque ville.', b'\r\n  dans chaque ville.', 2)

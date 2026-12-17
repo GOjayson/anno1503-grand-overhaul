@@ -13,6 +13,9 @@ from .lan_identity import load_player, set_player_name
 from .lan_room import host_preflight, join_preflight
 from .vanilla import VANILLA_ARCHIVE_HASHES
 from .world_runtime_build import STOCK_SHA256
+from .world_settings_multiplayer_catalogue import (
+    STOCK_CATALOGUE_SIZE, STOCK_SCENE_CACHE_SHA256, is_stock_catalogue,
+)
 
 
 SCENARIO = "Scenes/0500MultiEndlos/NewEarth.sze"
@@ -98,7 +101,14 @@ def game_fingerprint(
         if not path.is_file():
             raise ValueError(f"Missing required LAN preflight input: {name}")
         before = path.stat()
-        digest = file_sha(path)
+        if name == SCENE_CACHE and before.st_size == STOCK_CATALOGUE_SIZE and key not in installed:
+            # Compare the same checked scenario index across UI languages.
+            # Unknown or modified catalogues retain their exact fingerprint.
+            with path.open("rb") as stream:
+                cache = stream.read(before.st_size + 1)
+            digest = STOCK_SCENE_CACHE_SHA256 if is_stock_catalogue(cache) else hashlib.sha256(cache).hexdigest()
+        else:
+            digest = file_sha(path)
         after = path.stat()
         if (before.st_ino, before.st_size, before.st_mtime_ns) != (
             after.st_ino, after.st_size, after.st_mtime_ns

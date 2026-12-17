@@ -81,6 +81,19 @@ class LanFingerprintTests(unittest.TestCase):
                 self.assertNotEqual(before, lan_preflight.game_fingerprint(game))
                 path.write_bytes(original)
 
+    def test_only_checked_localized_scenario_indexes_compare_equal(self):
+        host = self.make_game("host")
+        guest = self.make_game("guest")
+        size = lan_preflight.STOCK_CATALOGUE_SIZE
+        catalogues = [locale.ljust(size, b"\0") for locale in (b"Eng", b"Fra")]
+        (host / lan_preflight.SCENE_CACHE).write_bytes(catalogues[0])
+        (guest / lan_preflight.SCENE_CACHE).write_bytes(catalogues[1])
+        with patch.object(lan_preflight, "is_stock_catalogue", side_effect=catalogues.__contains__):
+            expected = lan_preflight.game_fingerprint(host)
+            self.assertEqual(expected, lan_preflight.game_fingerprint(guest))
+            (guest / lan_preflight.SCENE_CACHE).write_bytes(catalogues[1][:-1] + b"x")
+            self.assertNotEqual(expected, lan_preflight.game_fingerprint(guest))
+
     def test_derived_island_cache_can_differ_by_installation_path(self):
         host = self.make_game("host")
         guest = self.make_game("guest")
