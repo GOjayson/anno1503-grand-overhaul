@@ -14,7 +14,8 @@ body:
       placeholder: |
         Mod version:
         Anno 1503 History Edition version/build:
-        Game language:
+        Active game language:
+        Installed language packs shown by Check installation (if available):
         Windows version:
     validations:
       required: true

@@ -1,9 +1,17 @@
 # Local-host multiplayer
 
-The **v0.11.0-beta.1 Windows prerelease** includes experimental LAN and
-direct Internet play. Select **Local-host multiplayer** in the
-[Windows installer](INSTALLER.md#choose-your-features). The steps below
-cover the tested two-player LAN setup with a separate flag for each player.
+Select **Local-host multiplayer** in the
+[Windows installer](INSTALLER.md#choose-your-features) for experimental LAN
+and direct Internet play. The steps below cover two players on LAN with
+separate flags.
+
+In **v0.11.0-beta.2**, each PC can use a different combination of the six
+supported [language packs](INSTALLER.md#language-packs). The compatibility
+check allows translated labels, artwork and scenario lists while still
+requiring the same build, features and gameplay files. After adding or
+removing a pack, choose a new **Modded copy folder** on the affected PC.
+Automated tests cover the language checks. Live multiplayer on this build,
+including matches between different languages, remains unverified.
 
 ## Start a two-player LAN match
 
@@ -81,8 +89,8 @@ the same checkpoint. An exit autosave can contain a later game state.
 ### Two-player LAN test results
 
 On 16 December 2026, a Windows host and a Hyper-V guest ran the
-[LAN resume build](BETA_011_VALIDATION.md) with all five features enabled.
-Both games stayed open through the following tests before final packaging.
+[LAN resume build for v0.11.0-beta.1](BETA_011_VALIDATION.md#live-game-checks) with all five
+features enabled. Both games stayed open through the following tests.
 
 | Match | Live results |
 | --- | --- |
@@ -107,6 +115,9 @@ See the [remaining installer checks](INSTALLER.md#release-checklist-for-the-pack
 - **Internet** offers direct IPv4 hosting and joining. The host uses TCP
   51503 and UDP 61503. Earlier tests used one router's public address.
   A match across two independent Internet connections remains unverified.
+  One earlier match went out of sync and reloaded automatically. On a
+  Huge map, both games closed when returning to the menu. The causes
+  remain unresolved. Make a manual save before leaving.
 - **Share the host’s flag (co-op)** is for two players starting a new New
   Earth game. Both players select it. The host chooses the shared flag.
   The two-player resume steps above cover separate flags only.
@@ -512,7 +523,7 @@ The private candidate installer can stage a copy with World Settings
 unselected. That copy has the same multiplayer adapter and worker without
 the companion DLL, and its in-game host and join dialogs omit the custom
 map controls. This earlier test build allowed different World Settings
-selections on stock maps. **The v0.11.0-beta.1 managed installer requires
+selections on stock maps. **The v0.11.0-beta.2 managed installer requires
 the same build and feature selections on both PCs even for stock maps.**
 Generated maps also require matching World Settings files.
 
@@ -642,8 +653,9 @@ each peer. It restores the original engine bytes once the native World
 has closed. Offline tests cover both transitions and reject modification
 while a World exists.
 
-The experimental AI exporter verifies a stock Dutch scene as the donor
-for ordinary CPU seat records and profiles. It reserves the native
+This test used a verified Dutch scenario for the AI players' seats and
+profiles. In v0.11.0-beta.2 the exporter can use any of the six supported
+language packs. It reserves the native
 computer colours and places starting ships near separate islands. The
 adapter uses the stock controller and the matching peer rebuild checks
 its generated scene digest. Independent licensed copies produced the

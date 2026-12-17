@@ -39,7 +39,7 @@ body:
     id: environment
     attributes:
       label: Environment, if relevant
-      description: Useful details include the mod and game versions, language, Windows version, resolution and scaling, keyboard or assistive tools, selected features and game mode. Include only what you are comfortable sharing.
+      description: Useful details include the mod and game versions, installed language packs, Windows version, resolution and scaling, keyboard or assistive tools, selected features and game mode. Include only what you are comfortable sharing.
   - type: textarea
     id: suggestion
     attributes:

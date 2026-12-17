@@ -7,10 +7,14 @@ accessibility standard.
 
 ## Current scope
 
-The [Windows beta v0.11.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1)
-targets **64-bit Anno 1503 History Edition**. Setup uses English text.
-World Settings and Food require the supported Dutch scene and UI files.
-The [installer guide](docs/INSTALLER.md) lists language support by feature.
+The Windows installer for **v0.11.0-beta.2** targets **64-bit Anno 1503
+History Edition**. Setup and the World Settings editor use English.
+All five features support [six game languages](docs/INSTALLER.md#language-packs).
+
+On a small screen or at high Windows display scaling, scroll through the
+form with the mouse wheel or scrollbars. **Tab** and **Shift+Tab** bring
+the focused control into view. The action buttons stay visible and wrap
+onto additional rows when needed. Long messages scroll separately.
 
 The installer uses Windows-hosted Tk controls with text labels, checkboxes and
 buttons. World Settings uses Win32 controls with labels and keyboard focus
@@ -25,12 +29,9 @@ interface or audio. Their accessibility remains constrained by the base game.
 
 - The island preview uses visual shapes and colors. Inspecting or choosing a
   particular island currently uses a map click. Textual island details and a
-  labeled legend supplement the preview; a complete nonvisual map workflow has
-  not been validated.
-- In **v0.11.0-beta.1** the bottom buttons in Setup can be clipped on small
-  screens or at high Windows display scaling. Use **Tab** or **Shift+Tab**
-  to move between controls and check which button has focus before activating it.
-  The unreleased Setup keeps the actions visible while the form scrolls.
+  labeled legend supplement the preview. A complete nonvisual map workflow
+  has yet to be validated.
+- Automated Setup layout checks simulated display scaling up to 200%.
   The separate in-game World Settings editor still needs its own layout checks.
 - Screen-reader announcements, keyboard focus order, high-contrast modes,
   color-vision alternatives and assistive-input compatibility have not had a

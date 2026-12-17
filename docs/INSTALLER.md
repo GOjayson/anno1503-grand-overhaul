@@ -2,66 +2,60 @@
 
 ## Windows beta
 
-The [v0.11.0-beta.1 Windows prerelease](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1)
-adds **Culture Buildings** and **Local-host multiplayer** to the three
-choices in v0.10.0-beta.1. Download **Anno1503GrandOverhaul-Beta.zip**
-under **Assets**. It includes the multiplayer pairing worker, Python runtime
-and compiler. Setup builds the selected features locally from your licensed
-64-bit (AMD64) copy of Anno 1503 History Edition. Sign in through Ubisoft
-Connect as usual.
+Find **v0.11.0-beta.2** on [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases).
+Download **Anno1503GrandOverhaul-Beta.zip** under **Assets**. The ZIP
+includes the multiplayer helper, Python runtime and compiler. Setup builds
+your selection from a licensed 64-bit (AMD64) copy of Anno 1503 History
+Edition. Sign in through Ubisoft Connect as usual.
 
 1. Close Anno. Extract the complete ZIP outside the game folder and open
    **Anno1503OverhaulSetup.exe**.
 2. Verify the **Original game folder**. Choose a separate, new **Modded
-   copy folder**. To reuse an earlier managed copy, first select **Restore
-   original game** for that copy. This also applies to the older two-button
-   test installation. Setup preserves the original game, saves and backups.
+   copy folder**. Always use a new folder if you added or removed a language
+   pack. If the language packs are unchanged, you can reuse a managed copy
+   after choosing **Restore original game** in its existing Setup. Keep a
+   compatible copy for older saves.
 3. Choose one or more features. Only **World Settings** starts checked.
    You can enable all five together. For multiplayer, use the same build
    and feature choices on each PC.
-4. Click **Check installation** and review the destination, selected
-   features and copy size. Click **Install selected features**.
+4. Click **Check installation** and review the detected languages, destination,
+   selected features and copy size. Click **Install selected features**.
 5. After installation, click **Start Anno**. If you enabled World Settings,
    you can also use its desktop shortcut. Wait for activation to finish
    before choosing a game mode.
 
-In **v0.11.0-beta.1**, the bottom buttons may be clipped on shorter screens
-or at high Windows display scaling. Return Setup to a normal window and use Tab or Shift+Tab to
-reach the controls. The button order is **Check installation**, **Install
-selected features**, **Restore original game**, **Start Anno**. Confirm
-which button has focus before activating it.
+On smaller screens or at high Windows scaling, scroll through the options.
+The action buttons stay visible. Use **Tab** or **Shift+Tab** to bring a
+control into view. Long error messages scroll separately.
 
-In **v0.11.0-beta.1**, Food and World Settings require the reviewed Dutch
-scene and UI inputs. Even a second language alongside Dutch can cause
-**Check installation** to stop on a file such as `Languages/Eng/ToolGfx/fenster.inc`.
-Standalone Bug Fixes supports the six Ubisoft Connect languages listed
-[below](#choose-features-and-folders). Setup checks the required game files
-for your selection. Prepared files and the matching launcher stay in the
-local application-data cache.
+<a name="language-packs-in-the-development-build"></a>
 
-### Language packs in the development build
+### Language packs
 
-The **v0.11.0-beta.2** candidate detects Dutch, English, French, German, Italian
-and Spanish game data, individually or together. Leave the game folders
-and filenames as installed. **Check installation** lists the detected
-languages. If you change the packs in Ubisoft Connect, choose a fresh
-**Modded copy folder** so Setup can copy the new selection.
+All five features in **v0.11.0-beta.2** support **Dutch, English, French,
+German, Italian and Spanish**. You can install one or several packs in
+Ubisoft Connect. Leave the game folders and filenames as installed.
 
-The development build keeps the action buttons visible as you scroll the
-form. You can leave Windows display scaling at your preferred setting.
+If **Check installation** stops at `Languages/Eng/ToolGfx/fenster.inc`
+or reports **Unexpected King of Ore objective markup**, check that you
+opened v0.11.0-beta.2. The earlier installer can reject original English
+files. If the error persists, confirm the original game folder and verify
+the game files through Ubisoft Connect. Setup checks the files needed
+for the selected features in each detected pack. A missing or modified
+file in a second pack can also prevent installation.
 
 World Settings checks the installed endless-game scenes. Food 0.6 and
-Culture Buildings update each pack's own text and interface files. Bug
-Fixes checks the quest and sound assets for each pack. It identifies the
+Culture Buildings update each pack's own text and interface files.
+**Bug Fixes** checks quest and sound assets in each pack. It identifies the
 two King of Ore objectives by their quest IDs, including when the English
 quest file places its links in different table cells. Multiplayer peers
 can use different game languages with matching builds, features and
 gameplay files. Setup and the World Settings editor still use English.
 
-Dutch is the only full retail pack tested locally. Automated tests for the
-other packs use Ubisoft manifest fingerprints, shared stock assets and
-fixtures. Gameplay and the translated menus still need in-game checks.
-The preserved Food 0.5 development profile keeps its original requirements.
+Only Dutch has been checked with a complete retail installation. See the
+[beta.2 validation record](BETA_011_VALIDATION.md#beta2-automated-checks)
+for coverage of the other languages. The preserved Food 0.5 development
+profile keeps its original requirements.
 
 <a name="next-release-candidate"></a>
 
@@ -107,19 +101,17 @@ for the tested steps, recovery advice and limits.
 
 ### Release checklist for the packaged installer
 
-Preparation and startup checks covered six combined World Settings and
-multiplayer builds. They used the stock diet, Food 0.6 and Food 0.6 with
-the city statistics fix, each with Culture Buildings off and on. The live
-LAN checks below used all five features on two computers before the final
-ZIP was packaged. See [what was tested for this beta](BETA_011_VALIDATION.md)
-for the results by build.
+The completed live checks below used **beta.1 development builds** with all
+five features on two computers. The open items describe remaining gameplay
+and recovery checks. See [validation by build](BETA_011_VALIDATION.md) for
+the separate beta.2 installer checks.
 
 - [x] Install all five features and launch from Windows Setup on both PCs.
 - [x] Save and resume classic New Earth with two different LAN names and
       separate flags. Check food, residents and decorations after reloading.
 - [x] Start a Huge 2048 × 2048 custom world with 50 islands and resume two
       manual saves without restarting either game. One join required a retry.
-- [ ] Repeat single-player building, saving and reloading on this build,
+- [ ] Repeat single-player building, saving and reloading on beta.2,
       switch to two-player LAN and return to single-player in one launch.
 - [ ] Repeat both join orders with unchanged saves. Check cold starts,
       exit autosaves, missing files and recovery from older profile folders.
@@ -127,8 +119,10 @@ for the results by build.
       and longer sessions with developed settlements on generated maps.
 - [ ] Check the remaining culture themes, construction costs, ownership and
       upgrades on both PCs. Repeat assisted placements with automated input.
-- [ ] Retest the Setup controls at 1024 × 768 and verify that **Restore
-      original game** preserves saves and backups on the packaged build.
+- [ ] Check the packaged Setup on a physical 1024 × 768 display and verify
+      that **Restore original game** preserves saves and backups.
+- [ ] Check translated menus and gameplay on the remaining retail packs and
+      run a multiplayer match between PCs using different languages.
 
 ## Source and preserved development installations
 
@@ -163,8 +157,7 @@ overwriting city state and causing recurring population announcements. The
 engine fix applies to all languages and also works when World Settings is
 selected. It is applied when preparing and installing a new package.
 
-For standalone Bug Fixes installations with other languages, the installer
-verifies the shared stock files and copies the language text and UI files
+For standalone Bug Fixes installations, the installer verifies the shared stock files and copies the language text and UI files
 from the source. In the standalone selection, use **Start Anno**
 to launch the checked copy through Ubisoft Connect. For command-line installations,
 `--bug-fixes-only` selects it alone and `--bug-fixes` adds it to the selected

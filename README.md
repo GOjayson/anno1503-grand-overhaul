@@ -9,14 +9,14 @@
 ## Install the Windows beta
 
 > [!IMPORTANT]
-> All five features are available together in **v0.11.0-beta.1** on **64-bit History Edition with Dutch game data**. Each player needs a licensed installation and a normal Ubisoft Connect session. The earlier **v0.10.0-beta.1** installer only offers World Settings, Food overhaul and Bug Fixes.
+> **v0.11.0-beta.2** supports all five features with **Dutch, English, French, German, Italian and Spanish** game files. You can have several [language packs](docs/INSTALLER.md#language-packs) installed at once. Each player needs a licensed 64-bit copy of Anno 1503 History Edition and a Ubisoft Connect session.
 >
-> The [v0.11.0-beta.2 candidate](docs/INSTALLER.md#language-packs-in-the-development-build) fixes **Check installation** rejecting English or mixed language packs. The v0.11.0-beta.1 download still has this limitation.
+> Check the version on the download page. The older v0.11.0-beta.1 installer can reject English or mixed language packs.
 
-1. Open [v0.11.0-beta.1 on GitHub](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1) and download **Anno1503GrandOverhaul-Beta.zip** under **Assets**. The matching **.zip.sha256** file is there if you want to verify the download. Extract the whole ZIP outside your game folder.
+1. Find **v0.11.0-beta.2** on [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases). Under **Assets**, download **Anno1503GrandOverhaul-Beta.zip** and the matching **.zip.sha256** if you want to verify it. Extract the entire ZIP outside the game folder.
 2. Close Anno and open **Anno1503OverhaulSetup.exe**. Confirm the **Original game folder** and choose a separate **Modded copy folder**.
-3. Choose your features. **World Settings** starts checked. You can enable all five together. For multiplayer, use the same release and selections on both computers.
-4. Click **Check installation**, review the plan, then click **Install selected features**.
+3. Choose your features. **World Settings** starts checked. You can enable all five together. For multiplayer, use the same release and features on each PC. Game languages can differ.
+4. Click **Check installation**, review the detected languages and destination, then click **Install selected features**.
 5. Click **Start Anno**. With World Settings and Local-host multiplayer installed, you can switch modes at the main menu without restarting.
 
 | Feature | Where to start |
@@ -27,7 +27,7 @@
 | [Food overhaul](docs/FOOD_OVERHAUL.md) | Start a new Food 0.6 world. A house's Food bar shows how much of its diet has been delivered. |
 | [Bug Fixes](docs/BUGFIX_RESEARCH.md) | Enable the quest and sound corrections. With Food 0.6 this also corrects repeating population announcements. |
 
-Use a fresh modded copy when upgrading to keep earlier saves playable with their original features. Food 0.6 cannot migrate vanilla or Food 0.5 saves. Keep worlds containing cultural buildings with a compatible installation.
+**Choose a fresh modded copy folder if you add or remove a language pack.** Keeping the previous copy also lets you play older saves with their original features. Food 0.6 cannot migrate vanilla or Food 0.5 saves. Keep worlds containing cultural buildings with a compatible installation.
 
 For setup errors and manual recovery, see the [full installation and troubleshooting guide](docs/INSTALLER.md).
 
@@ -123,7 +123,7 @@ players and the Knowledge overhaul remain research topics.
 ## Community and support
 
 - **[Join Discord](https://discord.gg/hbvms52jkR)** to ask for installation or gameplay help, share a seed, or follow release announcements. The invite opens **#welcome**.
-- **[Report a bug or suggest a feature](https://github.com/GOjayson/anno1503-grand-overhaul/issues/new/choose)** on GitHub. Include the mod version, selected features, game mode, steps to reproduce, what you expected, and what happened.
+- **[Report a bug or suggest a feature](https://github.com/GOjayson/anno1503-grand-overhaul/issues/new/choose)** on GitHub. Include the mod version, installed language packs, selected features, game mode, steps to reproduce, what you expected, and what happened.
 - **[Accessibility and reporting barriers](ACCESSIBILITY.md)** explains how to ask for help when the usual reporting process gets in the way.
 - **[Report a security vulnerability privately](SECURITY.md)** using the project's security policy.
 

@@ -25,13 +25,17 @@ every historical native package or unperformed gameplay evidence.
 
 ## Priority: modular platform and existing features
 
-The Windows installer offers five features and a shared restoration
-journal. It builds the selected configuration from supported game files
-and bundled inputs. See [installer coverage](INSTALLER.md) for the selection
-rules and [beta validation](BETA_011_VALIDATION.md) for the tested cases.
+The v0.11.0-beta.2 Windows installer offers five features and a shared
+restoration journal. It supports six [language packs](INSTALLER.md#language-packs)
+individually or together. Setup keeps its actions visible while the form
+scrolls. These changes have automated coverage. The earlier
+[v0.11.0-beta.1 tests](BETA_011_VALIDATION.md#live-game-checks) document live gameplay.
 
-- Broaden build and language coverage using verified game files.
-- Keep the installer action buttons visible on small displays.
+- Broaden build coverage using verified game files.
+- Test installation, translated menus and gameplay with the English, French,
+  German, Italian and Spanish retail packs individually and in combination.
+- Verify Setup on small displays at high Windows scaling and check the
+  separate World Settings editor.
 - Exercise installation, launch, gameplay and restoration on more combinations.
 - Expand single-player coverage for active AI, Huge worlds and extended play.
 - Record save compatibility and new-world requirements for each module.
@@ -73,9 +77,10 @@ all remaining unsupported profiles explicitly.
 ## Local-host multiplayer
 
 The Windows beta includes experimental LAN and direct IPv4 play. Two-player
-LAN tests covered separate flags on classic and generated maps. See the
-[LAN guide](MULTIPLAYER.md) for current setup and save recovery.
+LAN tests for v0.11.0-beta.1 covered separate flags on classic and generated
+maps. See the [LAN guide](MULTIPLAYER.md) for current setup and save recovery.
 
+- Test two-player matches and reloads across different game languages.
 - Investigate the intermittent profile error during a generated-world reload.
 - Improve discovery of saves in earlier local profile folders.
 - Check cold starts, disconnect recovery, repeated mode changes and extended play.

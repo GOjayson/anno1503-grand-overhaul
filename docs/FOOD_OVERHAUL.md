@@ -2,16 +2,15 @@
 
 Select **Food overhaul** in Windows Setup for Food 0.6 and **start a new
 endless world**. Leaving Food unchecked keeps the standard food economy.
-In 0.11.0-beta.1, the food delivered to a household determines the food
-component of growth, population loss and promotion. You can combine Food
-with World Settings, Bug Fixes, Culture Buildings and Local-host multiplayer.
+Each household's food supply affects growth, population loss and promotion.
+You can combine Food with World Settings, Bug Fixes, Culture Buildings
+and Local-host multiplayer.
 
-The published beta uses AMD64 History Edition and Dutch UI inputs.
-The [development installer](INSTALLER.md#language-packs-in-the-development-build)
-also prepares Food 0.6 labels and artwork for other installed language packs. See
-[current validation](BETA_011_VALIDATION.md) and the earlier
-[Food-only](FOOD_06_VALIDATION.md) and [Food with World Settings](FOOD_WORLD_VALIDATION.md)
-checks. Full tier progression and long-session balance remain unverified.
+**v0.11.0-beta.2** supports any combination of the Dutch, English, French,
+German, Italian and Spanish [language packs](INSTALLER.md#language-packs)
+for 64-bit History Edition. Setup prepares the five food labels, market
+and stand names, and interface artwork for each installed pack. If you
+add or remove a language pack, choose a new **Modded copy folder**.
 
 ## Five foods, with diets for each population tier
 
@@ -62,7 +61,9 @@ and adds no saved need or traded-good ID.
 In 0.10.0-beta.1, Fish alone served as the staple for growth,
 food-related population loss and promotion.
 
-## Combined food and housing progression in 0.11.0-beta.1
+<a name="combined-food-and-housing-progression-in-0110-beta1"></a>
+
+## Combined food and housing progression
 
 Food 0.6 packages prepared with the updated housing rules check the food
 delivered to each house. Each unlocked food counts up to its share of the
@@ -153,11 +154,19 @@ rules.
 
 ## Current limits
 
-The tier data, native household calculation, icon composition and installer
-selection have automated checks. On an independent Food-only copy, basic live
-checks passed for new-world creation, an occupied pioneer house's Food row, all five
-market icons, a Fish purchase and the resulting Food-bar response. The new
-save also loaded through both the in-game menu and a fresh game process.
+For v0.11.0-beta.2, automated tests checked Food file selection across
+all 63 language pack combinations. Dutch was the only complete retail pack
+available. Checks for the other five used manifests and test fixtures.
+The translated menus and gameplay remain untested in Anno on this build.
+Automated checks also cover the tier data, household calculation, icon
+composition and installer selection.
+
+### Earlier gameplay tests
+
+The [Food-only tests](FOOD_06_VALIDATION.md) covered new-world creation,
+an occupied pioneer house's Food row, all five market icons, a Fish purchase
+and the resulting Food-bar response. The new save loaded through both the
+in-game menu and a fresh game process.
 Complete tier advancement, sustained sales/consumption and long-session
 economy balance still need gameplay checks.
 
@@ -179,7 +188,7 @@ memory, but that does not establish complete AI production or trade behavior.
 Earlier Food 0.5 checks and combined-world observations do not establish
 compatibility with the current beta. Tutorial and campaign play remain unverified.
 
-In the [two-player LAN tests for 0.11.0-beta.1](BETA_011_VALIDATION.md),
+In the [two-player LAN tests for 0.11.0-beta.1](BETA_011_VALIDATION.md#live-game-checks),
 three households displayed their Food supply after a classic New Earth
 save was reloaded with all five features enabled. The generated-map tests
 ended before settlement.

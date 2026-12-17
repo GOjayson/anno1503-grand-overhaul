@@ -4,11 +4,10 @@ Select **Culture Buildings** in [Windows Setup](INSTALLER.md) and choose
 **Start Anno**. For LAN play, enable the same features on both computers.
 Keep your matching game copy for saves that contain these buildings.
 
-The development installer prepares the Culture Buildings menu for every
-installed History Edition language pack. You can keep multiple packs in
-the same game folder. Setup uses each pack's own text and verifies its
-interface files before adding icons. The released **v0.11.0-beta.1**
-installer still requires Dutch game files.
+**v0.11.0-beta.2** supports any combination of the six History Edition
+[language packs](INSTALLER.md#language-packs) below. Setup prepares menus,
+building names and icons for each installed pack, with or without Food
+overhaul. If you add or remove a pack, choose a new **Modded copy folder**.
 
 | Game language | Entry in the Ornaments menu |
 | --- | --- |
@@ -38,9 +37,9 @@ Every button has a thumbnail generated from the installed game’s corresponding
 sprite. A small gold diamond marks Aristocrat residences. The build generates
 the artwork locally from your own game files.
 
-In a classic two-player LAN game, Venetian and African homes, two decorative
-markets and a standard house survived reload. The three households had 24
-residents in total. See [test coverage](BETA_011_VALIDATION.md) for limits.
+In a [two-player LAN test for v0.11.0-beta.1](BETA_011_VALIDATION.md#live-game-checks),
+Venetian and African homes, two decorative markets and a standard house
+survived reload. The three households had 24 residents in total.
 
 ## Build a separate test copy from source
 
@@ -81,12 +80,13 @@ copy. Use separate saves for each Food profile.
 
 ## Validation
 
-- The Dutch stock and Food 0.6 builds reproduce their reviewed hashes. The
+- For v0.11.0-beta.2, only the complete Dutch retail pack was available.
+  The Dutch stock and Food 0.6 builds reproduce their reviewed hashes. The
   palette, frame-size, localized tooltip and catalogue tests run without
   game files. Fixtures cover the file inventories for all 63 nonempty
   language pack combinations with Food enabled and disabled. The other
-  five languages still need checks against their actual text files and
-  in-game menus.
+  five languages still need checks against their actual text files.
+  In-game menus and building placement remain untested on this build.
 - To check native menu paths, set `ANNO_CULTURE_STOCK` and `ANNO_CULTURE_FOOD`
   to the corresponding copy roots before Culture Buildings is applied. Run
   `python -B -m unittest discover -s tests -p "test_culture*.py"` with Unicorn
@@ -94,6 +94,9 @@ copy. Use separate saves for each Food profile.
   ten culture pages, native construction dispatch and return navigation in
   one image per profile. They stub the three UI callbacks and do not simulate
   LAN synchronization or building placement.
+
+### Earlier single-player tests
+
 - With Food Overhaul off, the Moorish Pioneer house filled to eight residents
   and survived save and reload with the minarets. The Moorish icons were also
   checked in-game after a restart.
@@ -102,5 +105,4 @@ copy. Use separate saves for each Food profile.
   cultures reloaded with occupied households.
 - In a bounded Food On replay, the city statistics fix let a previously failing
   save run past the reproduced exit and complete another save and reload. The
-  precise exit site and long-session behavior remain unverified. These earlier
-  gameplay checks cover single-player.
+  precise exit site and long-session behavior remain unverified.

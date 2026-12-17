@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.11.0-beta.2 (unreleased)
+## 0.11.0-beta.2
+
+[Windows downloads](https://github.com/GOjayson/anno1503-grand-overhaul/releases) · [Installation](INSTALLER.md) · [Test coverage](BETA_011_VALIDATION.md#beta2-automated-checks)
 
 Changes since [0.11.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1).
 
@@ -16,11 +18,22 @@ Changes since [0.11.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhau
   Setup locates the two objectives by their quest IDs even when the English
   table layout differs. It still checks the original files and scenario rules.
 - Setup keeps its action buttons visible on shorter screens and at higher
-  Windows display scaling. Scroll the form to reach additional options.
+  Windows display scaling. Options and error messages scroll separately.
+  Keyboard navigation brings the focused control into view.
 - Multiplayer can compare installations with different languages while
   still checking the selected features, game data and native modules.
 - After adding or removing language packs, choose a new modded copy folder.
-  See [language support and test coverage](INSTALLER.md#language-packs-in-the-development-build).
+  See [language packs](INSTALLER.md#language-packs) for details.
+- Updated the guides and GitHub issue forms. Added tests for multilingual
+  files, installation and recovery, Setup layout and multiplayer checks.
+- Fixed Discord release announcements and added delivery confirmation and
+  manual retries for published tags.
+
+**Testing limits.** Only Dutch was available as a complete retail pack.
+The other five languages have automated checks using Ubisoft manifests
+and fixtures. Live beta.2 gameplay and multiplayer between different game
+languages still need testing. See the [LAN recovery guide](MULTIPLAYER.md#save-and-resume-a-two-player-lan-match)
+for the existing profile error and save requirements.
 
 <a name="0110-beta1--release-candidate"></a>
 
@@ -71,7 +84,7 @@ Changes since [0.10.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhau
 - A generated LAN save produced a profile error once. Reconnecting and letting the guest request entry before the host confirmed the save worked. Older saves can also be in a different local profile folder. Saves are not transferred automatically.
 - Setup can clip its bottom controls at 1024 × 768. Use Tab to reach them. Huge worlds, larger lobbies, direct Internet connections and long sessions still need broader testing.
 
-See [installation and recovery](INSTALLER.md) and [validation by build](BETA_011_VALIDATION.md).
+See [installation and recovery](INSTALLER.md) and [validation by build](BETA_011_VALIDATION.md#live-game-checks).
 
 ## 0.10.0-beta.1
 

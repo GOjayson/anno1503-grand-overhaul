@@ -1,13 +1,19 @@
 # Island counts, sizes, variety, rotation and disasters
 
-## Separate climates and island sizes in 0.11.0-beta.1
+<a name="separate-climates-and-island-sizes-in-0110-beta1"></a>
+
+## Separate climates and island sizes
 
 Use **World Settings** in single-player or combine it with **Local-host
 multiplayer** in the same installation. The host chooses the custom map
 for a new LAN game. See the [LAN guide](MULTIPLAYER.md) for joining and
 resuming a saved game.
 
-The in-game Islands page now treats the six engine climates separately:
+In v0.11.0-beta.2, World Settings recognizes the 12 classic and Add-On
+endless scenarios across the [six supported game languages](INSTALLER.md#language-packs).
+The editor uses English regardless of the game's language.
+
+The in-game Islands page treats the six engine climates separately:
 **Polar, Tundra, Northern, Prairie, Jungle and Steppe**. Each climate has its
 own minimum and maximum island count, plus independent minimum and maximum
 counts for small, medium and large islands in that climate. Set a minimum and
@@ -53,7 +59,7 @@ isolated planning checks each, including exact six-climate/18-size counts,
 seed replay, resources, balanced human starts and invalid-request rejection.
 Matching settings produced identical plans across the four profiles. These
 checks call local generator exports; they do not activate hooks, stage a scene,
-run AI players or start Anno. Later [candidate tests](BETA_011_VALIDATION.md)
+run AI players or start Anno. Later [beta.1 tests](BETA_011_VALIDATION.md#live-game-checks)
 included live custom world generation and reloading. The exact range
 combinations above were checked offline.
 

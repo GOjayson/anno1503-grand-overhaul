@@ -11,15 +11,16 @@ Restoration returns managed files to the verified vanilla baseline.
 | --- | --- | --- | --- |
 | World Settings | Default | Generate custom worlds with independent climate and island size limits | Single-player and multiplayer use the same installation. Select Local-host multiplayer for LAN games. |
 | Food overhaul | Optional | Food 0.6 adds five foods. Household supply affects housing growth and advancement. | Start a new world. Retain the matching installation for older saves. |
-| Bug Fixes | Optional | Quest and sound corrections plus a city statistics correction with Food 0.6 | The supported language set depends on the selected features. |
+| Bug Fixes | Optional | Quest and sound corrections plus a city statistics correction with Food 0.6 | Setup checks quest and sound files in each installed pack. |
 | Culture Buildings | Optional | Ten styles, 20 residence options and 137 decorations | Keep this feature installed for worlds using these buildings. |
 | Local-host multiplayer | Experimental | LAN and direct IPv4 play, including two-player LAN save and resume with separate flags | Match releases and feature selections on all PCs. Generated maps require World Settings. |
 | Automatic launch | Included | Start Anno through the normal Ubisoft client | Setup checks the managed copy and startup files. |
 | Smarter AI | Planned | Existing AI adaptations do not cover the full economy | Unavailable as a separate module |
 | Knowledge overhaul | Planned | Education and research changes under consideration | Unavailable |
 
-All five checkboxes can be selected together in the Windows beta. See
-[what was tested](BETA_011_VALIDATION.md) for the scope of the game checks.
+All five features can be enabled together in v0.11.0-beta.2 with any
+combination of the [six supported language packs](INSTALLER.md#language-packs).
+See [what was tested](BETA_011_VALIDATION.md) for automated and live checks.
 The development history below describes earlier builds individually.
 
 The installer provides **Check installation**, **Install selected features**
