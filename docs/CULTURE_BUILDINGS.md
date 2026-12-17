@@ -4,6 +4,21 @@ Select **Culture Buildings** in [Windows Setup](INSTALLER.md) and choose
 **Start Anno**. For LAN play, enable the same features on both computers.
 Keep your matching game copy for saves that contain these buildings.
 
+The development installer prepares the Culture Buildings menu for every
+installed History Edition language pack. You can keep multiple packs in
+the same game folder. Setup uses each pack's own text and verifies its
+interface files before adding icons. The released **v0.11.0-beta.1**
+installer still requires Dutch game files.
+
+| Game language | Entry in the Ornaments menu |
+| --- | --- |
+| Dutch | Culturele gebouwen |
+| English | Cultural Buildings |
+| French | Bâtiments culturels |
+| German | Kulturgebäude |
+| Italian | Edifici culturali |
+| Spanish | Edificios culturales |
+
 **Ornaments → Cultural Buildings** opens ten submenus for Venetian, African,
 Moorish, Bedouin, Mongolian, Aztec, Inuit, Native American, Polynesian and Pirate
 architecture. The menu offers 157 build choices, including 20 residence
@@ -40,7 +55,8 @@ python -m pip install -e ".[culture-buildings]"
 Set `$originalGame` to the original registered Anno installation and
 `$cultureCopy` to a new folder outside the game. For Food Overhaul Off, set
 `$donorGame` to the original installation with the exact supported stock files
-or a verified game copy with those files.
+or a verified game copy with those files. Use the same language packs on
+the donor and original games.
 
 ```powershell
 python -m anno1503_overhaul.culture_buildings build --original-game "$originalGame" --donor "$donorGame" --food-overhaul off --copy "$cultureCopy"
@@ -65,8 +81,12 @@ copy. Use separate saves for each Food profile.
 
 ## Validation
 
-- Both Food profiles rebuild with their reviewed file hashes. The palette,
-  frame-size, localized tooltip and catalogue tests run without game files.
+- The Dutch stock and Food 0.6 builds reproduce their reviewed hashes. The
+  palette, frame-size, localized tooltip and catalogue tests run without
+  game files. Fixtures cover the file inventories for all 63 nonempty
+  language pack combinations with Food enabled and disabled. The other
+  five languages still need checks against their actual text files and
+  in-game menus.
 - To check native menu paths, set `ANNO_CULTURE_STOCK` and `ANNO_CULTURE_FOOD`
   to the corresponding copy roots before Culture Buildings is applied. Run
   `python -B -m unittest discover -s tests -p "test_culture*.py"` with Unicorn

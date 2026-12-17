@@ -59,7 +59,7 @@ class BetaBundle(unittest.TestCase):
         index = builder.release_index(files)
         from anno1503_overhaul import __version__
         from anno1503_overhaul.features import default_catalog
-        self.assertEqual(index['version'], '0.11.0-beta.1')
+        self.assertEqual(index['version'], '0.11.0-beta.2')
         self.assertEqual(index['version'].replace('-beta.', 'b'), __version__)
         self.assertIn(f'version = "{__version__}"', (ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
         self.assertCountEqual(index['available_features'], [
@@ -70,7 +70,7 @@ class BetaBundle(unittest.TestCase):
         self.assertIs(index['files'], files)
         self.assertFalse(index['game_files_distributed'])
         self.assertTrue(index['food_requires_new_world'])
-        self.assertEqual(builder.release_index(files, version='0.11.0-beta.2')['version'], '0.11.0-beta.2')
+        self.assertEqual(builder.release_index(files, version='0.11.0-beta.1')['version'], '0.11.0-beta.1')
         for value in (None, 10, '../release', '0.10.0', '0.10.0-beta.0'):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'release version'):
                 builder.release_index(files, version=value)

@@ -29,7 +29,7 @@ FORBIDDEN = {'.dll', '.exe', '.scp', '.sze', '.sav', '.dmp', '.dat', '.zip', '.7
              '.pyc', '.pyo', '.pdb', '.obj', '.o', '.a', '.lib', '.key', '.pem', '.pfx',
              '.wav', '.ogg', '.mp3', '.flac', '.tex', '.gfx', '.addon', '.classic'}
 RELEASE_KIND = 'anno1503-public-beta-release-files'
-RELEASE_VERSION = '0.11.0-beta.1'
+RELEASE_VERSION = '0.11.0-beta.2'
 # Only the separately versioned recipes have independent numbers.
 BUNDLED_FEATURES = ('world_settings', 'food_overhaul', 'bug_fixes', 'culture_buildings', 'lan_multiplayer')
 FEATURE_VERSIONS = {'world_settings': '0.9.0-beta.1', 'food_overhaul': '0.6.0-dev.1',

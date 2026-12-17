@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.11.0-beta.2 (unreleased)
+
+Changes since [0.11.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1).
+
+- Fixed **Check installation** rejecting the original English `fenster.inc`
+  and requiring Dutch game files. Setup lists the detected languages and
+  checks each installed pack, including mixed installations.
+- World Settings recognizes the twelve endless-game scenarios in Dutch,
+  English, French, German, Italian and Spanish. It checks localized scenes
+  before using them to build world assets.
+- Food 0.6 and Culture Buildings update labels and artwork in each installed
+  pack. Bug Fixes checks for both King of Ore files in every detected pack.
+- Fixed **Unexpected King of Ore objective markup** during installation.
+  Setup locates the two objectives by their quest IDs even when the English
+  table layout differs. It still checks the original files and scenario rules.
+- Setup keeps its action buttons visible on shorter screens and at higher
+  Windows display scaling. Scroll the form to reach additional options.
+- Multiplayer can compare installations with different languages while
+  still checking the selected features, game data and native modules.
+- After adding or removing language packs, choose a new modded copy folder.
+  See [language support and test coverage](INSTALLER.md#language-packs-in-the-development-build).
+
 <a name="0110-beta1--release-candidate"></a>
 
 ## 0.11.0-beta.1

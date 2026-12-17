@@ -10,6 +10,8 @@
 
 > [!IMPORTANT]
 > All five features are available together in **v0.11.0-beta.1** on **64-bit History Edition with Dutch game data**. Each player needs a licensed installation and a normal Ubisoft Connect session. The earlier **v0.10.0-beta.1** installer only offers World Settings, Food overhaul and Bug Fixes.
+>
+> The [v0.11.0-beta.2 candidate](docs/INSTALLER.md#language-packs-in-the-development-build) fixes **Check installation** rejecting English or mixed language packs. The v0.11.0-beta.1 download still has this limitation.
 
 1. Open [v0.11.0-beta.1 on GitHub](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.1) and download **Anno1503GrandOverhaul-Beta.zip** under **Assets**. The matching **.zip.sha256** file is there if you want to verify the download. Extract the whole ZIP outside your game folder.
 2. Close Anno and open **Anno1503OverhaulSetup.exe**. Confirm the **Original game folder** and choose a separate **Modded copy folder**.

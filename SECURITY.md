@@ -9,8 +9,8 @@ security support branches.
 
 The installer targets the inspected **64-bit Anno 1503 History Edition**.
 The five-feature setup includes World Settings, Food overhaul 0.6, Bug Fixes,
-Culture Buildings and experimental Local-host multiplayer. World Settings and
-Food require the supported Dutch scene and UI files. See the
+Culture Buildings and experimental Local-host multiplayer. In the published
+beta, World Settings and Food require the supported Dutch scene and UI files. See the
 [installer guide](docs/INSTALLER.md) for language support by feature and
 [beta validation record](docs/BETA_011_VALIDATION.md) for the scope of testing.
 

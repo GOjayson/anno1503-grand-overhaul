@@ -25,17 +25,43 @@ Connect as usual.
    you can also use its desktop shortcut. Wait for activation to finish
    before choosing a game mode.
 
-On a 1024 × 768 display the bottom buttons may be clipped, even when Setup
-is maximized. Return Setup to a normal window and use Tab or Shift+Tab to
+In **v0.11.0-beta.1**, the bottom buttons may be clipped on shorter screens
+or at high Windows display scaling. Return Setup to a normal window and use Tab or Shift+Tab to
 reach the controls. The button order is **Check installation**, **Install
 selected features**, **Restore original game**, **Start Anno**. Confirm
 which button has focus before activating it.
 
-Food and World Settings require the reviewed Dutch scene and UI inputs.
+In **v0.11.0-beta.1**, Food and World Settings require the reviewed Dutch
+scene and UI inputs. Even a second language alongside Dutch can cause
+**Check installation** to stop on a file such as `Languages/Eng/ToolGfx/fenster.inc`.
 Standalone Bug Fixes supports the six Ubisoft Connect languages listed
 [below](#choose-features-and-folders). Setup checks the required game files
 for your selection. Prepared files and the matching launcher stay in the
 local application-data cache.
+
+### Language packs in the development build
+
+The **v0.11.0-beta.2** candidate detects Dutch, English, French, German, Italian
+and Spanish game data, individually or together. Leave the game folders
+and filenames as installed. **Check installation** lists the detected
+languages. If you change the packs in Ubisoft Connect, choose a fresh
+**Modded copy folder** so Setup can copy the new selection.
+
+The development build keeps the action buttons visible as you scroll the
+form. You can leave Windows display scaling at your preferred setting.
+
+World Settings checks the installed endless-game scenes. Food 0.6 and
+Culture Buildings update each pack's own text and interface files. Bug
+Fixes checks the quest and sound assets for each pack. It identifies the
+two King of Ore objectives by their quest IDs, including when the English
+quest file places its links in different table cells. Multiplayer peers
+can use different game languages with matching builds, features and
+gameplay files. Setup and the World Settings editor still use English.
+
+Dutch is the only full retail pack tested locally. Automated tests for the
+other packs use Ubisoft manifest fingerprints, shared stock assets and
+fixtures. Gameplay and the translated menus still need in-game checks.
+The preserved Food 0.5 development profile keeps its original requirements.
 
 <a name="next-release-candidate"></a>
 

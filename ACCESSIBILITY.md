@@ -27,11 +27,11 @@ interface or audio. Their accessibility remains constrained by the base game.
   particular island currently uses a map click. Textual island details and a
   labeled legend supplement the preview; a complete nonvisual map workflow has
   not been validated.
-- On a 1024 × 768 display the buttons at the bottom of Setup can be clipped
-  even when maximized. Restore the window to its normal size and use **Tab**
-  or **Shift+Tab** to move between controls. Check which button has focus
-  before activating it. Other screen sizes, text sizes and scaling settings
-  still need testing, including the fixed layout in World Settings.
+- In **v0.11.0-beta.1** the bottom buttons in Setup can be clipped on small
+  screens or at high Windows display scaling. Use **Tab** or **Shift+Tab**
+  to move between controls and check which button has focus before activating it.
+  The unreleased Setup keeps the actions visible while the form scrolls.
+  The separate in-game World Settings editor still needs its own layout checks.
 - Screen-reader announcements, keyboard focus order, high-contrast modes,
   color-vision alternatives and assistive-input compatibility have not had a
   systematic accessibility audit. No broad compatibility claim is made for

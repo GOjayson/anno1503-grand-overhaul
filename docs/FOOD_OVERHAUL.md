@@ -6,7 +6,9 @@ In 0.11.0-beta.1, the food delivered to a household determines the food
 component of growth, population loss and promotion. You can combine Food
 with World Settings, Bug Fixes, Culture Buildings and Local-host multiplayer.
 
-The supported build uses AMD64 History Edition and Dutch UI inputs. See
+The published beta uses AMD64 History Edition and Dutch UI inputs.
+The [development installer](INSTALLER.md#language-packs-in-the-development-build)
+also prepares Food 0.6 labels and artwork for other installed language packs. See
 [current validation](BETA_011_VALIDATION.md) and the earlier
 [Food-only](FOOD_06_VALIDATION.md) and [Food with World Settings](FOOD_WORLD_VALIDATION.md)
 checks. Full tier progression and long-session balance remain unverified.
