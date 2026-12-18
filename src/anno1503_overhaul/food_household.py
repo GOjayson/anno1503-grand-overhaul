@@ -12,6 +12,8 @@ import struct
 import subprocess
 import tempfile
 
+from .compiler import compile_dll
+from .compiler_diagnostics import compilation_error
 from .filesystem import checked_path
 from .world_native import _pe, _offset, _align, checksum
 from .world_runtime_build import PE, normalize_pe_metadata
@@ -59,10 +61,9 @@ def compile_payload(compiler_path):
                    '-shared', '-nostdlib', '-O2', '-g0', '-fno-builtin',
                    '-fno-stack-protector', '-Wall', '-Wextra', '-Werror',
                    str(source), '-o', str(output)]
-        run = subprocess.run(command, capture_output=True, text=True,
-                             timeout=120, check=False, **options)
-        if run.returncode or not output.is_file():
-            raise FoodHouseholdError('Food display compilation failed: ' + run.stderr[-8000:])
+        run = compile_dll(command, cwd=folder, label='Food display', timeout=120, **options)
+        if run.returncode:
+            raise FoodHouseholdError(compilation_error('Food display', run.stdout, run.returncode))
         raw, normalized = normalize_pe_metadata(output.read_bytes())
     pe = PE(raw)
     if pe.directory(1) != (0, 0) or pe.directory(13) != (0, 0):

@@ -16,6 +16,8 @@ import sys
 import uuid
 
 from . import world_runtime_build as old
+from .compiler import compile_dll
+from .compiler_diagnostics import compilation_error
 from .filesystem import checked_path
 from .world_options import apply_options, generator_id, PRIVATE, SETTINGS_SIZE, PREVIEW_SIZE, VERSION
 from .world_options_visibility_calls import CALLS, DISPLAY_SHA256, verify_visibility_call_preimages
@@ -515,20 +517,28 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
         report['multiplayer_huge_planning'] = True
     (output / 'SOURCE_PROOF.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     working = stage / 'developer/source/runtime_dev3'
-    build = output / 'compiler'
-    build.mkdir()
-    environment = os.environ.copy()
-    for key, child in (('ZIG_GLOBAL_CACHE_DIR', 'global'), ('ZIG_LOCAL_CACHE_DIR', 'local'), ('TEMP', 'tmp'), ('TMP', 'tmp')):
-        directory = build / child
-        directory.mkdir(exist_ok=True)
-        environment[key] = str(directory)
     runtime = working / 'AnnoWorldSettings.dll'
     command = [str(zig), 'cc', '-target', 'x86_64-windows-gnu', '-shared', '-O2', '-Wall', '-Wextra', '-Werror',
                *(['-DWS_UNIFIED_WORLD'] if unified else []),
                '-I', str(working), '-o', str(runtime), *[str(stage / name) for name in UNITS],
                '-lbcrypt', '-luser32', '-lgdi32', '-lkernel32']
-    result = subprocess.run(command, cwd=working, env=environment, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, encoding='utf-8', errors='replace', **compiler_options)
+    if _public_inputs is None:
+        # Keep the historical development build and its on-disk compiler evidence.
+        build = output / 'compiler'
+        build.mkdir()
+        environment = os.environ.copy()
+        for key, child in (('ZIG_GLOBAL_CACHE_DIR', 'global'), ('ZIG_LOCAL_CACHE_DIR', 'local'),
+                           ('TEMP', 'tmp'), ('TMP', 'tmp')):
+            directory = build / child
+            directory.mkdir(exist_ok=True)
+            environment[key] = str(directory)
+        result = subprocess.run(command, cwd=working, env=environment, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, encoding='utf-8', errors='replace')
+    else:
+        result = compile_dll(command, cwd=working, label='World options', **compiler_options)
+        if result.returncode:
+            # The unified installer removes its staging directory on exit.
+            raise old.RuntimeBuildError(compilation_error('World options', result.stdout, result.returncode))
     (output / 'build.log').write_text(result.stdout, encoding='utf-8')
     if result.returncode:
         raise old.RuntimeBuildError('World options compilation failed; staged sources and build.log were retained: ' + str(output))

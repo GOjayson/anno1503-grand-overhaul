@@ -28,6 +28,8 @@ class BetaBundle(unittest.TestCase):
     def test_modular_release_requires_food_artwork_c_and_the_reviewed_world_source_closure(self):
         files = builder.public_inventory(ROOT)
         for name in ('src/anno1503_overhaul/native/food_household.c',
+                     'src/anno1503_overhaul/compiler.py',
+                     'src/anno1503_overhaul/compiler_diagnostics.py',
                      'docs/CHANGELOG.md', 'docs/CULTURE_BUILDINGS.md', 'docs/MULTIPLAYER.md',
                      'src/anno1503_overhaul/ambient_sound_baselines.py',
                      'src/anno1503_overhaul/food_progression.py',

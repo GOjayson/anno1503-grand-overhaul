@@ -36,7 +36,8 @@ FEATURE_VERSIONS = {'world_settings': '0.9.0-beta.1', 'food_overhaul': '0.6.0-de
                     'bug_fixes': '1.2'}
 _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in (
     'frozen_runner', 'legacy_worker', 'installer', 'selector', 'filesystem', 'packages',
-    'vanilla', 'beta_package', 'beta_inputs', 'world_runtime_build', 'world_options_build',
+    'vanilla', 'beta_package', 'beta_inputs', 'compiler', 'compiler_diagnostics',
+    'world_runtime_build', 'world_options_build',
     'world_scene_baselines', 'world_scene_routes', 'world_scenes', 'food_locales',
     'food06_package', 'food_artwork', 'food_diet', 'food_household', 'food_progression', 'food_supply',
     'food_world_ai', 'food_world_backend', 'food_world_bug_fixes', 'food_world_package',

@@ -11,6 +11,8 @@ import subprocess
 
 from . import beta_inputs, food_launch
 from .client_context import start_game
+from .compiler import compile_dll
+from .compiler_diagnostics import compilation_error
 from .filesystem import checked_path, file_sha, read_copy_marker, safe_child
 from .multiplayer_menu_world import WORLD_RUNTIME
 from .multiplayer_native_images import (
@@ -41,21 +43,15 @@ def _compile_adapter(compiler, scratch, calls, world_pin: str | None) -> bytes:
                           encoding="ascii")
         options += ["-DWS_UNIFIED_WORLD", "-DANNO_MENU_WORLD_VISIBILITY", "-DANNO_MENU_WORLD_HUGE", "-DANNO_MENU_WORLD_DISASTERS"]
 
-    environment = os.environ.copy()
-    for key, child in (("ZIG_GLOBAL_CACHE_DIR", "zig-global"), ("ZIG_LOCAL_CACHE_DIR", "zig-local")):
-        folder = scratch / child
-        folder.mkdir()
-        environment[key] = str(folder)
-    result = subprocess.run(
+    result = compile_dll(
         [str(compiler), "cc", "-target", "x86_64-windows-gnu", "-shared", "-O2", "-Wall", "-Wextra",
          "-Werror", "-std=c11", *options, "-I", str(_NATIVE), "-I", str(scratch), "-o", str(candidate),
          str(_NATIVE / "multiplayer_adapter.c"), "-lws2_32", "-luser32", "-lgdi32", "-lbcrypt"],
-        cwd=scratch, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        encoding="utf-8", errors="replace", creationflags=subprocess.CREATE_NO_WINDOW,
+        cwd=scratch, label="Multiplayer adapter", creationflags=subprocess.CREATE_NO_WINDOW,
     )
-    (scratch / "multiplayer-build.log").write_text(result.stdout, encoding="utf-8")
     if result.returncode:
-        raise RuntimeError("Multiplayer adapter compilation failed. Build staging was retained.")
+        raise RuntimeError(compilation_error("Multiplayer adapter", result.stdout, result.returncode))
+    (scratch / "multiplayer-build.log").write_text(result.stdout, encoding="utf-8")
     binary, _ = normalize_pe_metadata(candidate.read_bytes())
     if world_pin is not None:
         calls = (*calls, (None, None, "AnnoMenuRouteScene"), (None, None, "AnnoMenuCoopScene"))

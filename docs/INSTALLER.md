@@ -57,6 +57,23 @@ Only Dutch has been checked with a complete retail installation. See the
 for coverage of the other languages. The preserved Food 0.5 development
 profile keeps its original requirements.
 
+### If compilation fails
+
+Food can compile during **Check installation**. With Local-host multiplayer
+selected, Setup builds the multiplayer components during **Install selected
+features**. A successful check alone does not cover that step.
+
+If you see **Food display compilation failed**, **World options compilation
+failed** or **Multiplayer adapter compilation failed**, keep the exact error
+text and note which features you selected. The beta.2 multiplayer error can
+point to a temporary folder that Setup has already removed.
+
+In the updated source build, Setup uses a private compiler cache and retries
+a temporary object error once. If compilation still fails, Setup shows the
+error and tries to save a short summary in
+`%LOCALAPPDATA%\Anno1503GrandOverhaul\Logs`. Share just the summary and your
+feature choices after checking for personal details. Keep game files private.
+
 <a name="next-release-candidate"></a>
 
 ## Choose your features
