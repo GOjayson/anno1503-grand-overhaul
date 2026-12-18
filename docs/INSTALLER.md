@@ -2,7 +2,7 @@
 
 ## Windows beta
 
-Find **v0.11.0-beta.2** on [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases).
+Find the newest Windows beta on [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases).
 Download **Anno1503GrandOverhaul-Beta.zip** under **Assets**. The ZIP
 includes the multiplayer helper, Python runtime and compiler. Setup builds
 your selection from a licensed 64-bit (AMD64) copy of Anno 1503 History
@@ -32,13 +32,13 @@ control into view. Long error messages scroll separately.
 
 ### Language packs
 
-All five features in **v0.11.0-beta.2** support **Dutch, English, French,
+Since **v0.11.0-beta.2**, all five features support **Dutch, English, French,
 German, Italian and Spanish**. You can install one or several packs in
 Ubisoft Connect. Leave the game folders and filenames as installed.
 
 If **Check installation** stops at `Languages/Eng/ToolGfx/fenster.inc`
 or reports **Unexpected King of Ore objective markup**, check that you
-opened v0.11.0-beta.2. The earlier installer can reject original English
+opened v0.11.0-beta.2 or newer. The earlier installer can reject original English
 files. If the error persists, confirm the original game folder and verify
 the game files through Ubisoft Connect. Setup checks the files needed
 for the selected features in each detected pack. A missing or modified
@@ -68,10 +68,10 @@ failed** or **Multiplayer adapter compilation failed**, keep the exact error
 text and note which features you selected. The beta.2 multiplayer error can
 point to a temporary folder that Setup has already removed.
 
-In the updated source build, Setup uses a private compiler cache and retries
-a temporary object error once. If compilation still fails, Setup shows the
-error and tries to save a short summary in
-`%LOCALAPPDATA%\Anno1503GrandOverhaul\Logs`. Share just the summary and your
+In v0.11.0-beta.3, Setup uses a private compiler cache and retries a
+temporary object error once. If compilation still fails, Setup shows the
+error and tries to save a short `compiler-*.log` summary in
+`%LOCALAPPDATA%\Anno1503GrandOverhaul\Logs`. Share just the newest summary and your
 feature choices after checking for personal details. Keep game files private.
 
 <a name="next-release-candidate"></a>
@@ -121,14 +121,14 @@ for the tested steps, recovery advice and limits.
 The completed live checks below used **beta.1 development builds** with all
 five features on two computers. The open items describe remaining gameplay
 and recovery checks. See [validation by build](BETA_011_VALIDATION.md) for
-the separate beta.2 installer checks.
+the separate beta.2 and beta.3 installer checks.
 
 - [x] Install all five features and launch from Windows Setup on both PCs.
 - [x] Save and resume classic New Earth with two different LAN names and
       separate flags. Check food, residents and decorations after reloading.
 - [x] Start a Huge 2048 × 2048 custom world with 50 islands and resume two
       manual saves without restarting either game. One join required a retry.
-- [ ] Repeat single-player building, saving and reloading on beta.2,
+- [ ] Repeat single-player building, saving and reloading on beta.3,
       switch to two-player LAN and return to single-player in one launch.
 - [ ] Repeat both join orders with unchanged saves. Check cold starts,
       exit autosaves, missing files and recovery from older profile folders.

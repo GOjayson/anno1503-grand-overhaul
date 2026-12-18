@@ -25,7 +25,7 @@ every historical native package or unperformed gameplay evidence.
 
 ## Priority: modular platform and existing features
 
-The v0.11.0-beta.2 Windows installer offers five features and a shared
+The Windows beta installer offers five features and a shared
 restoration journal. It supports six [language packs](INSTALLER.md#language-packs)
 individually or together. Setup keeps its actions visible while the form
 scrolls. These changes have automated coverage. The earlier

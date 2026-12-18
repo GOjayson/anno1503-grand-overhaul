@@ -5,7 +5,7 @@ Select **Local-host multiplayer** in the
 and direct Internet play. The steps below cover two players on LAN with
 separate flags.
 
-In **v0.11.0-beta.2**, each PC can use a different combination of the six
+In **v0.11.0-beta.2 and newer**, each PC can use a different combination of the six
 supported [language packs](INSTALLER.md#language-packs). The compatibility
 check allows translated labels, artwork and scenario lists while still
 requiring the same build, features and gameplay files. After adding or
@@ -523,7 +523,7 @@ The private candidate installer can stage a copy with World Settings
 unselected. That copy has the same multiplayer adapter and worker without
 the companion DLL, and its in-game host and join dialogs omit the custom
 map controls. This earlier test build allowed different World Settings
-selections on stock maps. **The v0.11.0-beta.2 managed installer requires
+selections on stock maps. **The current managed installer requires
 the same build and feature selections on both PCs even for stock maps.**
 Generated maps also require matching World Settings files.
 
@@ -654,7 +654,7 @@ has closed. Offline tests cover both transitions and reject modification
 while a World exists.
 
 This test used a verified Dutch scenario for the AI players' seats and
-profiles. In v0.11.0-beta.2 the exporter can use any of the six supported
+profiles. Since v0.11.0-beta.2 the exporter can use any of the six supported
 language packs. It reserves the native
 computer colours and places starting ships near separate islands. The
 adapter uses the stock controller and the matching peer rebuild checks

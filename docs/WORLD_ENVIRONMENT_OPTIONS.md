@@ -9,7 +9,7 @@ multiplayer** in the same installation. The host chooses the custom map
 for a new LAN game. See the [LAN guide](MULTIPLAYER.md) for joining and
 resuming a saved game.
 
-In v0.11.0-beta.2, World Settings recognizes the 12 classic and Add-On
+Since v0.11.0-beta.2, World Settings recognizes the 12 classic and Add-On
 endless scenarios across the [six supported game languages](INSTALLER.md#language-packs).
 The editor uses English regardless of the game's language.
 

@@ -6,7 +6,7 @@ Each household's food supply affects growth, population loss and promotion.
 You can combine Food with World Settings, Bug Fixes, Culture Buildings
 and Local-host multiplayer.
 
-**v0.11.0-beta.2** supports any combination of the Dutch, English, French,
+**v0.11.0-beta.2 and newer** support any combination of the Dutch, English, French,
 German, Italian and Spanish [language packs](INSTALLER.md#language-packs)
 for 64-bit History Edition. Setup prepares the five food labels, market
 and stand names, and interface artwork for each installed pack. If you

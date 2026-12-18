@@ -4,7 +4,7 @@ Select **Culture Buildings** in [Windows Setup](INSTALLER.md) and choose
 **Start Anno**. For LAN play, enable the same features on both computers.
 Keep your matching game copy for saves that contain these buildings.
 
-**v0.11.0-beta.2** supports any combination of the six History Edition
+**v0.11.0-beta.2 and newer** support any combination of the six History Edition
 [language packs](INSTALLER.md#language-packs) below. Setup prepares menus,
 building names and icons for each installed pack, with or without Food
 overhaul. If you add or remove a pack, choose a new **Modded copy folder**.

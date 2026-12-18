@@ -18,7 +18,7 @@ Restoration returns managed files to the verified vanilla baseline.
 | Smarter AI | Planned | Existing AI adaptations do not cover the full economy | Unavailable as a separate module |
 | Knowledge overhaul | Planned | Education and research changes under consideration | Unavailable |
 
-All five features can be enabled together in v0.11.0-beta.2 with any
+In v0.11.0-beta.2 and newer, you can enable all five features together with any
 combination of the [six supported language packs](INSTALLER.md#language-packs).
 See [what was tested](BETA_011_VALIDATION.md) for automated and live checks.
 The development history below describes earlier builds individually.

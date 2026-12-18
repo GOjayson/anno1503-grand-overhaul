@@ -6,7 +6,7 @@ Security fixes focus on the [most recent published Windows beta](https://github.
 Earlier development builds have no separate security support branches.
 
 The installer targets the inspected **64-bit Anno 1503 History Edition**.
-In v0.11.0-beta.2, all five features support the six
+Since v0.11.0-beta.2, all five features support the six
 [game language packs](docs/INSTALLER.md#language-packs) individually or
 together. Setup checks the original files needed for the selected features.
 See the [validation record](docs/BETA_011_VALIDATION.md) for what was tested.

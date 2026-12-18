@@ -9,11 +9,11 @@
 ## Install the Windows beta
 
 > [!IMPORTANT]
-> **v0.11.0-beta.2** supports all five features with **Dutch, English, French, German, Italian and Spanish** game files. You can have several [language packs](docs/INSTALLER.md#language-packs) installed at once. Each player needs a licensed 64-bit copy of Anno 1503 History Edition and a Ubisoft Connect session.
+> Since **v0.11.0-beta.2**, all five features support **Dutch, English, French, German, Italian and Spanish** game files. You can have several [language packs](docs/INSTALLER.md#language-packs) installed at once. Each player needs a licensed 64-bit copy of Anno 1503 History Edition and a Ubisoft Connect session.
 >
-> Check the version on the download page. The older v0.11.0-beta.1 installer can reject English or mixed language packs.
+> The v0.11.0-beta.1 installer can reject English or mixed language packs. For Food or multiplayer build errors, see [compiler troubleshooting](docs/INSTALLER.md#if-compilation-fails).
 
-1. Find **v0.11.0-beta.2** on [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases). Under **Assets**, download **Anno1503GrandOverhaul-Beta.zip** and the matching **.zip.sha256** if you want to verify it. Extract the entire ZIP outside the game folder.
+1. Find the newest Windows beta on [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases). Under **Assets**, download **Anno1503GrandOverhaul-Beta.zip** and the matching **.zip.sha256** if you want to verify it. Extract the entire ZIP outside the game folder.
 2. Close Anno and open **Anno1503OverhaulSetup.exe**. Confirm the **Original game folder** and choose a separate **Modded copy folder**.
 3. Choose your features. **World Settings** starts checked. You can enable all five together. For multiplayer, use the same release and features on each PC. Game languages can differ.
 4. Click **Check installation**, review the detected languages and destination, then click **Install selected features**.

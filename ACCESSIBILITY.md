@@ -7,7 +7,7 @@ accessibility standard.
 
 ## Current scope
 
-The Windows installer for **v0.11.0-beta.2** targets **64-bit Anno 1503
+The Windows beta installer targets **64-bit Anno 1503
 History Edition**. Setup and the World Settings editor use English.
 All five features support [six game languages](docs/INSTALLER.md#language-packs).
 

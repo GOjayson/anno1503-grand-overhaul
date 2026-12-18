@@ -1,5 +1,25 @@
 # Validation for the 0.11.0 Windows betas
 
+## Beta.3 automated checks
+
+The private installer build used for these tests contained the compiler
+fixes and still carried the beta.2 version number.
+
+- With a Windows file lock on a cached object, the compiler reported
+  `error: Unexpected` for the Food display and for the multiplayer World
+  Settings build. Retrying in a fresh cache produced the expected binaries.
+  The original multiplayer report did not include the compiler diagnostic.
+- The packaged installer worker installed and restored a separate Dutch
+  game copy for each combination of Food 0.6 and Local-host multiplayer.
+  World Settings, Bug Fixes and Culture Buildings stayed enabled. The
+  inherited compiler cache paths were unusable. All 8,194 original files
+  matched their source hashes after each restore.
+- A forced compiler error left a readable diagnostic after Setup removed
+  the temporary build folder.
+
+These checks covered installation and recovery. They did not launch Anno
+or verify a live multiplayer session.
+
 ## Beta.2 automated checks
 
 The v0.11.0-beta.2 checks covered Setup and package preparation. The live

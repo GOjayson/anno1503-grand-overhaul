@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.11.0-beta.3
+
+Changes since [0.11.0-beta.2](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.2).
+
+- Setup gives the Food 0.6 household display, World Settings and multiplayer
+  adapter their own compiler caches. This prevents a locked object in a
+  shared cache from blocking installation.
+- If the compiler reports `Unexpected`, `SharingViolation` or `FileBusy`,
+  Setup discards the partial output and retries compilation once in a
+  fresh folder. The same binary checks still apply.
+- Setup shows the compiler error and saves a [short diagnostic](INSTALLER.md#if-compilation-fails)
+  outside the temporary build folder so it survives cleanup.
+
+[Automated installer checks](BETA_011_VALIDATION.md#beta3-automated-checks)
+covered all four Food and multiplayer combinations with Dutch game files.
+The cause on the reporting player's PC remains unconfirmed.
+
 ## 0.11.0-beta.2
 
 [Windows downloads](https://github.com/GOjayson/anno1503-grand-overhaul/releases) · [Installation](INSTALLER.md) · [Test coverage](BETA_011_VALIDATION.md#beta2-automated-checks)
