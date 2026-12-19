@@ -98,11 +98,11 @@ automatically use the latest supported Food version, currently 0.6, whenever
 **Food overhaul** is selected. This also applies when you load a saved
 feature profile. Keep older saves with their matching installation.
 
-In the current development build, selecting **Food overhaul** automatically
+In v0.12.0-beta.1, selecting **Food overhaul** automatically
 includes [Vodka, Beer and Rum](FOOD_OVERHAUL.md#tavern-drinks). There is no
-extra option to select. The published v0.11.0-beta.3 still uses one Alcohol
-good. To try the new drinks alongside an older installation, choose a fresh
-**Modded copy folder** and start a new endless world.
+extra option to select. Even if you already played Food 0.6 with a single
+Alcohol good, choose a fresh **Modded copy folder** and start a new endless
+world. Keep the previous installation for older saves.
 
 Source Setup can prepare files, but launching multiplayer requires the
 worker retained by Windows Setup.
@@ -126,18 +126,21 @@ for the tested steps, recovery advice and limits.
 
 ### Release checklist for the packaged installer
 
-The completed live checks below used **beta.1 development builds** with all
-five features on two computers. The open items describe remaining gameplay
-and recovery checks. See [validation by build](BETA_011_VALIDATION.md) for
-the separate beta.2 and beta.3 installer checks.
+The first three checks used **v0.11.0-beta.1 development builds** with all
+five features on two computers. See [validation by build](BETA_011_VALIDATION.md)
+for those sessions and the separate beta.2 and beta.3 installer checks.
 
 - [x] Install all five features and launch from Windows Setup on both PCs.
 - [x] Save and resume classic New Earth with two different LAN names and
       separate flags. Check food, residents and decorations after reloading.
 - [x] Start a Huge 2048 × 2048 custom world with 50 islands and resume two
       manual saves without restarting either game. One join required a retry.
-- [ ] Repeat single-player building, saving and reloading on beta.3,
-      switch to two-player LAN and return to single-player in one launch.
+- [x] On the Dutch v0.12.0-beta.1 candidate, verify both Venetian chapel
+      build orders, a fresh custom world, Pioneer diets, Tavern restocking
+      and a same-session reload. See the [test results](CHANGELOG.md#0120-beta1).
+- [ ] Test Beer, Rum and the later residence tiers in a fresh game.
+- [ ] Switch from single-player to two-player LAN and back in one launch
+      with the new Food and Culture Buildings options.
 - [ ] Repeat both join orders with unchanged saves. Check cold starts,
       exit autosaves, missing files and recovery from older profile folders.
 - [ ] Verify guest ship orders, custom visibility and disasters after reload,

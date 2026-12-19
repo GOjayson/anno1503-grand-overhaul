@@ -1,8 +1,8 @@
 # Food overhaul
 
 Select **Food overhaul** and **start a new endless world**. Setup automatically
-installs the latest supported version, currently Food 0.6. The current
-development build includes five foods and [three Tavern drinks](#tavern-drinks).
+installs the latest supported version, currently Food 0.6. The v0.12.0-beta.1
+installer includes five foods and [three Tavern drinks](#tavern-drinks).
 Leaving Food unchecked keeps the standard food and alcohol economy.
 Each household's food supply affects growth, population loss and promotion.
 You can combine Food with World Settings, Bug Fixes, Culture Buildings
@@ -104,9 +104,9 @@ preparation time; it is not added to this public repository.
 
 Select **Food overhaul** in Setup to include Vodka, Beer and Rum automatically.
 You can enable [Culture Buildings](CULTURE_BUILDINGS.md) separately for the
-Pirate farm and Tavern. The published v0.11.0-beta.3 still has one Alcohol
-good. Keep older saves with their original installation and start a **new
-endless world** with the three drinks.
+Pirate farm and Tavern. Food 0.6 in v0.11.0-beta.3 used one Alcohol
+good. Keep those saves with their original installation. Use a fresh
+modded copy and start a **new endless world** with the three drinks.
 
 | Drink | Production chain | Availability |
 | --- | --- | --- |

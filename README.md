@@ -11,7 +11,7 @@
 > [!IMPORTANT]
 > Since **v0.11.0-beta.2**, all five features support **Dutch, English, French, German, Italian and Spanish** game files. You can have several [language packs](docs/INSTALLER.md#language-packs) installed at once. Each player needs a licensed 64-bit copy of Anno 1503 History Edition and a Ubisoft Connect session.
 >
-> The v0.11.0-beta.1 installer can reject English or mixed language packs. For Food or multiplayer build errors, see [compiler troubleshooting](docs/INSTALLER.md#if-compilation-fails).
+> **Upgrading to v0.12.0-beta.1 with Food?** Use a fresh modded copy and start a new endless world. Keep your previous copy for older saves, including worlds made with the single Alcohol good in Food 0.6.
 
 1. Find the newest Windows beta on [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases). Under **Assets**, download **Anno1503GrandOverhaul-Beta.zip** and the matching **.zip.sha256** if you want to verify it. Extract the entire ZIP outside the game folder.
 2. Close Anno and open **Anno1503OverhaulSetup.exe**. Confirm the **Original game folder** and choose a separate **Modded copy folder**.
@@ -79,7 +79,7 @@ the rest of the world waits to be explored.
 ![Starting ship in a patch of charted water surrounded by unexplored darkness](docs/screenshots/terra-incognita-in-game.png)
 
 [Browse all 15 screenshots](docs/SCREENSHOTS.md) to see more World Settings
-options and the Food overhaul from the source development build.
+options and the Food overhaul.
 
 ## Playing together
 
@@ -95,16 +95,16 @@ confirms the save. Each player needs their own local save file. See the
 
 ## Building and feeding a town
 
-The [Culture Buildings development branch](docs/CULTURE_BUILDINGS.md) offers
+[Culture Buildings](docs/CULTURE_BUILDINGS.md) offers
 two construction modes across ten styles. **Decorative** has 196 models
 for five coins each. **Functional** has 20 residence choices and 86 other
-buildings, including trading posts, forts and ice fishing huts. The published beta.3
-installer still has the earlier 157 choices.
+buildings, including trading posts, forts and ice fishing huts. You can mix
+both modes in one town.
 
 With Food 0.6, each unlocked food contributes its share of a household's diet
 toward population growth, loss and promotion. For example, a Pioneer house
 supplied with Fish and Potatoes can meet about 90% of its food requirement.
-In the current development build, **Food overhaul** also includes
+In v0.12.0-beta.1, **Food overhaul** also includes
 [Vodka, Beer and Rum](docs/FOOD_OVERHAUL.md#tavern-drinks). Plant potatoes
 at a small farm for both food and Vodka. Later, supply Beer or Rum to
 meet Citizen demand. Leave Food unchecked to keep the original economy.

@@ -1,13 +1,64 @@
 # Changelog
 
-## Unreleased
+## 0.12.0-beta.1
 
-- Selecting **Food overhaul** now includes Vodka, Beer and Rum. Small farms
-  produce Potatoes and Vodka from potato fields. Taverns show each drink's
-  stock and houses show how much of their Tavern demand has been met.
-- New Food installations include the drinks with any combination of World
-  Settings, Culture Buildings, Bug Fixes and Local-host multiplayer. Existing
-  installations keep their original rules.
+Changes since [0.11.0-beta.3](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.3).
+
+**Start a new endless world with the new Food overhaul.** Use a fresh modded
+copy. Keep older saves with their matching installation, including Food 0.6
+worlds that used the single Alcohol good.
+
+### Culture Buildings
+
+- Open **Ornaments → Cultural Buildings** and switch between Decorative and
+  Functional in the same town. Ten styles now have 302 choices across both
+  menus, up from 157. Each style has a landmark icon and page navigation.
+- Place all 196 decorative designs for five coins each. The 32 waterfront
+  designs support shoreline or over-water placement. Decorations provide
+  no goods or services.
+- Choose from 20 working residences and 86 other functional options, including
+  markets, food stalls, forts, places of worship, farms and workshops. Some
+  models offer more than one job. All ten styles have a market and six have
+  a trading post. Markets and warehouses keep their appearance through upgrades.
+- Build Venetian and Inuit coastal fisheries, Inuit ice fishing buildings
+  and a blubber hut. See the [catalogue](CULTURE_BUILDINGS.md) for terrain,
+  production rules and unlock requirements.
+- Fixed a crash found during development when selecting a cultural chapel
+  on an island with a church. All eight chapel designs switch service when
+  a church is built or the last church is removed.
+
+### Food overhaul and Setup
+
+- Selecting **Food overhaul** installs Food 0.6 with Vodka, Beer and Rum,
+  including when loading a saved feature profile. The version picker is
+  gone. Leave Food unchecked to keep the original economy.
+- Small farms use planted potato fields for Potatoes and Vodka. Each output
+  has independent storage and production controls. The Pirate farm and
+  Tavern work with the same rules.
+- The small Tavern unlocks at 80 Pioneers. Produce Beer from hops at 360
+  Settlers and Rum from sugarcane at 200 Citizens. Both Tavern sizes store
+  up to 20 tonnes per drink. A porter collects one drink per trip.
+- Houses show delivered drinks and total Tavern service. Demand changes as
+  homes advance. After the Distillery unlocks, Citizens need Beer or Rum
+  alongside Vodka. See the [drink table](FOOD_OVERHAUL.md#tavern-drinks).
+- Updated installation, packaging, language, multiplayer and World Settings
+  compatibility checks for the new combinations. Use matching builds and
+  features on every PC. The installer command line uses Food 0.6 for
+  `--food-only` and `--food-world`. The `--food06` and `--food06-world`
+  aliases remain available.
+
+### Testing and limitations
+
+A Dutch single-player candidate with all five options installed passed both
+Venetian chapel build orders and reversion after the last church was removed.
+A new World Settings map matched all 24 preview islands. Twelve homes grew to
+96 Pioneers on locally supplied fish, game meat and potatoes. The Tavern
+served Vodka and restocked after a save and reload in the same game session.
+
+Live testing of higher tiers, Beer and Rum production, other retail languages
+and two-player play with this build remains open. AI food planning and long
+games still need testing. See the [LAN save guide](MULTIPLAYER.md#save-and-resume-a-two-player-lan-match)
+for the existing profile error and recovery steps.
 
 ## 0.11.0-beta.3
 

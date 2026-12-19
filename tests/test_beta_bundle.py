@@ -83,7 +83,7 @@ class BetaBundle(unittest.TestCase):
         index = builder.release_index(files)
         from anno1503_overhaul import __version__
         from anno1503_overhaul.features import default_catalog
-        self.assertEqual(index['version'], '0.11.0-beta.3')
+        self.assertEqual(index['version'], '0.12.0-beta.1')
         self.assertEqual(index['version'].replace('-beta.', 'b'), __version__)
         self.assertIn(f'version = "{__version__}"', (ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
         self.assertCountEqual(index['available_features'], [

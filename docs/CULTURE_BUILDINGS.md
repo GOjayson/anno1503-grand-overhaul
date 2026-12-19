@@ -1,8 +1,8 @@
 # Culture Buildings
 
-> This branch adds two construction modes. The published v0.11.0-beta.3
-> installer still has the earlier single menu. Use the source build below
-> for the new version. Keep experimental saves separate.
+> **v0.12.0-beta.1** adds Decorative and Functional menus to the Windows
+> installer. Keep older saves with their matching installation. When
+> enabling the new Food overhaul, start a new endless world.
 
 Select **Culture Buildings** in [Windows Setup](INSTALLER.md) and choose
 **Start Anno**. For LAN play, enable the same features on both computers.
@@ -51,6 +51,14 @@ Pioneer residences cost 25 coins plus the standard building materials and
 can advance through Settlers, Citizens and Merchants. These upgrades use
 ordinary costs. The gold diamond marks the separate Aristocrat option,
 which costs 250 coins plus materials and requires the normal unlock.
+
+### Chapels and churches
+
+All eight functional chapel designs provide church service when there is
+a church on the island. You can place either building first. Removing the
+last church returns the chapel to its original service and keeps its design.
+In the Dutch game, the Venetian Campanile passed both build orders and
+a save and reload after removing the church.
 
 ### Markets and warehouses
 
@@ -197,7 +205,7 @@ Both classic and Add-On worlds use the same menus. The classic selector
 fills the empty slot before Cathedral and Flower bed. The Add-On selector
 stays at the end of Ornaments. Artwork is generated locally from the game.
 
-## Limits of this branch
+## Known limitations
 
 Some art has no direct economic equivalent. The Aztec cocoa farm grows
 tobacco, several animal enclosures use the cattle farm recipe and both
@@ -359,7 +367,7 @@ did not cover progression through every population milestone.
   the player flag on these four buildings. The three new cattle farm
   designs skip duplicate meat registration in both profiles. Territory
   transfers for the affected buildings still need a live check.
-- The branch checks both menus, forward and back navigation, separate IDs,
+- Automated tests check both menus, forward and back navigation, separate IDs,
   all construction records and their economic fields against stock and
   Food 0.6 inputs. The menu instruction tests use the stock and Food View
   images in both Classic and Add-On mode. These checks do not establish
