@@ -16,6 +16,7 @@ CAPTURE = 0x35D4A, "488b8ec8070000"  # Bind an ornament view to its current worl
 SELECT = 0x35DC1, "480f44d1488bce"  # Pick a grid, icon group, tooltip group and size.
 CLICK = 0x3398B, "488b8bb0070000"  # Native selected definition is at [rsp+0x38].
 FLUSH = 0x35C88, "488b5c2440"      # The page's mouse dispatcher has finished.
+CURSOR = 0x3139D, "488b8618080000"  # Default cursor after its native selection callback.
 ORNAMENTS_VTABLE = 0xA8EA8
 CLEAR_GRID = 0x32760
 REBUILD_GRID = 0x35CD0
@@ -29,6 +30,7 @@ class CultureBuilding:
     icon: str = "ornament"
     alternate_ids: tuple[int, ...] = ()
     art_source: int | None = None
+    tooltips: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,7 @@ class CultureCategory:
     key: str
     labels: dict[str, str]
     buildings: tuple[CultureBuilding, ...]
+    functional: tuple[CultureBuilding, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -64,8 +67,12 @@ class _Grid:
 class _Selector:
     main_link: _Cell
     grids: tuple[_Grid, ...]
-    routes: dict[int, int]
+    routes: dict[tuple[int, int], int]
     names: dict[int, dict[str, str]]
+
+    @property
+    def navigation_ids(self):
+        return tuple(sorted({ident for _, ident in self.routes}))
 
 
 LANGUAGES = {
@@ -84,8 +91,8 @@ SELECTOR_ID = 520
 # 511 and 513 are ruins in classic worlds, including classic LAN matches.
 ORNAMENTS_ID = 544
 CULTURE_IDS = (521, 522, 540, 541, 542, 543, 503, 505, 507, 509)
+DECORATIVE_ID, FUNCTIONAL_ID = CULTURE_IDS[:2]
 PREVIOUS_ID, NEXT_ID = 545, 501
-PREVIOUS, NEXT = -1, -2
 MAX_BUILDINGS_PER_GRID = 29
 # The small African selector button uses a one-pixel taller stock frame.
 MARKER_ADDITIONAL_SIZES = ((39, 40),)
@@ -133,61 +140,93 @@ def _selector(categories):
         raise ValueError("The culture selector needs one to ten cultures")
     title = {"de": "Kulturgebäude", "en": "Cultural Buildings", "nl": "Culturele gebouwen",
              "fr": "Bâtiments culturels", "it": "Edifici culturali", "es": "Edificios culturales"}
-    return_to_selector = {"de": "Zurück zur Kulturauswahl", "en": "Back to Cultural Buildings",
+    return_to_selector = {"de": "Zurück zu Kulturgebäuden", "en": "Back to Cultural Buildings",
                           "nl": "Terug naar culturele gebouwen", "fr": "Retour aux bâtiments culturels",
                           "it": "Torna agli edifici culturali", "es": "Volver a los edificios culturales"}
+    decorative_title = {"de": "Dekorative Gebäude", "en": "Decorative Buildings",
+                        "nl": "Decoratieve gebouwen", "fr": "Bâtiments décoratifs",
+                        "it": "Edifici decorativi", "es": "Edificios decorativos"}
+    functional_title = {"de": "Funktionale Gebäude", "en": "Functional Buildings",
+                        "nl": "Functionele gebouwen", "fr": "Bâtiments fonctionnels",
+                        "it": "Edifici funzionali", "es": "Edificios funcionales"}
+    back_to_decorative = {"de": "Zurück zu dekorativen Gebäuden", "en": "Back to Decorative Buildings",
+                          "nl": "Terug naar decoratieve gebouwen", "fr": "Retour aux bâtiments décoratifs",
+                          "it": "Torna agli edifici decorativi", "es": "Volver a los edificios decorativos"}
+    back_to_functional = {"de": "Zurück zu funktionalen Gebäuden", "en": "Back to Functional Buildings",
+                         "nl": "Terug naar functionele gebouwen", "fr": "Retour aux bâtiments fonctionnels",
+                         "it": "Torna agli edifici funzionali", "es": "Volver a los edificios funcionales"}
     previous = {"de": "Vorherige Seite", "en": "Previous Page", "nl": "Vorige pagina",
                 "fr": "Page précédente", "it": "Pagina precedente", "es": "Página anterior"}
     following = {"de": "Nächste Seite", "en": "Next Page", "nl": "Volgende pagina",
                  "fr": "Page suivante", "it": "Pagina successiva", "es": "Página siguiente"}
     back_to_ornaments = {lang: label for lang, label in LANGUAGES.values()}
-    for labels in (title, return_to_selector, previous, following, back_to_ornaments):
+    for labels in (title, return_to_selector, decorative_title, functional_title, back_to_decorative,
+                   back_to_functional, previous, following, back_to_ornaments):
         _labelset(labels)
     main = _Cell(SELECTOR_ID, title, (menu.ADDON_ORNAMENTS, 3), "CULT")
     back = _Cell(SELECTOR_ID, return_to_selector, (menu.ADDON_ORNAMENTS, 3), "<")
     previous_cell = _Cell(PREVIOUS_ID, previous, (menu.ADDON_ORNAMENTS, 3), "<")
     next_cell = _Cell(NEXT_ID, following, (menu.ADDON_ORNAMENTS, 3), ">")
-    routes = {SELECTOR_ID: 1, ORNAMENTS_ID: 0, PREVIOUS_ID: PREVIOUS, NEXT_ID: NEXT}
-    culture_links, building_grids, names = [], [], {}
+    decorative = _Cell(DECORATIVE_ID, decorative_title, (menu.ADDON_ORNAMENTS, 14), "DEC")
+    functional = _Cell(FUNCTIONAL_ID, functional_title, ("THUMBNAILDIVERSES", 0), "FUN")
+    return_to_ornaments = _Cell(ORNAMENTS_ID, back_to_ornaments, (menu.ADDON_ORNAMENTS, 3), "<")
+    modes = _Grid("MODES", (decorative, functional, return_to_ornaments))
+    routes = {(0, SELECTOR_ID): 1, (1, DECORATIVE_ID): 2, (1, FUNCTIONAL_ID): 3,
+              (1, ORNAMENTS_ID): 0, (2, SELECTOR_ID): 1, (3, SELECTOR_ID): 1}
+    building_grids, names = [], {}
     used_keys = set()
-    reserved_ids = {*routes, *CULTURE_IDS}
+    reserved_ids = {SELECTOR_ID, ORNAMENTS_ID, PREVIOUS_ID, NEXT_ID, *CULTURE_IDS}
     markers = set()
 
-    for ordinal, category in enumerate(categories):
+    for category in categories:
         if (not re.fullmatch(r"[A-Z]{3,12}", category.key)
                 or category.key in used_keys or category.key[:3] in markers):
             raise ValueError(f"Invalid, repeated or visually ambiguous culture key {category.key!r}")
-        if not category.buildings:
-            raise ValueError(f"The {category.key} page needs at least one building")
+        if not category.buildings or not category.functional:
+            raise ValueError(f"The {category.key} culture needs both decorative and functional buildings")
         _labelset(category.labels)
         used_keys.add(category.key)
-        marker = category.key[:3]
-        markers.add(marker)
-        link = CULTURE_IDS[ordinal]
-        routes[link] = 2 + len(building_grids)
-        culture_links.append(_Cell(link, category.labels, SELECTOR_ICONS[ordinal], marker))
+        markers.add(category.key[:3])
 
-        items = []
-        for building in category.buildings:
-            _labelset(building.labels)
-            for ident in (building.ident, *building.alternate_ids):
-                if type(ident) is not int or not 1 < ident < 4000 or ident in names or ident in reserved_ids:
-                    raise ValueError(f"Invalid or repeated culture building ID {ident}")
-                names[ident] = building.labels
-            if building.icon not in ICONS:
-                raise ValueError(f"Unknown culture building icon {building.icon}")
-            items.append(_Cell(building.ident, building.labels, ICONS[building.icon]))
-        for page, pos in enumerate(range(0, len(items), MAX_BUILDINGS_PER_GRID), 1):
-            cells = items[pos:pos + MAX_BUILDINGS_PER_GRID]
-            if pos:
-                cells.append(previous_cell)
-            if pos + MAX_BUILDINGS_PER_GRID < len(items):
-                cells.append(next_cell)
-            cells.append(back)
-            building_grids.append(_Grid(f"{category.key}{page}", tuple(cells)))
+    indexes = []
+    for index_page, index_key, suffix, field, back_labels in (
+        (2, "DECORATIVE", "D", "buildings", back_to_decorative),
+        (3, "FUNCTIONAL", "F", "functional", back_to_functional),
+    ):
+        culture_links = []
+        index_back = _Cell(SELECTOR_ID, back_labels, (menu.ADDON_ORNAMENTS, 3), "<")
+        for ordinal, category in enumerate(categories):
+            link = CULTURE_IDS[ordinal]
+            routes[(index_page, link)] = 4 + len(building_grids)
+            culture_links.append(_Cell(link, category.labels, SELECTOR_ICONS[ordinal], category.key[:3]))
+            items = []
+            for building in getattr(category, field):
+                _labelset(building.labels)
+                if building.tooltips is not None:
+                    _labelset(building.tooltips)
+                for ident in (building.ident, *building.alternate_ids):
+                    if type(ident) is not int or not 1 < ident < 4000 or ident in names or ident in reserved_ids:
+                        raise ValueError(f"Invalid or repeated culture building ID {ident}")
+                    names[ident] = building.labels
+                if building.icon not in ICONS:
+                    raise ValueError(f"Unknown culture building icon {building.icon}")
+                items.append(_Cell(building.ident, building.tooltips or building.labels, ICONS[building.icon]))
+            for page, pos in enumerate(range(0, len(items), MAX_BUILDINGS_PER_GRID), 1):
+                page_number = 4 + len(building_grids)
+                cells = items[pos:pos + MAX_BUILDINGS_PER_GRID]
+                if pos:
+                    cells.append(previous_cell)
+                    routes[(page_number, PREVIOUS_ID)] = page_number - 1
+                if pos + MAX_BUILDINGS_PER_GRID < len(items):
+                    cells.append(next_cell)
+                    routes[(page_number, NEXT_ID)] = page_number + 1
+                cells.append(index_back)
+                routes[(page_number, SELECTOR_ID)] = index_page
+                building_grids.append(_Grid(f"{category.key}{suffix}{page}", tuple(cells)))
+        culture_links.append(back)
+        indexes.append(_Grid(index_key, tuple(culture_links)))
 
-    culture_links.append(_Cell(ORNAMENTS_ID, back_to_ornaments, (menu.ADDON_ORNAMENTS, 3), "<"))
-    grids = (_Grid("CULTURES", tuple(culture_links)), *building_grids)
+    grids = (modes, *indexes, *building_grids)
     if len(grids) > 60:
         raise ValueError("The prototype supports up to 59 construction pages plus the culture selector")
     return _Selector(main, grids, routes, names)
@@ -234,7 +273,7 @@ class _Branches:
         return bytes(self.data)
 
 
-def _menu_data(base, pages):
+def _menu_data(base, pages, selector):
     """Give page entries writable art IDs, as required by native grid setup."""
     states = {"view": base, "world": base + 8, "current": base + 16, "pending": base + 20}
     data = bytearray(struct.pack("<QQii", 0, 0, 0, -1))
@@ -250,6 +289,10 @@ def _menu_data(base, pages):
         data.extend(page.tooltip.encode("ascii") + b"\0")
         data.extend(bytes(_align(len(data), 8) - len(data)))
         page_data.append((first, art, tooltip, len(ids)))
+    states["routes"] = base + len(data)
+    for page in range(len(pages) + 1):
+        for ident in selector.navigation_ids:
+            data.extend(struct.pack("<i", selector.routes.get((page, ident), -1)))
     return bytes(data), states, page_data
 
 
@@ -290,26 +333,34 @@ def _stub_select(code, state, page_data):
     code.jump(SELECT[0] + len(bytes.fromhex(SELECT[1])))
 
 
-def _selector_click(code, state, routes):
+def _selector_click(code, state, selector):
     code.reference("48 39 1d", state["view"])
     code.branch("85", "click_original")
     code.reference("4c 8d 15", ORNAMENTS_VTABLE)
     code.emit("4c 39 13")
     code.branch("85", "click_original")
-    for ident in routes:
+    for ident in selector.navigation_ids:
         code.emit("81 7c 24 38 " + struct.pack("<I", ident).hex())
         code.branch("84", f"click_route_{ident}")
     code.label("click_original")
     code.emit(CLICK[1])
     code.jump(CLICK[0] + len(bytes.fromhex(CLICK[1])))
-    for ident, target in routes.items():
+    for column, ident in enumerate(selector.navigation_ids):
         code.label(f"click_route_{ident}")
-        if target in (PREVIOUS, NEXT):
-            code.reference("8b 05", state["current"])
-            code.emit("ff c8" if target == PREVIOUS else "ff c0")
-        else:
-            code.emit("b8 " + struct.pack("<I", target).hex())
-        code.jump("click_queue")
+        code.emit("b9 " + struct.pack("<I", column * 4).hex())  # mov ecx, column byte offset
+        code.jump("click_lookup")
+    code.label("click_lookup")
+    # Each link is resolved against the currently displayed grid. The same
+    # native culture and Back IDs are reused in both construction modes.
+    code.reference("8b 05", state["current"])
+    code.emit(f"83 f8 {len(selector.grids):02x}")  # cmp eax, maximum page
+    code.branch("87", "click_original")             # ja
+    code.emit("69 c0 " + struct.pack("<I", len(selector.navigation_ids) * 4).hex())
+    code.emit("03 c1")                             # add eax, ecx
+    code.reference("4c 8d 15", state["routes"])    # lea r10, [routes]
+    code.emit("41 8b 04 02")                       # mov eax, [r10 + rax]
+    code.emit("83 f8 ff")                          # cmp eax, -1 (absent route)
+    code.branch("84", "click_original")
     code.label("click_queue")
     code.emit("40 f6 c7 01")
     code.branch("84", EXIT_CLICK)
@@ -344,18 +395,54 @@ def _stub_flush(code, state):
     code.jump(FLUSH[0] + len(bytes.fromhex(FLUSH[1])))
 
 
+def _keep_cultural_well(code):
+    """Keep the selected cultural model when larger wells have been researched.
+
+    AnnoFrame's default setter substitutes 1342 for every BRUNNEN once
+    research 52 is active. Only restore these three specific clicks, and
+    only for the reviewed default cursor thunk and an actual substitution.
+    """
+    from .full_cultures import WORK_IDS
+
+    code.emit(CURSOR[1])                         # mov rax, [rsi+818h]
+    code.emit("66 83 7f 18 41")                 # cmp word [rdi+18h], BRUNNEN
+    code.branch("85", "cursor_done")
+    code.emit("0f b7 57 08")                    # movzx edx, word [rdi+8]
+    for source in (3007, 3962, 3971):
+        code.emit("81 fa " + struct.pack("<I", WORK_IDS[source]).hex())
+        code.branch("84", "cursor_well")
+    code.jump("cursor_done")
+    code.label("cursor_well")
+    code.emit("4c 8b 10 4d 8b 92 c8 00 00 00")  # default cursor setter
+    code.emit("41 81 3a 48 63 41 fc")
+    code.branch("85", "cursor_done")
+    code.emit("41 81 7a 04 48 2b c8 e9")
+    code.branch("85", "cursor_done")
+    code.emit("41 81 7a 08 50 f3 ff ff")
+    code.branch("85", "cursor_done")
+    # Mirror the virtual base adjustment in AnnoFrame D664 -> C9C0 ->
+    # 8070. The setter has already completed all other cursor work.
+    code.emit("4c 63 50 fc 48 8b c8 49 2b ca")
+    code.emit("66 81 b9 b4 e3 ff ff 3e 05")    # cmp word [rcx-1c4ch],1342
+    code.branch("85", "cursor_done")
+    code.emit("66 89 91 b4 e3 ff ff")
+    code.label("cursor_done")
+    code.jump(CURSOR[0] + len(bytes.fromhex(CURSOR[1])))
+
+
 def _build_view(view, pages, *, selector):
     image = PE(view)
     section_align, file_align = image.unpack("<II", image.optional + 32)
     code_rva = _align(image.image_size, section_align)
     code = _Branches(code_rva)
     state_rva = code_rva + section_align
-    state_bytes, state, page_data = _menu_data(state_rva, pages)
+    state_bytes, state, page_data = _menu_data(state_rva, pages, selector)
     stubs = (
         (CAPTURE, _stub_capture, (state,)),
         (SELECT, _stub_select, (state, page_data)),
-        (CLICK, _selector_click, (state, selector.routes)),
+        (CLICK, _selector_click, (state, selector)),
         (FLUSH, _stub_flush, (state,)),
+        (CURSOR, _keep_cultural_well, ()),
     )
     result = bytearray(view)
     originals = image.function_table()
@@ -526,7 +613,9 @@ def _texture_selector(index, textures, selector, building_icons=None):
         frame = frames[source]
         if building_icons is not None and cell.ident in building_icons.sources:
             frame = building_icons.paint(frame, cell.ident, state, indexed_colors)
-        if cell.marker:
+        if building_icons is not None and cell.marker and building_icons.supports_marker(cell.marker):
+            frame = building_icons.paint_marker(frame, cell.marker, state, indexed_colors)
+        elif cell.marker:
             key = source, cell.marker
             if key not in painted:
                 head = next(frame[start + 16:end] for tag, start, end in
@@ -588,7 +677,7 @@ def _building_icon_atlases(resolve, cultures, selector, *, locales=("Nl",)):
         raise RuntimeError("Building icon generation requires Pillow. Use the bundled Python with Pillow.") from error
 
     sources = {building.ident: (building.art_source, building.icon == "aristocrat")
-               for category in cultures for building in category.buildings}
+               for category in cultures for building in (*category.buildings, *category.functional)}
     if any(source is None for source, _ in sources.values()):
         raise ValueError("Every culture building needs an in-game art source")
     with StructureArt(resolve("Anlagen.addon")) as native:

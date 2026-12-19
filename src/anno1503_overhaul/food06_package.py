@@ -311,6 +311,19 @@ def _food05_view(data: bytes, spec: dict) -> bytes:
     return _food05_native(data, spec, "View.dll")
 
 
+def _build_game_from_source(source: Path) -> bytes:
+    raw_spec = common._require_sha(common._read(common.ROOT, "legacy/food_overhaul/food_patch.json"),
+                                   common.FOOD_SPEC_SHA256, "preserved Food specification")
+    spec = common._json(raw_spec, "preserved Food specification")
+    common._require_sha(common._read(source, "Anno1503.exe"), spec["exe_sha256"],
+                        "supported History Edition executable")
+    # Food 0.6 retains the exact Food 0.5 Game derivative.
+    from .food_world_policy import FOOD_FILES
+    result = _food05_native(common._read(source, "AnnoGame.dll"), spec, "AnnoGame.dll")
+    return common._require_sha(result, FOOD_FILES["AnnoGame.dll"]["after_sha256"],
+                               "reviewed Food 0.6 Game image")
+
+
 def _build_view_from_source(source: Path, compiler: Path) -> tuple[bytes, dict]:
     raw_spec = common._require_sha(common._read(common.ROOT, "legacy/food_overhaul/food_patch.json"),
                                    common.FOOD_SPEC_SHA256, "preserved Food specification")

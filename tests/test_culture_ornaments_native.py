@@ -5,6 +5,7 @@ Only the AMD64 instruction checks require Unicorn.
 """
 
 import os
+from dataclasses import replace
 from pathlib import Path
 from struct import iter_unpack, pack, unpack
 import sys
@@ -14,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from anno1503_overhaul import food_world_runtime, world_options_build, world_runtime_build
 from anno1503_overhaul.culture_buildings import compose, culture_menu as cm, full_cultures, menu
 from anno1503_overhaul.culture_buildings.fountain import entry_fields, read_entries
+from anno1503_overhaul.culture_buildings.waterfront import GAME_OUTPUTS
 from anno1503_overhaul.food_world_policy import FOOD_FILES
 from anno1503_overhaul.world_runtime_build import PE
 
@@ -113,7 +115,7 @@ class NativeOrnamentsTests(unittest.TestCase):
             for archive in compose.ARCHIVES:
                 with self.subTest(food=food, archive=archive):
                     definitions = read_entries(root / archive)
-                    for ident in self.selector.routes:
+                    for ident in {*self.selector.navigation_ids, cm.PREVIOUS_ID, cm.NEXT_ID}:
                         fields = entry_fields(definitions[ident])
                         self.assertEqual(fields[b"INFRAMIN"], b"INFRA_EVER\0")
                         self.assertIn(fields[b"PRODTYPE"], (b"PIONIER\0", b"SIEDLER\0", b"BUERGER\0"))
@@ -126,15 +128,18 @@ class NativeOrnamentsTests(unittest.TestCase):
                 images = {"View.dll": source, "AnnoScene.dll": (root / "AnnoScene.dll").read_bytes()}
                 imports = world_options_build.verify_import_visibility_preimages(images, pins)
                 proof = dict(visibility_runtime_module_pins=pins, visibility_import_dispatch=imports)
-                files = {header: world_runtime_build._c_digest(pins["View.dll"])}
+                names = ("View.dll", "AnnoGame.dll")
+                files = {header: b"\n".join(world_runtime_build._c_digest(pins[name]) for name in names)}
                 world_options_build._culture_visibility(files, proof, root, food_overhaul=food)
-                expected = compose.CULTURE_VIEW_SHA256[food]
-                self.assertEqual(files[header], world_runtime_build._c_digest(expected))
-                self.assertEqual(proof["visibility_runtime_module_pins"], {**pins, "View.dll": expected})
+                expected = {"View.dll": compose.CULTURE_VIEW_SHA256[food], "AnnoGame.dll": GAME_OUTPUTS[food][1]}
+                self.assertEqual(files[header], b"\n".join(world_runtime_build._c_digest(expected[name]) for name in names))
+                self.assertEqual(proof["visibility_runtime_module_pins"], {**pins, **expected})
                 self.assertEqual(proof["visibility_import_dispatch"]["import_dispatch_preimages"],
                                  imports["import_dispatch_preimages"])
                 self.assertIs(proof["culture_view_coexistence"]["preserved_food_household"],
                               True if food else None)
+                self.assertEqual(proof["culture_game_coexistence"], dict(base_sha256=pins["AnnoGame.dll"],
+                                  composed_sha256=expected["AnnoGame.dll"]))
                 with self.assertRaisesRegex(ValueError, "exact base View"):
                     compose.derive_view(source, food_overhaul=not food)
 
@@ -150,60 +155,153 @@ class NativeOrnamentsTests(unittest.TestCase):
     def test_open_every_page_and_return_to_the_correct_native_grid(self):
         for food, _, source in hosts():
             image = PE(compose.derive_view(source, food_overhaul=food))
-            vm, X = mapped_view(image)
-            state = BASE + image.sections[-1]["rva"]
-            vm.mem_write(VIEW, pack("<Q", BASE + cm.ORNAMENTS_VTABLE))
-            # Only the three UI callbacks are stubbed. Execute capture, click,
-            # deferred rebuild and mode selection in the same patched image.
-            widget = VIEW + 0x3000
-            vm.mem_write(VIEW + 0x750, pack("<Q", widget))
-            vm.mem_write(widget, pack("<Q", widget))
-            vm.mem_write(widget + 0x140, pack("<Q", widget + 0x200))
-            for callback in (widget + 0x200, BASE + cm.CLEAR_GRID, BASE + cm.REBUILD_GRID):
-                vm.mem_write(callback, b"\xc3")
+            self.replay_menu(food, source, image, self.selector)
 
-            def execute(site, end):
-                vm.emu_start(BASE + site[0], BASE + end, count=200)
-                self.assertEqual(vm.reg_read(X.UC_X86_REG_RIP), BASE + end)
+    def test_native_well_cursor_substitution(self):
+        # AnnoFrame adjusts the virtual base and stores the command word at
+        # -0x1c20 - 0x2c. Research 52 replaces BRUNNEN clicks with ID 1342.
+        for food, root, _ in hosts():
+            frame = PE((root / "AnnoFrame.dll").read_bytes())
+            for rva, expected in (
+                (0xD664, "486341fc482bc8e950f3ffff"),
+                (0xC9C0, "83fa05740c4881c1e0e3ffffe99fb6ffff"),
+                (0x8070, "40534883ec20488bd985d27422"),
+                (0x809F, "410fb7d0668951d4"),
+                (0x80C5, "83f8417529"),
+                (0x80D7, "ba34000000488bc84c8b0041ff5010a8027409b83e050000668943d4"),
+            ):
+                with self.subTest(food=food, rva=hex(rva)):
+                    self.assertEqual(frame.read(rva, len(expected) // 2).hex(), expected)
 
-            def click(ident, page=None):
-                vm.reg_write(X.UC_X86_REG_RBX, VIEW)
-                vm.reg_write(X.UC_X86_REG_RDI, 1)
-                vm.mem_write(STACK + 0x38, pack("<I", ident))
-                if page is None:
-                    execute(cm.CLICK, resume(cm.CLICK))  # Ordinary construction.
-                    return
-                execute(cm.CLICK, cm.EXIT_CLICK)
-                self.assertEqual(unpack("<i", vm.mem_read(state + 20, 4))[0], page)
-                execute(cm.FLUSH, resume(cm.FLUSH))
-                self.assertEqual(unpack("<ii", vm.mem_read(state + 16, 8)), (page, -1))
-                if page:
-                    grid = self.selector.grids[page - 1]
-                    address = self.select(vm, X, flags, len(grid.cells), grid.art, grid.tooltip)
-                    expected = b"".join(pack("<II", cell.ident, 0) for cell in grid.cells)
-                    self.assertEqual(vm.mem_read(address, len(expected)), expected)
+    def test_only_substituted_cultural_well_clicks_restore_their_model(self):
+        wells = tuple(full_cultures.WORK_IDS[i] for i in (3007, 3962, 3971))
+        for food, root, source in hosts():
+            vm, X = mapped_view(PE(compose.derive_view(source, food_overhaul=food)))
+            definition, cursor, table, thunk = (VIEW + i for i in (0x2000, 0x6000, 0x7000, 0x8000))
+            setter = PE((root / "AnnoFrame.dll").read_bytes()).read(0xD664, 12)
+            command = cursor - 16 - 0x1C4C
+            vm.reg_write(X.UC_X86_REG_RDI, definition)
+            vm.mem_write(VIEW + 0x818, pack("<Q", cursor))
+            vm.mem_write(cursor - 4, pack("<iQ", 16, table))
+            vm.mem_write(table + 0xC8, pack("<Q", thunk))
 
-            for flags, table, count, slot, _ in GRIDS:
-                with self.subTest(food=food, flags=flags):
-                    vm.reg_write(X.UC_X86_REG_RBX, VIEW + 0x8000 + flags * 8)
-                    execute(cm.CAPTURE, resume(cm.CAPTURE))
-                    self.assertEqual(unpack("<ii", vm.mem_read(state + 16, 8)), (0, -1))
-                    expected = bytearray(PE(source).read(table, count * 8))
-                    expected[slot * 8:slot * 8 + 4] = pack("<I", cm.SELECTOR_ID)
-                    self.assertEqual(image.read(table, count * 8), expected)
-                    for ident, _ in iter_unpack("<II", expected):
-                        if ident not in (1, cm.SELECTOR_ID):
-                            click(ident)
-                    click(cm.SELECTOR_ID, 1)
-                    index = self.selector.grids[0]
-                    for page, link in enumerate(index.cells[:-1], 2):
+            def check(ident, expected, *, selected=1342, kind=0x41, mismatch=None):
+                with self.subTest(food=food, ident=ident, selected=selected, kind=kind, mismatch=mismatch):
+                    vm.mem_write(definition + 8, pack("<H", ident))
+                    vm.mem_write(definition + 0x18, pack("<H", kind))
+                    vm.mem_write(thunk, setter)
+                    if mismatch is not None:
+                        vm.mem_write(thunk + mismatch, b"\x90")
+                    # Preserve the neighboring command flags as well as the cursor pointer.
+                    vm.mem_write(command, pack("<HH", selected, 0xA55A))
+                    vm.reg_write(X.UC_X86_REG_RAX, 0)
+                    vm.emu_start(BASE + cm.CURSOR[0], BASE + resume(cm.CURSOR), count=100)
+                    self.assertEqual(vm.reg_read(X.UC_X86_REG_RIP), BASE + resume(cm.CURSOR))
+                    self.assertEqual(vm.reg_read(X.UC_X86_REG_RAX), cursor)
+                    self.assertEqual(vm.mem_read(command, 4), pack("<HH", expected, 0xA55A))
+
+            for ident in wells:
+                check(ident, ident)
+            for ident in (1341, 1342, 3007, 3962, 3971):
+                check(ident, 1342)
+            check(wells[0], 1341, selected=1341)
+            check(wells[0], 1342, kind=0x40)
+            for offset in (0, 4, 8):
+                check(wells[0], 1342, mismatch=offset)
+
+    def test_paginated_modes_and_context_specific_navigation(self):
+        first, second, *_ = full_cultures.categories()
+        prototype = first.buildings[0]
+        # The emulation checks routing and selection without placing the
+        # synthetic buildings.
+        items = tuple(replace(prototype, ident=2910 + i, alternate_ids=()) for i in range(61))
+        functional = tuple(replace(prototype, ident=3100 + i, alternate_ids=()) for i in range(61))
+        selector = cm._selector((replace(first, buildings=items, functional=functional), second))
+        for food, _, source in hosts():
+            image = PE(cm._build_view(source, selector.grids, selector=selector))
+            self.replay_menu(food, source, image, selector)
+
+    def replay_menu(self, food, source, image, selector):
+        vm, X = mapped_view(image)
+        state = BASE + image.sections[-1]["rva"]
+        vm.mem_write(VIEW, pack("<Q", BASE + cm.ORNAMENTS_VTABLE))
+        # Only the three UI callbacks are stubbed. Execute capture, click,
+        # deferred rebuild and mode selection in the same patched image.
+        widget = VIEW + 0x3000
+        vm.mem_write(VIEW + 0x750, pack("<Q", widget))
+        vm.mem_write(widget, pack("<Q", widget))
+        vm.mem_write(widget + 0x140, pack("<Q", widget + 0x200))
+        for callback in (widget + 0x200, BASE + cm.CLEAR_GRID, BASE + cm.REBUILD_GRID):
+            vm.mem_write(callback, b"\xc3")
+
+        def execute(site, end):
+            vm.emu_start(BASE + site[0], BASE + end, count=200)
+            self.assertEqual(vm.reg_read(X.UC_X86_REG_RIP), BASE + end)
+
+        def click(ident, page=None, *, right=False, view=VIEW):
+            vm.reg_write(X.UC_X86_REG_RBX, view)
+            vm.reg_write(X.UC_X86_REG_RDI, 2 if right else 1)
+            vm.mem_write(STACK + 0x38, pack("<I", ident))
+            if page is None:
+                execute(cm.CLICK, resume(cm.CLICK))  # Ordinary construction.
+                self.assertEqual(unpack("<i", vm.mem_read(state + 20, 4))[0], -1)
+                return
+            execute(cm.CLICK, cm.EXIT_CLICK)
+            if right:
+                self.assertEqual(unpack("<i", vm.mem_read(state + 20, 4))[0], -1)
+                return
+            self.assertEqual(unpack("<i", vm.mem_read(state + 20, 4))[0], page)
+            execute(cm.FLUSH, resume(cm.FLUSH))
+            self.assertEqual(unpack("<ii", vm.mem_read(state + 16, 8)), (page, -1))
+            if page:
+                grid = selector.grids[page - 1]
+                address = self.select(vm, X, flags, len(grid.cells), grid.art, grid.tooltip)
+                expected = b"".join(pack("<II", cell.ident, 0) for cell in grid.cells)
+                self.assertEqual(vm.mem_read(address, len(expected)), expected)
+
+        for flags, table, count, slot, _ in GRIDS:
+            with self.subTest(food=food, flags=flags):
+                vm.reg_write(X.UC_X86_REG_RBX, VIEW + 0x8000 + flags * 8)
+                execute(cm.CAPTURE, resume(cm.CAPTURE))
+                self.assertEqual(unpack("<ii", vm.mem_read(state + 16, 8)), (0, -1))
+                expected = bytearray(PE(source).read(table, count * 8))
+                expected[slot * 8:slot * 8 + 4] = pack("<I", cm.SELECTOR_ID)
+                self.assertEqual(image.read(table, count * 8), expected)
+                for ident, _ in iter_unpack("<II", expected):
+                    if ident not in (1, cm.SELECTOR_ID):
+                        click(ident)
+                click(cm.SELECTOR_ID, view=VIEW + 0x4000)
+                click(cm.DECORATIVE_ID)
+                click(cm.SELECTOR_ID, 1)
+                modes = selector.grids[0]
+                for mode in modes.cells[:-1]:
+                    index_page = selector.routes[(1, mode.ident)]
+                    click(mode.ident, index_page, right=True)
+                    click(mode.ident, index_page)
+                    index = selector.grids[index_page - 1]
+                    click(cm.ORNAMENTS_ID)  # Back to native Ornaments is absent on a culture index.
+                    for link in index.cells[:-1]:
+                        page = selector.routes[(index_page, link.ident)]
                         click(link.ident, page)
-                        for cell in self.selector.grids[page - 1].cells[:-1]:
-                            click(cell.ident)
-                        click(cm.SELECTOR_ID, 1)
-                    click(cm.ORNAMENTS_ID, 0)
-                    suffix = "_ADDON" if flags else ""
-                    address = self.select(vm, X, flags, count, "THUMBNAILZIERDE" + suffix,
-                                          "TOOLTIP:BAUMENU_WIGWAMS" + suffix)
-                    self.assertEqual(address, BASE + table)
-                    click(cm.SELECTOR_ID, 1)  # The next world must start on its own native grid.
+                        visited = []
+                        while True:
+                            visited.append(page)
+                            grid = selector.grids[page - 1]
+                            for cell in grid.cells:
+                                if (page, cell.ident) not in selector.routes:
+                                    click(cell.ident)
+                            if (page, cm.NEXT_ID) not in selector.routes:
+                                break
+                            next_page = selector.routes[(page, cm.NEXT_ID)]
+                            click(cm.NEXT_ID, next_page)
+                            page = next_page
+                        for previous_page in reversed(visited[:-1]):
+                            click(cm.PREVIOUS_ID, previous_page)
+                        click(cm.SELECTOR_ID, index_page)
+                    click(cm.SELECTOR_ID, 1)
+                click(cm.ORNAMENTS_ID, 0)
+                suffix = "_ADDON" if flags else ""
+                address = self.select(vm, X, flags, count, "THUMBNAILZIERDE" + suffix,
+                                      "TOOLTIP:BAUMENU_WIGWAMS" + suffix)
+                self.assertEqual(address, BASE + table)
+                click(cm.SELECTOR_ID, 1)  # The next world must start on its own native grid.

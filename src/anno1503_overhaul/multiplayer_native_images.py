@@ -185,7 +185,8 @@ def _prove_shared_factory(frame, call, stock_iat):
         imports.close()
 
 
-def derive_multiplayer_modules(source, effective, stock, *, shared_factory: bool = False):
+def derive_multiplayer_modules(source, effective, stock, *, shared_factory: bool = False,
+                               culture_buildings: bool = False):
     """Compose disk hooks onto an exact reviewed stock or Food 0.6 profile.
 
     The stock proofs certify the unchanged call sites and native callback
@@ -194,9 +195,9 @@ def derive_multiplayer_modules(source, effective, stock, *, shared_factory: bool
     runtime must take ownership of the factory hook and require the adapter's
     AnnoMenuCoopScene export for its multiplayer delegation.
     """
-    if type(shared_factory) is not bool:
-        raise ValueError("Choose explicitly whether the runtime owns the shared scene factory.")
-    native_names = (*NATIVE_OUTPUTS, "AnnoGame.dll")
+    if type(shared_factory) is not bool or type(culture_buildings) is not bool:
+        raise ValueError("Choose explicitly whether the runtime owns the shared scene factory and Culture Buildings is enabled.")
+    native_names = (*NATIVE_OUTPUTS, "AnnoGame.dll", "View.dll")
     stock_pins = {**STOCK_SHA256, DISPLAY: STOCK_DISPLAY}
     before = {name: effective(name) for name in native_names}
     pins = {name: sha256(image).hexdigest() for name, image in before.items()}
@@ -205,9 +206,16 @@ def derive_multiplayer_modules(source, effective, stock, *, shared_factory: bool
         ("food06", expected_native_hashes()),
         ("food06-city-statistics", expected_native_hashes(city_statistics_guard=True)),
     )
+    if culture_buildings:
+        from .culture_buildings.compose import CULTURE_VIEW_SHA256
+        from .culture_buildings.waterfront import GAME_OUTPUTS
+
+        profiles = tuple((profile, {**expected, "AnnoGame.dll": GAME_OUTPUTS[profile != "stock"][1],
+                                    "View.dll": CULTURE_VIEW_SHA256[profile != "stock"]})
+                         for profile, expected in profiles)
     matching = [profile for profile, expected in profiles if all(pins[n] == expected[n] for n in native_names)]
     if len(matching) != 1:
-        raise ValueError("Multiplayer requires exact stock or current Food 0.6 native inputs.")
+        raise ValueError("Multiplayer requires exact stock or current Food 0.6 native inputs matching the Culture Buildings selection.")
 
     stock_frame = stock(FRAME)
     stock_world = stock(WORLD)
@@ -233,7 +241,7 @@ def derive_multiplayer_modules(source, effective, stock, *, shared_factory: bool
     )
     world_calls = (
         *verified_coop_selection_calls(WORLD, stock_world),
-        *verified_save_path_calls(before[FRAME], before[WORLD], effective("View.dll")),
+        *verified_save_path_calls(before[FRAME], before[WORLD], before["View.dll"]),
     )
     scene_calls = verified_shadow_calls(SCENE, before[SCENE])
     frame = _derive_imports(before[FRAME], frame_calls, edit_call=coop_selection_edit)

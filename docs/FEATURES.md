@@ -12,7 +12,7 @@ Restoration returns managed files to the verified vanilla baseline.
 | World Settings | Default | Generate custom worlds with independent climate and island size limits | Single-player and multiplayer use the same installation. Select Local-host multiplayer for LAN games. |
 | Food overhaul | Optional | Food 0.6 adds five foods. Household supply affects housing growth and advancement. | Start a new world. Retain the matching installation for older saves. |
 | Bug Fixes | Optional | Quest and sound corrections plus a city statistics correction with Food 0.6 | Setup checks quest and sound files in each installed pack. |
-| Culture Buildings | Optional | Ten styles, 20 residence options and 137 decorations | Keep this feature installed for worlds using these buildings. |
+| Culture Buildings | Optional | [Ten styles](CULTURE_BUILDINGS.md), 196 decorations and 106 functional options in this branch | Keep this feature installed for worlds using these buildings. |
 | Local-host multiplayer | Experimental | LAN and direct IPv4 play, including two-player LAN save and resume with separate flags | Match releases and feature selections on all PCs. Generated maps require World Settings. |
 | Automatic launch | Included | Start Anno through the normal Ubisoft client | Setup checks the managed copy and startup files. |
 | Smarter AI | Planned | Existing AI adaptations do not cover the full economy | Unavailable as a separate module |

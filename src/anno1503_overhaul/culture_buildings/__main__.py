@@ -10,8 +10,8 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from .compose import ARCHIVE_HASHES, RESIDENTS, _build_overlay, menu_files
-from .reviewed import locale_texts
+from .compose import ARCHIVE_HASHES, RESIDENTS, _build_overlay, overlay_files
+from .reviewed import file_policy, locale_texts
 from .full_cultures import categories, require_endpoint_rules, save_targets
 from .. import city_statistics, client_context, food_launch, installer, packages, world_runtime_build
 from ..filesystem import (
@@ -51,7 +51,7 @@ class Inputs:
 
     @property
     def output_files(self) -> set[str]:
-        result = set(menu_files(installed_locales(self.original))) | ARCHIVE_HASHES[self.profile].keys()
+        result = set(overlay_files(installed_locales(self.original)))
         if self.city_guard_hash is not None:
             result.add(WORLD)
         return result
@@ -109,6 +109,10 @@ def _inputs(original: Path, donor: Path, profile: str) -> Inputs:
     return Inputs(original, donor, profile, executable, source_modules, donor_modules, residents)
 
 
+def _icon_count(catalog) -> int:
+    return sum(len(category.buildings) + len(category.functional) for category in catalog)
+
+
 def _stage(inputs: Inputs, staged: Path) -> dict:
     paths = {}
     for name in inputs.output_files:
@@ -126,7 +130,7 @@ def _stage(inputs: Inputs, staged: Path) -> dict:
     paths[RESIDENTS] = safe_child(inputs.donor, RESIDENTS, exists=True)
     locales = installed_locales(inputs.original)
     expected = {path: effective for path, _, effective in locale_texts(inputs.original, locales, inputs.profile == "on")}
-    for name, content in _build_overlay(paths, catalog, locales, expected):
+    for name, content in _build_overlay(paths, catalog, locales, expected, food_overhaul=inputs.profile == "on"):
         stage_file(name, content)
     city_guard_hash = inputs.city_guard_hash
     if city_guard_hash is not None:
@@ -142,7 +146,7 @@ def _stage(inputs: Inputs, staged: Path) -> dict:
         "schema": 1,
         "food_overhaul": inputs.profile,
         "building_ids": sorted(save_targets()),
-        "building_icons": sum(len(category.buildings) for category in catalog),
+        "building_icons": _icon_count(catalog),
         "files": edits,
     }
 
@@ -196,8 +200,13 @@ def verify(output: Path) -> tuple[Inputs, dict[str, str]]:
     edits = report.get("files")
     if (not isinstance(edits, dict) or edits.keys() != inputs.output_files
             or report.get("building_ids") != sorted(save_targets())
-            or report.get("building_icons") != sum(len(category.buildings) for category in categories())):
+            or report.get("building_icons") != _icon_count(categories())):
         raise ValueError("The copy does not have the complete Culture Buildings catalogue.")
+    # Manifest counts alone cannot distinguish prior builds with the same
+    # icons/IDs but different producer registration or native menu data.
+    for name, policy in file_policy(profile == "on", source=inputs.original).items():
+        if not isinstance(edits.get(name), dict) or edits[name].get("after") != policy["after_sha256"]:
+            raise ValueError(f"{name} differs from the reviewed catalogue. Build a fresh Culture Buildings copy.")
     city_guard_hash = inputs.city_guard_hash
     if city_guard_hash is not None and edits[WORLD] != {
         "before": inputs.donor_modules[WORLD], "after": city_guard_hash,

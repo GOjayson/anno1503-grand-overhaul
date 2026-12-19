@@ -102,7 +102,8 @@ def prepare_multiplayer_payload(source_game, candidate_image, scratch, *, world_
 
     projected = {name: candidate_image(name) for name in _GAME_MODULES}
     profile, native, calls = derive_multiplayer_modules(
-        source, projected.__getitem__, stock, shared_factory=world_settings)
+        source, projected.__getitem__, stock, shared_factory=world_settings,
+        culture_buildings=features["culture_buildings"])
     if (profile != "stock") != features["food_overhaul"]:
         raise ValueError("The multiplayer disk images do not match the selected Food profile.")
     if (profile == "food06-city-statistics") != (features["food_overhaul"] and features["bug_fixes"]):

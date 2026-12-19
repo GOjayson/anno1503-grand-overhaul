@@ -7,9 +7,9 @@ from pathlib import Path
 import re
 from struct import pack, unpack_from
 
-from .african import AFRICAN_HOUSES, AFRICAN_ORNAMENT, AFRICAN_TIER_ART, native_entries
-from .fountain import FOUNTAIN_ID, _entry_id, entry_fields, fountain_entry, make_entry, read_entries
-from .residence import APPEARANCE_FIELDS, RESIDENCE_ID, TIER_SOURCES, TIER_STEP, residence_entries
+from .african import AFRICAN_ORNAMENT, AFRICAN_RESIDENCE, AFRICAN_TIER_ART, AFRICAN_TIER_SOURCES
+from .fountain import FOUNTAIN_ID, _entry_id, entry_fields, make_entry, read_entries
+from .residence import APPEARANCE_FIELDS, RESIDENCE_ID, TIER_SOURCES, TIER_STEP, make_residences
 
 
 @dataclass(frozen=True)
@@ -20,7 +20,6 @@ class Style:
     first: int
     housing: tuple[int, ...]
     source_ids: range
-    ornament: tuple[int, int, str] | None = None
 
     @property
     def houses(self) -> tuple[int, ...]:
@@ -32,12 +31,10 @@ LABEL_LANGUAGES = ("en", "de", "nl", "fr", "it", "es")
 STYLES = (
     Style("VENETIAN", "Venetian Buildings|Venezianische Gebäude|Venetiaanse gebouwen|Bâtiments vénitiens|Edifici veneziani|Edificios venecianos",
           "Venetian Residence|Venezianisches Wohnhaus|Venetiaans woonhuis|Maison vénitienne|Casa veneziana|Casa veneciana", RESIDENCE_ID,
-          tuple(art for _, _, art in TIER_SOURCES), range(3950, 3999),
-          (3971, FOUNTAIN_ID, "Venetian Fountain|Venezianischer Brunnen|Venetiaanse fontein|Fontaine vénitienne|Fontana veneziana|Fuente veneciana")),
+          tuple(art for _, _, art in TIER_SOURCES), range(3950, 3999)),
     Style("AFRICAN", "African Buildings|Afrikanische Gebäude|Afrikaanse gebouwen|Bâtiments africains|Edifici africani|Edificios africanos",
-          "African Residence|Afrikanisches Wohnhaus|Afrikaans woonhuis|Maison africaine|Casa africana|Casa africana", AFRICAN_HOUSES[0],
-          AFRICAN_TIER_ART, range(3301, 3316),
-          (3310, AFRICAN_ORNAMENT, "African Cooking Hearth|Afrikanische Kochstelle|Afrikaanse kookplaats|Foyer de cuisine africain|Focolare africano|Fogón africano")),
+          "African Residence|Afrikanisches Wohnhaus|Afrikaans woonhuis|Maison africaine|Casa africana|Casa africana", AFRICAN_RESIDENCE,
+          AFRICAN_TIER_ART, range(3301, 3316)),
     Style("MOORISH", "Moorish Buildings|Maurische Gebäude|Moorse gebouwen|Bâtiments mauresques|Edifici moreschi|Edificios moriscos",
           "Moorish Residence|Maurisches Wohnhaus|Moors woonhuis|Maison mauresque|Casa moresca|Casa morisca", 840,
           (3017, 3001, 3003, 3008, 3008), range(3000, 3019)),
@@ -66,14 +63,17 @@ STYLES = (
 
 
 # Local display labels describe the original art, whose game name tables have no entries.
-# Housing artworks named by a tier are omitted here unless also offered as a separate ornament.
+# Include each façade just once, even when two housing tiers share its model.
 LABEL_ROWS = """
 3000|Market hall|Markthalle|Markthal|Halle du marché|Mercato coperto|Mercado cubierto
+3001|Merchant's home|Kaufmannshaus|Koopmanshuis|Maison de négociant|Casa del mercante|Casa del mercader
 3002|Mosque|Moschee|Moskee|Mosquée|Moschea|Mezquita
+3003|Courtyard house|Hofhaus|Hofwoning|Maison à cour|Casa con cortile|Casa con patio
 3004|Muezzin tower|Muezzinturm|Muezzintoren|Tour du muezzin|Torre del muezzin|Torre del almuédano
 3005|Garrison|Garnison|Garnizoen|Garnison|Guarnigione|Guarnición
 3006|Covered stall|Überdachter Stand|Overdekte kraam|Étal couvert|Bancarella coperta|Puesto cubierto
 3007|Well|Brunnen|Waterput|Puits|Pozzo|Pozo
+3008|Moorish villa|Maurische Villa|Moorse villa|Villa maure|Villa moresca|Villa morisca
 3009|Market shelter|Marktverschlag|Marktafdak|Auvent du marché|Tettoia del mercato|Toldo del mercado
 3010|Jeweler's workshop|Goldschmiedewerkstatt|Juweliersatelier|Atelier du joaillier|Bottega del gioielliere|Taller del joyero
 3011|Goat pen|Ziegenstall|Geitenstal|Enclos à chèvres|Recinto per capre|Corral de cabras
@@ -82,11 +82,16 @@ LABEL_ROWS = """
 3014|Paving tile I|Pflasterfeld I|Bestrating I|Dalle I|Lastra I|Baldosa I
 3015|Paving tile II|Pflasterfeld II|Bestrating II|Dalle II|Lastra II|Baldosa II
 3016|Paving tile III|Pflasterfeld III|Bestrating III|Dalle III|Lastra III|Baldosa III
+3017|Moorish tent|Maurisches Zelt|Moorse tent|Tente maure|Tenda moresca|Tienda morisca
 3018|Trading post|Kontor|Handelspost|Comptoir|Emporio|Puesto comercial
 3100|Market tent|Marktzelt|Markttent|Tente du marché|Tenda del mercato|Tienda del mercado
+3101|Chief's pavilion|Häuptlingszelt|Hoofdtent|Pavillon du chef|Padiglione del capo|Pabellón del jefe
+3102|Four tents|Vier Zelte|Vier tenten|Quatre tentes|Quattro tende|Cuatro tiendas
+3103|Two tents|Zwei Zelte|Twee tenten|Deux tentes|Due tende|Dos tiendas
 3104|Animal watering place|Viehtränke|Drinkplaats|Abreuvoir|Abbeveratoio|Abrevadero
 3105|Market stall|Marktstand|Marktkraam|Étal du marché|Bancarella del mercato|Puesto de mercado
 3106|Military tent|Militärzelt|Legertent|Tente militaire|Tenda militare|Tienda militar
+3107|Single tent|Einzelzelt|Enkele tent|Tente simple|Tenda singola|Tienda individual
 3108|Jester's square|Gauklerplatz|Narrenplein|Place du bouffon|Piazza del giullare|Plaza del bufón
 3109|Spice tent|Gewürzzelt|Specerijentent|Tente aux épices|Tenda delle spezie|Tienda de especias
 3110|Prayer tent|Betzelt|Gebedstent|Tente de prière|Tenda di preghiera|Tienda de oración
@@ -95,8 +100,10 @@ LABEL_ROWS = """
 3202|Monastery|Kloster|Klooster|Monastère|Monastero|Monasterio
 3203|Harvest tent|Erntezelt|Oogsttent|Tente des récoltes|Tenda del raccolto|Tienda de la cosecha
 3204|Portal|Portal|Poort|Portail|Portale|Portal
+3205|Small yurt|Kleine Jurte|Kleine joert|Petite yourte|Iurta piccola|Yurta pequeña
 3206|Stonecutter's yurt|Steinmetzjurte|Joert van de steenhouwer|Yourte du tailleur de pierre|Iurta dello scalpellino|Yurta del cantero
 3207|Empty yurts|Leere Jurten|Lege joerten|Yourtes vides|Iurte vuote|Yurtas vacías
+3208|Large yurt|Große Jurte|Grote joert|Grande yourte|Iurta grande|Yurta grande
 3209|Square garrison yurt|Eckige Militärjurte|Vierkante legerjoert|Yourte carrée de garnison|Iurta militare quadrata|Yurta militar cuadrada
 3210|Market stall|Marktstand|Marktkraam|Étal du marché|Bancarella del mercato|Puesto de mercado
 3211|Animal enclosure|Tiergehege|Dierenverblijf|Enclos à bétail|Recinto per animali|Corral
@@ -105,19 +112,27 @@ LABEL_ROWS = """
 3214|Armorer's workshop|Waffenwerkstatt|Wapensmederij|Atelier de l'armurier|Bottega dell'armaiolo|Taller del armero
 3301|Conical hall|Kegelhaus|Kegelvormige hal|Halle conique|Sala conica|Salón cónico
 3302|Clay market hall|Lehm-Markthalle|Leemmarkthal|Halle en terre cuite|Mercato in argilla|Mercado de adobe
+3303|Clay house II|Lehmhaus II|Leemhuis II|Maison en terre II|Casa di argilla II|Casa de adobe II
+3304|Clay house III|Lehmhaus III|Leemhuis III|Maison en terre III|Casa di argilla III|Casa de adobe III
+3305|Clay house IV|Lehmhaus IV|Leemhuis IV|Maison en terre IV|Casa di argilla IV|Casa de adobe IV
+3306|Clay house V|Lehmhaus V|Leemhuis V|Maison en terre V|Casa di argilla V|Casa de adobe V
 3307|Cooking place|Kochplatz|Kookplek|Coin cuisine|Cucina da campo|Cocina al aire libre
 3308|Temple|Tempel|Tempel|Temple|Tempio|Templo
+3309|Clay house VI|Lehmhaus VI|Leemhuis VI|Maison en terre VI|Casa di argilla VI|Casa de adobe VI
+3310|African Cooking Hearth|Afrikanische Kochstelle|Afrikaanse kookplaats|Foyer de cuisine africain|Focolare africano|Fogón africano
 3311|Market stall|Marktstand|Marktkraam|Étal du marché|Bancarella del mercato|Puesto de mercado
 3312|Large hearth|Große Feuerstelle|Grote vuurplaats|Grand foyer|Grande focolare|Fogón grande
 3313|Goat shed|Ziegenstall|Geitenstal|Chèvrerie|Stalla per capre|Establo de cabras
 3314|Trading post|Kontor|Handelspost|Comptoir|Emporio|Puesto comercial
 3315|Herbalist's farm|Heilkräuterfarm|Kruidenboerderij|Ferme de l'herboriste|Fattoria dell'erborista|Granja del herbolario
 3400|Market|Markt|Markt|Marché|Mercato|Mercado
+3401|Aztec house I|Aztekenhaus I|Azteeks huis I|Maison aztèque I|Casa azteca I|Casa azteca I
 3402|Garrison|Garnison|Garnizoen|Garnison|Guarnigione|Guarnición
 3403|Temple|Tempel|Tempel|Temple|Tempio|Templo
 3404|Fire temple|Feuertempel|Vuurtempel|Temple du feu|Tempio del fuoco|Templo del fuego
 3405|Four-entrance temple|Tempel mit vier Eingängen|Tempel met vier ingangen|Temple à quatre entrées|Tempio a quattro ingressi|Templo de cuatro entradas
 3406|Market ruins|Marktruine|Marktruïne|Ruines du marché|Rovine del mercato|Ruinas del mercado
+3407|Aztec house II|Aztekenhaus II|Azteeks huis II|Maison aztèque II|Casa azteca II|Casa azteca II
 3408|Statue|Standbild|Standbeeld|Statue|Statua|Estatua
 3409|Cocoa farm|Kakaofarm|Cacaoboerderij|Plantation de cacao|Piantagione di cacao|Plantación de cacao
 3410|Goldsmith's workshop|Goldschmiede|Goudsmidse|Atelier de l'orfèvre|Bottega dell'orafo|Taller del orfebre
@@ -125,14 +140,19 @@ LABEL_ROWS = """
 3412|Paving tile II|Pflasterfeld II|Bestrating II|Dalle II|Lastra II|Baldosa II
 3413|Ceremonial paving|Festplatzpflaster|Ceremoniële bestrating|Pavage cérémoniel|Lastricato cerimoniale|Pavimento ceremonial
 3414|Elephant graveyard|Elefantenfriedhof|Olifantenkerkhof|Cimetière des éléphants|Cimitero degli elefanti|Cementerio de elefantes
+3415|House with passage|Haus mit Durchgang|Huis met doorgang|Maison à passage|Casa con passaggio|Casa con pasaje
 3416|Chicken coop|Hühnerstall|Kippenhok|Poulailler|Pollaio|Gallinero
 3500|Main hall|Haupthalle|Hoofdgebouw|Salle principale|Sala principale|Salón principal
+3501|Igloo|Iglu|Iglo|Igloo|Iglù|Iglú
 3502|Polar bear display|Eisbärplatz|IJsbeeropstelling|Exposition d'ours polaires|Esposizione di orsi polari|Exhibición de osos polares
 3503|Fish display|Fischplatz|Visopstelling|Étal de poissons|Banco del pesce|Puesto de pescado
 3504|Fire pit|Feuerstelle|Vuurplaats|Feu de camp|Falò|Hoguera
 3505|Twin huts|Doppelhütte|Tweelinghutten|Cabanes jumelles|Capanne gemelle|Cabañas gemelas
+3506|Ice fishing hole|Eisloch|Bijt in het ijs|Trou de pêche sur glace|Foro nel ghiaccio|Agujero en el hielo
 3507|Snow well|Schneebrunnen|Sneeuwput|Puits de neige|Pozzo di neve|Pozo de nieve
+3508|Snow shelter|Schneeunterstand|Sneeuwhut|Abri de neige|Riparo di neve|Refugio de nieve
 3509|Shelter hall|Verbandshaus|Schuilhal|Refuge collectif|Rifugio comune|Refugio comunal
+3510|Inuit fishing hut|Inuit-Fischerhütte|Inuit-vissershut|Cabane de pêche inuite|Capanna da pesca inuit|Cabaña de pesca inuit
 3511|Market stall|Marktstand|Marktkraam|Étal du marché|Bancarella del mercato|Puesto de mercado
 3512|Snow mound|Schneehaufen|Sneeuwhoop|Monticule de neige|Cumulo di neve|Montículo de nieve
 3513|Trading post|Kontor|Handelspost|Comptoir|Emporio|Puesto comercial
@@ -141,21 +161,28 @@ LABEL_ROWS = """
 3516|Ice sculpture|Eisskulptur|IJssculptuur|Sculpture de glace|Scultura di ghiaccio|Escultura de hielo
 3517|Ruins marker|Ruinenzeichen|Ruïnemarkering|Repère des ruines|Cippo delle rovine|Señal de las ruinas
 3600|Market stall|Marktstand|Marktkraam|Étal du marché|Bancarella del mercato|Puesto de mercado
+3601|Blue tipi|Blaues Tipi|Blauwe tipi|Tipi bleu|Tipi blu|Tipi azul
 3602|Chief's tent|Häuptlingszelt|Tent van het stamhoofd|Tente du chef|Tenda del capo|Tienda del jefe
 3603|Totem|Totem|Totem|Totem|Totem|Tótem
+3604|Twin tipis|Doppeltipi|Dubbele tipi|Tipis jumelés|Tipi gemelli|Tipis gemelos
 3605|Fire pit|Feuerstelle|Vuurplaats|Feu de camp|Falò|Hoguera
 3606|Fur hunter's camp|Felljägerlager|Kamp van de pelsjager|Camp de trappeurs|Campo dei cacciatori|Campamento de tramperos
 3607|Paddock|Koppel|Paardenweide|Enclos à chevaux|Recinto per cavalli|Corral de caballos
+3608|Family tipi|Familientipi|Familietipi|Tipi familial|Tipi familiare|Tipi familiar
+3609|Plain tipi|Einfaches Tipi|Eenvoudige tipi|Tipi simple|Tipi semplice|Tipi sencillo
 3610|Horse shelter|Pferdeunterstand|Paardenoverkapping|Abri pour chevaux|Ricovero per cavalli|Cobertizo para caballos
 3611|Fence I|Zaun I|Hek I|Clôture I|Recinto I|Valla I
 3612|Fence II|Zaun II|Hek II|Clôture II|Recinto II|Valla II
 3613|Sugarcane grower's tent|Zuckerrohrzelt|Suikerriettent|Tente du planteur de canne|Tenda per canna da zucchero|Tienda de la caña de azúcar
 3614|Cotton grower's tent|Baumwollzelt|Katoentent|Tente du cultivateur de coton|Tenda del cotone|Tienda del algodonero
 3700|Chief's hall|Häuptlingshalle|Hal van het stamhoofd|Grande case du chef|Sala del capo|Salón del jefe
+3701|Suspension bridge|Hängebrücke|Hangbrug|Pont suspendu|Ponte sospeso|Puente colgante
 3702|Animal shelter|Tierunterstand|Dierenverblijf|Abri pour animaux|Ricovero per animali|Refugio de animales
 3703|Square tower|Eckiger Turm|Vierkante toren|Tour carrée|Torre quadrata|Torre cuadrada
+3704|Three huts|Drei Hütten|Drie hutten|Trois huttes|Tre capanne|Tres chozas
 3705|Figure|Figur|Beeld|Figurine|Figura|Figura
 3706|Boatbuilder's hut|Bootsbauerhütte|Botenbouwhut|Cabane du constructeur naval|Capanna del maestro d'ascia|Cabaña del carpintero naval
+3707|Bamboo hut|Bambushütte|Bamboehut|Hutte en bambou|Capanna di bambù|Choza de bambú
 3708|Water hole|Wasserloch|Waterpoel|Point d'eau|Pozza d'acqua|Charca
 3709|Market stall|Marktstand|Marktkraam|Étal du marché|Bancarella del mercato|Puesto de mercado
 3710|Garrison|Garnison|Garnizoen|Garnison|Guarnigione|Guarnición
@@ -163,6 +190,10 @@ LABEL_ROWS = """
 3712|Trading post|Kontor|Handelspost|Comptoir|Emporio|Puesto comercial
 3713|Swing|Schaukel|Schommel|Balançoire|Altalena|Columpio
 3850|Market hall|Markthalle|Markthal|Halle du marché|Mercato coperto|Mercado cubierto
+3851|Pirate house I|Piratenhaus I|Piratenhuis I|Maison pirate I|Casa pirata I|Casa pirata I
+3852|Pirate house II|Piratenhaus II|Piratenhuis II|Maison pirate II|Casa pirata II|Casa pirata II
+3853|Pirate house III|Piratenhaus III|Piratenhuis III|Maison pirate III|Casa pirata III|Casa pirata III
+3854|Pirate hut|Piratenhütte|Piratenhut|Hutte pirate|Capanna pirata|Choza pirata
 3855|Trading post|Kontor|Handelspost|Comptoir|Emporio|Puesto comercial
 3856|Market stall|Marktstand|Marktkraam|Étal du marché|Bancarella del mercato|Puesto de mercado
 3857|Tavern|Wirtshaus|Herberg|Taverne|Taverna|Taberna
@@ -183,9 +214,16 @@ LABEL_ROWS = """
 3872|Pigsty|Schweinestall|Varkensstal|Porcherie|Porcile|Pocilga
 3950|Fish hall|Fischhalle|Vishal|Halle aux poissons|Mercato del pesce|Lonja de pescado
 3951|Town house|Stadthaus|Stadshuis|Maison de ville|Casa di città|Casa urbana
+3952|Venetian house II|Venezianisches Haus II|Venetiaans huis II|Maison vénitienne II|Casa veneziana II|Casa veneciana II
+3953|Venetian house III|Venezianisches Haus III|Venetiaans huis III|Maison vénitienne III|Casa veneziana III|Casa veneciana III
+3954|Venetian house IV|Venezianisches Haus IV|Venetiaans huis IV|Maison vénitienne IV|Casa veneziana IV|Casa veneciana IV
+3955|Bridge of Sighs|Seufzerbrücke|Brug der Zuchten|Pont des Soupirs|Ponte dei Sospiri|Puente de los Suspiros
+3956|Canal bridge|Kanalbrücke|Kanaalbrug|Pont du canal|Ponte sul canale|Puente del canal
 3957|Doge's Palace|Dogenpalast|Dogenpaleis|Palais des Doges|Palazzo Ducale|Palacio del Dux
 3958|Campanile|Campanile|Campanile|Campanile|Campanile|Campanario
 3959|Lighthouse|Leuchtturm|Vuurtoren|Phare|Faro|Faro
+3960|Palazzo|Palazzo|Palazzo|Palais vénitien|Palazzo|Palacio veneciano
+3961|Stone bridge|Steinbrücke|Stenen brug|Pont de pierre|Ponte di pietra|Puente de piedra
 3962|Large fountain|Großer Brunnen|Grote fontein|Grande fontaine|Grande fontana|Fuente grande
 3963|Obelisk|Obelisk|Obelisk|Obélisque|Obelisco|Obelisco
 3964|Paving tile I|Pflasterfeld I|Bestrating I|Dalle I|Lastra I|Baldosa I
@@ -193,30 +231,41 @@ LABEL_ROWS = """
 3966|Jester's paving|Gauklerpflaster|Narrenbestrating|Pavage du bouffon|Lastricato del giullare|Pavimento del bufón
 3967|Piazza I|Piazza I|Piazza I|Place I|Piazza I|Plaza I
 3968|Piazza II|Piazza II|Piazza II|Place II|Piazza II|Plaza II
+3969|Terrace house|Terrassenhaus|Terraswoning|Maison à terrasse|Casa con terrazza|Casa con terraza
 3970|Lion statue|Löwenstatue|Leeuwenbeeld|Statue de lion|Statua di leone|Estatua de león
+3971|Venetian Fountain|Venezianischer Brunnen|Venetiaanse fontein|Fontaine vénitienne|Fontana veneziana|Fuente veneciana
 3972|Tower house|Wohnturm|Woontoren|Maison-tour|Casa torre|Casa torre
 3973|Basilica|Basilika|Basiliek|Basilique|Basilica|Basílica
+3974|Plain pier|Einfacher Kai|Eenvoudige kade|Quai simple|Molo semplice|Muelle sencillo
+3975|Pier with poles|Kai mit Pfählen|Kade met palen|Quai à pieux|Molo con pali|Muelle con postes
+3976|Pier stairs I|Kaitreppe I|Kadetrappen I|Escalier de quai I|Scala del molo I|Escalera de muelle I
+3977|Pier stairs II|Kaitreppe II|Kadetrappen II|Escalier de quai II|Scala del molo II|Escalera de muelle II
+3978|Venetian fishing hut|Venezianische Fischerhütte|Venetiaanse vissershut|Cabane de pêche vénitienne|Capanna da pesca veneziana|Cabaña de pesca veneciana
 3979|Shoemaker's house|Schusterhaus|Schoenmakershuis|Maison du cordonnier|Casa del calzolaio|Casa del zapatero
 3980|Market stall|Marktstand|Marktkraam|Étal du marché|Bancarella del mercato|Puesto de mercado
+3981|Pier corner|Kaiecke|Kadehoek|Angle de quai|Angolo del molo|Esquina de muelle
+3982|Red mooring poles|Rote Anlegepfähle|Rode meerpalen|Pieux rouges|Pali rossi|Postes rojos
+3983|Mixed mooring poles|Bunte Anlegepfähle|Bonte meerpalen|Pieux multicolores|Pali colorati|Postes de colores
 3984|Bollard|Poller|Meerpaal|Bitte d'amarrage|Bitta|Bolardo
 3985|Tree square|Baumplatz|Bomenplein|Place arborée|Piazza alberata|Plaza arbolada
 3986|Shrub square|Buschplatz|Struikenplein|Place aux arbustes|Piazza con arbusti|Plaza con arbustos
 3987|Single square tile|Einzelnes Platzfeld|Losse pleintegel|Dalle de place isolée|Lastra singola della piazza|Baldosa suelta de plaza
+3988|Pier with bollard|Kai mit Poller|Kade met bolder|Quai avec bitte|Molo con bitta|Muelle con bolardo
 3989|Trading post|Kontor|Handelspost|Comptoir|Emporio|Puesto comercial
+3990|Canal bridge end|Kanalbrückenende|Kanaalbrugeinde|Entrée du pont du canal|Testata del ponte|Extremo del puente
+3991|Canal bridge span|Kanalbrückenbogen|Kanaalbrugboog|Arche du pont du canal|Arcata del ponte|Arco del puente
+3992|Bridge tower|Brückenturm|Brugtoren|Tour du pont|Torre del ponte|Torre del puente
+3993|Covered bridge span|Gedeckter Brückenbogen|Overdekte brugboog|Arche couverte|Arcata coperta|Arco cubierto
+3994|Pier square|Kaiplatz|Kadeplein|Place du quai|Piazza sul molo|Plaza del muelle
+3995|Round pier square|Runder Kaiplatz|Rond kadeplein|Quai circulaire|Molo circolare|Muelle redondo
+3996|Stone pier|Steinkai|Stenen kade|Quai en pierre|Molo in pietra|Muelle de piedra
+3997|Stone bridge ramp|Steinbrückenrampe|Stenen brughelling|Rampe du pont|Rampa del ponte|Rampa del puente
+3998|Stone bridge span|Steinbrückenbogen|Stenen brugboog|Arche en pierre|Arco in pietra|Arco de piedra
 """
 
 
-EXCLUDED = {
-    3215: "Duplicate monastery model wired as a scenario raw resource",
-    3506: "Ice hole needs ice terrain and its native fishing logic",
-    3510: "Inuit fishing operation requires shore placement and workers",
-    3701: "Polynesian suspension bridge needs custom river and path conditions",
-    3978: "Venetian fishing operation requires shore placement and workers",
-    **dict.fromkeys((3955, 3956, 3961, 3990, 3991, 3992, 3993, 3997, 3998),
-                   "Venetian bridge or segment requires bridge placement and path rules"),
-    **dict.fromkeys((3974, 3975, 3976, 3977, 3981, 3982, 3983, 3988, 3994, 3995, 3996),
-                   "Venetian pier or segment requires coastal or water placement rules"),
-}
+# 3215 repeats the 3202 monastery as a scenario resource. Classic has no 3215.
+EXCLUDED = {3215: "Duplicate monastery model wired as a scenario raw resource"}
 PAVING = {3014, 3015, 3016, 3108, 3411, 3412, 3413, 3514, 3867, 3964, 3965, 3966, 3967, 3968, 3987}
 ASSETS = {int(line.partition("|")[0]): line.partition("|")[2] for line in LABEL_ROWS.strip().splitlines()}
 # Reserve a persistent ID for every source in the ordered catalogue, including exclusions.
@@ -225,9 +274,26 @@ _SOURCE_ORDER = tuple(source for style in STYLES for source in style.source_ids)
 _RESIDENCE_SLOTS = {base + offset for style in STYLES for base in style.houses for offset in (0, 1)}
 _OBJECT_BANK = tuple(ident for ident in (*range(2284, 2500), *range(2711, 2740)) if ident not in _RESIDENCE_SLOTS)
 OBJECT_IDS = dict(zip(_SOURCE_ORDER, _OBJECT_BANK[:len(_SOURCE_ORDER)], strict=True))
+# Keep the two original prototype ornaments at their published save IDs.
+OBJECT_IDS.update({3971: FOUNTAIN_ID, 3310: AFRICAN_ORNAMENT})
+
+# Index by all source IDs rather than by the current list of supported recipes.
+# Adding another recipe cannot renumber an existing city.
+_WORK_BANK = (*range(2741, 2778), *range(2803, 2900), *range(2910, 3000))
+WORK_IDS = dict(zip(_SOURCE_ORDER, _WORK_BANK[:len(_SOURCE_ORDER)], strict=True))
 ORNAMENT_TEMPLATES = (2552, 2564)
+DECORATION_PRICE = 5
 VISUAL_FIELDS = (b"HAEUSER", b"COLORS", b"WALKMASK", b"SHOTMASK", b"OWNMASK", b"VERSION2")
 HEAD_BYTES = 56
+
+# These are native art IDs, never the separately allocated functional IDs.
+PIERS = frozenset({3974, 3975, 3976, 3977, 3981, 3982, 3983, 3988, 3994, 3995, 3996})
+COASTAL = PIERS | frozenset({
+    3018, 3314, 3513, 3712, 3855, 3989,  # trading posts
+    3510, 3978,  # fishing huts
+})
+VENETIAN_BRIDGES = frozenset({3955, 3956, 3961, 3990, 3991, 3992, 3993, 3997, 3998})
+WATERFRONT_EXTRAS = frozenset({3959, 3984, 3706, 3701})  # lighthouse, bollard, boatbuilder, suspension bridge
 
 
 def _labels(value: str) -> dict[str, str]:
@@ -237,7 +303,10 @@ def _labels(value: str) -> dict[str, str]:
 def categories():
     """Return the ten ordered data-only menu categories and labels for all six languages."""
     from .culture_menu import CultureBuilding, CultureCategory
+    from .functional import EXTRA_JOBS, FUNCTIONAL, TRADE_UPGRADES
+    from .roles import EXTRA_LABELS, panel_names, working_labels
 
+    suffixes = _labels("decorative|Dekoration|decoratie|décoration|decorazione|decoración")
     groups = []
     for style in STYLES:
         house_labels = _labels(style.residence_labels)
@@ -249,28 +318,32 @@ def categories():
             "it": house_labels["it"] + " (aristocratici)",
             "es": house_labels["es"] + " (aristócratas)",
         }
-        buildings = [
+        working = [
             CultureBuilding(style.first, house_labels, "residence", style.houses[1:4],
                             art_source=style.housing[0]),
             CultureBuilding(style.houses[-1], aristocrat_labels, "aristocrat",
                             art_source=style.housing[-1]),
         ]
-        if style.ornament:
-            source, ident, labels = style.ornament
-            buildings.append(CultureBuilding(ident, _labels(labels), art_source=source))
+        decorations = []
         for source in style.source_ids:
-            if source not in ASSETS:
+            if source in EXCLUDED:
                 continue
             labels = _labels(ASSETS[source])
-            if source not in PAVING:
-                labels["en"] += " (decorative)"
-                labels["de"] += " (Dekoration)"
-                labels["nl"] += " (decoratie)"
-                labels["fr"] += " (décoration)"
-                labels["it"] += " (decorazione)"
-                labels["es"] += " (decoración)"
-            buildings.append(CultureBuilding(OBJECT_IDS[source], labels, art_source=source))
-        groups.append(CultureCategory(style.key, _labels(style.labels), tuple(buildings)))
+            if source in FUNCTIONAL:
+                role = working_labels(source, FUNCTIONAL[source], labels)
+                working.append(CultureBuilding(WORK_IDS[source], panel_names(role), "industry",
+                                               TRADE_UPGRADES.get(source, ()), art_source=source, tooltips=role))
+            # The mode name is also visible after placing a decoration and
+            # selecting it in a town containing the working counterpart.
+            for lang, suffix in suffixes.items():
+                labels[lang] += f" ({suffix})"
+            decorations.append(CultureBuilding(OBJECT_IDS[source], labels, art_source=source))
+        for ident, (source, _) in EXTRA_JOBS.items():
+            if source in style.source_ids:
+                role = _labels(EXTRA_LABELS[ident])
+                working.append(CultureBuilding(ident, panel_names(role), "industry",
+                                               art_source=source, tooltips=role))
+        groups.append(CultureCategory(style.key, _labels(style.labels), tuple(decorations), tuple(working)))
     return tuple(groups)
 
 
@@ -280,7 +353,7 @@ def save_targets() -> dict[int, tuple[str, str, bool]]:
     targets = {}
     for category in categories():
         style = category.labels["en"].removesuffix(" Buildings")
-        for building in category.buildings:
+        for building in (*category.buildings, *category.functional):
             if building.icon == "residence":
                 for ident, tier in zip((building.ident, *building.alternate_ids), tiers[:4], strict=True):
                     targets[ident] = (style, tier, True)
@@ -288,6 +361,8 @@ def save_targets() -> dict[int, tuple[str, str, bool]]:
                 targets[building.ident] = (style, tiers[-1], True)
             else:
                 targets[building.ident] = (style, building.labels["en"], False)
+                for level, ident in enumerate(building.alternate_ids, 2):
+                    targets[ident] = (style, f"{building.labels['en']} {level}", False)
     return targets
 
 
@@ -328,9 +403,21 @@ def _ornament(template: bytes, art: bytes, ident: int) -> bytes:
             or any(len(donor[tag]) != 3 * height * 4 for tag in (b"WALKMASK", b"SHOTMASK", b"OWNMASK"))):
         raise ValueError(f"Unexpected decorative footprint or scale for art {_entry_id(art)}")
     head[:2] = native[:2]
+    # No building materials or maintenance. Every model, including the
+    # fountain, hearth and house façades, uses the neutral player ornament.
+    head[2:11] = pack("<6xHB", DECORATION_PRICE, 0)
     head[11] = 0
     head[19] = 0xff  # Decorative build placement can use every standard land climate.
     head[20:24] = native[20:24]
+    source = _entry_id(art)
+    if source in PIERS or source in VENETIAN_BRIDGES or source in WATERFRONT_EXTRAS:
+        # Use the player's pier surface rules over mixed terrain. Keep the
+        # ornament ID and let waterfront.py raise low decks without joining
+        # roads, substituting bridge IDs or enabling a transport role.
+        head[28:30] = pack("<H", 0x4087)
+    elif source in COASTAL:
+        # Native coastal height and orientation check for posts and huts.
+        head[28:30] = pack("<H", 0x2087)
     # The structural masks and model references are cosmetic. Keep neutral player
     # behavior fields and exclude NPC entrances, production, and object links.
     fields = {tag: donor[tag] for tag in VISUAL_FIELDS}
@@ -362,13 +449,16 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
     The caller must verify the stock Pioneer/Aristocrat endpoint gates before applying
     the packed housing chain allocation to a playtest profile.
     """
+    from .functional import EXTRA_JOBS, FUNCTIONAL, TRADE_UPGRADES, functional_entry
+
     entries = read_entries(path)
     if _faction_digest(entries) != PINNED_INPUTS.get(path.name.lower()):
         raise ValueError(f"Unrecognized faction definition preimages in {path.name}")
     original_pairs = (FOUNTAIN_ID, *STYLES[0].houses, AFRICAN_ORNAMENT, *STYLES[1].houses)
     new_entries = []
     if include_prototype:
-        new_entries.extend((fountain_entry(path), *residence_entries(path), *native_entries(path)))
+        new_entries.extend(make_residences(entries, RESIDENCE_ID, TIER_SOURCES, b"Venez"))
+        new_entries.extend(make_residences(entries, AFRICAN_RESIDENCE, AFRICAN_TIER_SOURCES, b"AfLehm"))
     elif not all(ident in entries for ident in original_pairs):
         raise ValueError("Expected the complete existing Venetian and African prototypes")
 
@@ -378,16 +468,35 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
             raise ValueError(f"Reserved home IDs are occupied by existing definitions: {occupied}")
         new_entries.extend(_residence(entries[player], entries[art], ident, tier)
                            for ident, art, (tier, player, _) in zip(style.houses, style.housing, TIER_SOURCES, strict=True))
-    for source in ASSETS:
+    # Ordinary houses charge materials but no gold. Add a one-time cost to
+    # directly built cultural residences only. Upgrades keep the native costs.
+    for index, residence in enumerate(new_entries):
+        fields = entry_fields(residence)
+        premium = {b"PIONIER\0": 25, b"ARISTOKRATEN\0": 250}.get(fields[b"PRODTYPE"])
+        if premium:
+            head = fields[b"HEAD"]
+            if len(head) != HEAD_BYTES or head[8:10] != b"\0\0":
+                raise ValueError("Unexpected player residence construction cost")
+            new_entries[index] = make_entry(residence, _entry_id(residence),
+                                             {b"HEAD": head[:8] + pack("<H", premium) + head[10:]})
+
+    if ASSETS.keys() != set(_SOURCE_ORDER) - EXCLUDED.keys() or not FUNCTIONAL.keys() <= ASSETS.keys():
+        raise ValueError("The menu does not cover the reviewed culture source catalogue")
+    for source in _SOURCE_ORDER:
+        if source in EXCLUDED:
+            continue
+        if source in FUNCTIONAL:
+            new_entries.append(functional_entry(entries, source, WORK_IDS[source]))
+            for level, upgrade in enumerate(TRADE_UPGRADES.get(source, ()), 1):
+                new_entries.append(functional_entry(entries, source, upgrade, level=level))
         ident = OBJECT_IDS[source]
+        if not include_prototype and ident in original_pairs:
+            continue
         template = ORNAMENT_TEMPLATES[0 if source in PAVING else 1]
         new_entries.append(_ornament(entries[template], entries[source], ident))
+    for ident, (source, _) in EXTRA_JOBS.items():
+        new_entries.append(functional_entry(entries, source, ident))
     identities = [_entry_id(entry) for entry in new_entries]
     if len(set(identities)) != len(identities) or set(identities) & entries.keys():
         raise ValueError("An assigned culture-building ID overlaps a loaded definition")
-    uncovered = set(_SOURCE_ORDER) - EXCLUDED.keys() - ASSETS.keys()
-    uncovered -= {ident for style in STYLES for ident in style.housing}
-    uncovered -= {style.ornament[0] for style in STYLES if style.ornament}
-    if uncovered:
-        raise ValueError(f"Unclassified culture sources: {sorted(uncovered)}")
     return tuple(new_entries)

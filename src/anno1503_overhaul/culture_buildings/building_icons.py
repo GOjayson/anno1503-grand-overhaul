@@ -6,7 +6,11 @@ from struct import unpack_from
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 from . import menu
+from .selector_art import MARKER_ALIASES, selector_picture
 from .structure_art import StructureArt
+
+
+ADDITIONAL_SIZES = ((39, 40),)
 
 
 def _backdrop(width, height):
@@ -55,24 +59,42 @@ class BuildingIcons:
         self.native = native
         self.sources = sources
         self.render = lru_cache(maxsize=None)(self._render)
+        self.render_marker = lru_cache(maxsize=None)(self._render_marker)
 
     def _render(self, source, width, height, aristocrat):
         return _compose(self.native.sprite(source), (width, height), aristocrat)
 
+    def _render_marker(self, marker, width, height):
+        return selector_picture(self.native, marker, (width, height))
+
+    @staticmethod
+    def supports_marker(marker):
+        return marker in MARKER_ALIASES
+
+    def paint_marker(self, frame, marker, state, palettes):
+        key = MARKER_ALIASES[marker]
+        return self._paint(frame, key, state, palettes,
+                           lambda width, height: self.render_marker(key, width, height))
+
     def paint(self, frame, ident, state, palettes):
+        source, aristocrat = self.sources[ident]
+        return self._paint(frame, ident, state, palettes,
+                           lambda width, height: self.render(source, width, height, aristocrat))
+
+    @staticmethod
+    def _paint(frame, ident, state, palettes, render):
         formats = menu.formats
-        width, height, source_pixels = formats._decode(frame)
-        if width != height or width not in (39, 50) or -1 in source_pixels:
+        width, height, source_pixels = formats._decode(frame, additional_sizes=ADDITIONAL_SIZES)
+        if -1 in source_pixels:
             raise ValueError(f"Unsupported culture thumbnail frame for {ident}")
         palette_id = next(unpack_from("<H", frame, start + 20)[0]
                           for tag, start, _ in formats._chunks(frame, 24) if tag == "HEAD")
 
         border = (4 if width == 50 else 3) if state == 1 else 2
-        source, aristocrat = self.sources[ident]
         # All three states reserve the same interior, so the image never jumps.
         inset = 4 if width == 50 else 3
-        inner = width - 2 * inset
-        rendered = self.render(source, inner, inner, aristocrat)
+        inner_width, inner_height = width - 2 * inset, height - 2 * inset
+        rendered = render(inner_width, inner_height)
         if state == 2:
             rendered = ImageEnhance.Brightness(ImageOps.grayscale(rendered)).enhance(0.75).convert("RGB")
         indexed = rendered.quantize(palette=palettes(palette_id), dither=Image.Dither.NONE)
@@ -83,10 +105,10 @@ class BuildingIcons:
             start = y * width + border
             pixels[start:start + width - 2 * border] = bytes([backdrop]) * (width - 2 * border)
         rows = indexed.tobytes()
-        for y in range(inner):
+        for y in range(inner_height):
             start = (y + inset) * width + inset
-            pixels[start:start + inner] = rows[y * inner:(y + 1) * inner]
-        return formats._replace_body(frame, list(pixels))
+            pixels[start:start + inner_width] = rows[y * inner_width:(y + 1) * inner_width]
+        return formats._replace_body(frame, list(pixels), additional_sizes=ADDITIONAL_SIZES)
 
 
 def indexed_palette(colors):

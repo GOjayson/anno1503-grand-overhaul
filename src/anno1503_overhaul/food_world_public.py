@@ -121,7 +121,8 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
     if culture_buildings:
         from .culture_buildings.reviewed import file_policy
         spec['culture_files'] = file_policy(True, source=source)
-        spec['native_sha256'] = dict(host, **{'View.dll': spec['culture_files']['View.dll']['after_sha256']})
+        spec['native_sha256'] = {**host, **{name: spec['culture_files'][name]['after_sha256']
+                                       for name in ('View.dll', 'AnnoGame.dll')}}
     files['world/world_patch.json'] = common._encoded(spec)
     files['launcher/launcher_config.json'] = common._encoded(dict(
         version='1.0.0', profile=PROFILE, food_version=VERSION, food_enabled=True,

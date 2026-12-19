@@ -31,7 +31,7 @@ PINNED_RUNTIMES = {
     'food-world': 'a73a048002265774a1007a621822e230981819f19c391c646857ea23739291b8',
 }
 PUBLIC_WORLD_RUNTIME_SHA256 = '62a68cef6fc7d7a96b9ca8c50f92bc8f1d96abce5034dcaaf066e89e10cae8e6'
-CULTURE_WORLD_RUNTIME_SHA256 = '5b0d57d68c9f69d63c106e14463ced2303813331a2f983448e01a3c28ecdeab8'
+CULTURE_WORLD_RUNTIME_SHA256 = '5008d9f0b51278c5c1d272d9b3ecf4832d36af846a281eff6efedf276c9dc926'
 PINNED_GENERATOR = 'ws6-eb699b0c8b3d23da9c9d3e197e8ad0e2b961562bc51e83d0ef3ad8b03a567a1c'
 REQUIRED_EXPORTS = old.REQUIRED_EXPORTS | {'WorldSettingsSettingsSize', 'WorldSettingsBuildPlan',
     'WorldSettingsPlanCount', 'WorldSettingsPlanIsland', 'WorldSettingsStartingIslandEligible',
@@ -199,6 +199,7 @@ def public_runtime_hash(*, culture_buildings=False):
 
 def _culture_visibility(files, proof, game, *, food_overhaul):
     from .culture_buildings.compose import derive_view
+    from .culture_buildings.waterfront import derive_game
     from .food_household import HOOKS as food_view_hooks, HOUSE_VTABLE
     from .world_options import replace
 
@@ -208,7 +209,12 @@ def _culture_visibility(files, proof, game, *, food_overhaul):
     prior = proof['visibility_runtime_module_pins']
     if _sha(base) != prior[name]:
         raise old.RuntimeBuildError('The original World Settings View pin differs.')
-    pins = {**prior, name: _sha(derived)}
+    game_name = 'AnnoGame.dll'
+    game_base = checked_path(game / game_name).read_bytes()
+    game_derived = derive_game(game_base, food_overhaul=food_overhaul)
+    if _sha(game_base) != prior[game_name]:
+        raise old.RuntimeBuildError('The original World Settings Game pin differs.')
+    pins = {**prior, name: _sha(derived), game_name: _sha(game_derived)}
     native_images = {module: checked_path(game / module).read_bytes()
                      for row in IMPORT_HOOKS for module in (row[0], row[2]) if module != name}
     imports = verify_import_visibility_preimages({**native_images, name: derived}, pins)
@@ -225,10 +231,13 @@ def _culture_visibility(files, proof, game, *, food_overhaul):
     pin_header = 'developer/source/engine_resume/ai_loader/visibility_native_pins.h'
     files[pin_header] = replace(files[pin_header], old._c_digest(prior[name]), old._c_digest(pins[name]),
                                 'reviewed Culture Buildings View fingerprint')
+    files[pin_header] = replace(files[pin_header], old._c_digest(prior[game_name]), old._c_digest(pins[game_name]),
+                                'reviewed Culture Buildings Game fingerprint')
     proof['visibility_runtime_module_pins'] = pins
     proof['visibility_import_dispatch'] = imports
     proof['culture_view_coexistence'] = dict(base_sha256=prior[name], composed_sha256=pins[name],
         preserved_visibility_import=True, preserved_food_household=True if food_overhaul else None)
+    proof['culture_game_coexistence'] = dict(base_sha256=prior[game_name], composed_sha256=pins[game_name])
 
 
 def build_public_options_runtime(input_root, *, output, require_reviewed=True, culture_buildings=False):

@@ -25,15 +25,15 @@ _VISIBILITY = "developer/source/engine_resume/ai_loader/visibility_native_pins.h
 _RUNTIMES = {
     "stock": (
         "ee6a4872bb891e6fbea6600402d555b34f3ad7b0650625381068cd4c6088f3ac",
-        "aad864c29dac41e819c1b20ecfaa4327f9d761bbd72e04837eaaca6fea78e26e",
+        "0d982a2f103ae7f0bce3359ab37dfe2c5511eea8e80b2a57f8d3312b4b2517a2",
     ),
     "food": (
         "ae7168dda1341f6377cefab041d9798ff49598c14e23f0a8175728c2a20a0496",
-        "af98ab30f266e0aab6d3129959f49fdf1f87944b08f5fa737051d00fd0158acb",
+        "8ba2c36d814d6df84aeac2cd4c31f4ba943a85dd6df0490cc55112936c121049",
     ),
     "food-city-statistics": (
         "685beda72f3dd267ffc168555aa137be81e6a2e9c5ebd192dbbe9c13b2debb77",
-        "55017f07f8757875679548b3ffc06e7418dc422154596e656d60430d4240fe88",
+        "63f0dc51511cde57d096c20a5520c6fe6ff20b3706fc5c74deae2169eed47429",
     ),
 }
 
@@ -43,15 +43,15 @@ _RUNTIMES = {
 _HOSTS = {
     "stock": (
         "d817cbf4ad54e727a253fa75c9a0521da948d00a05f68fabfe68e1741b7b28c9",
-        "6d7c1bf7999a23d1b71ab2950cace2ca4974e85e4a6f83178881c03a6ab6af26",
+        "dced080fc72d6a74d1ef0799cfdacab8463ddae0d3d546f80a2ecddf781ff8f8",
     ),
     "food": (
         "b756b3d5c3b91d57757c30eb0b2f7c557b89ad5f1e6232986d20080e60525d23",
-        "4f79aa5404863fdf43fdf3386fb255f209e5b92118b73fd1057c0323fed1bb32",
+        "9d17192c5efbbcb0141e6b0807cdd891683b05d63c40cf3d6c9b6ef462125ea2",
     ),
     "food-city-statistics": (
         "7fae325cdcb4a95f71010f91d5545627e6fe81e8ab3b618f675a4cb592241499",
-        "d08386a47ab65ae91ab706e19bd8697e40d15e1070a570d4caf89415b22480b2",
+        "d18f12bd05260af76e94f902cee0c70916305f4e33b015cde67b9950e03bb83b",
     ),
 }
 
@@ -155,14 +155,15 @@ def build_payload(source, projected, multiplayer, compiler, scratch, features):
     guard = food and features["bug_fixes"]
     game = verified["native_host_root"]
     if food:
-        from .food06_package import _build_view_from_source
+        from .food06_package import _build_game_from_source, _build_view_from_source
         from .food_world_public import _private_ai
 
         # The SP recipe independently recomposes Culture Buildings and checks
-        # its View import against the Food-only image before binding LAN.
+        # the View and Game images against the Food-only bases before binding LAN.
         base = {**projected, "Anno1503.exe": stock["Anno1503.exe"]}
         if culture:
             base["View.dll"], _ = _build_view_from_source(source, compiler)
+            base["AnnoGame.dll"] = _build_game_from_source(source)
         game = _stage_host(scratch / "food-host", base)
         public.update(profile="food06-world", activity_inputs=_private_ai(stock))
         controllers = public["activity_inputs"][0]
