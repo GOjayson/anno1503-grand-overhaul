@@ -73,6 +73,66 @@ def build_food_welt():
 
 
 class FoodWorldRuntimeTests(unittest.TestCase):
+    def test_three_drinks_binds_only_the_new_active_table_and_header(self):
+        table = ActiveTable()
+        table.rva = 0x165EFC
+        with self.assertRaises(base.RuntimeBuildError):
+            food._active_unwind_edits(table, frozen_plan())
+        with self.assertRaises(base.RuntimeBuildError):
+            food._active_unwind_edits(ActiveTable(), frozen_plan(), alcohol=True)
+        plan = frozen_plan()
+        relocated = food._active_unwind_edits(table, plan, alcohol=True)
+        self.assertEqual([row["active_rva"] for row in relocated], [0x165F00, 0x165F08])
+        header = food.derive_engine_header((SOURCE / base.ENGINE_HEADER).read_bytes(), alcohol=True)
+        for row in relocated:
+            self.assertIn(("0x%xu" % row["active_rva"]).encode(), header)
+            self.assertNotIn(("0x%xu" % row["frozen_rva"]).encode(), header)
+
+    def test_each_three_drink_native_variant_has_its_own_exact_identity(self):
+        from anno1503_overhaul import alcohol_culture_native, alcohol_data, alcohol_display, alcohol_tavern
+        pins = set()
+        for guard in (False, True):
+            for culture in (False, True):
+                variant = dict(city_statistics_guard=guard, culture_buildings=culture, alcohol=True)
+                host = food.expected_native_hashes(**variant)
+                self.assertEqual(host["AnnoWelt.dll"], alcohol_tavern.GUARDED_WELT_SHA256 if guard
+                                 else alcohol_tavern.WELT_SHA256)
+                self.assertEqual(host["AnnoGame.dll"], (alcohol_culture_native if culture else
+                                 alcohol_data).OUTPUT_SHA256["AnnoGame.dll"])
+                self.assertEqual(host["View.dll"], alcohol_culture_native.OUTPUT_SHA256["View.dll"] if culture
+                                 else alcohol_display.VIEW_SHA256)
+                self.assertEqual({name for name in host if host[name] != food.HOST_SHA256[name]},
+                                 {"View.dll", "AnnoGame.dll", "AnnoWelt.dll"})
+                pins.add(food.runtime_hash(**variant, public=True))
+                pins.add(food.runtime_hash(guard, culture_buildings=culture, public=True))
+            pins.add(food.engine_plan_hash(guard))
+            pins.add(food.engine_plan_hash(guard, alcohol=True))
+        self.assertEqual(len(pins), 12)
+        self.assertTrue(all(re.fullmatch(r"[a-f0-9]{64}", digest) for digest in pins))
+        with self.assertRaises(base.RuntimeBuildError):
+            options._build_options_runtime("world-only", HOST, _alcohol=True)
+
+    @unittest.skipUnless(local_host_available() and (ROOT / ".local/toolchain/ziglang/zig.exe").is_file(),
+                         "exact private Food 0.6 host or reviewed compiler unavailable")
+    def test_three_drink_engine_plan_uses_active_tavern_unwind_entries(self):
+        from anno1503_overhaul import alcohol_tavern, food06_package
+        raw = (SOURCE / base.ENGINE_PLAN).read_bytes()
+        plain = build_food_welt()
+        for guard in (False, True):
+            before = food06_package._guard_welt(plain) if guard else plain
+            image = alcohol_tavern.transform_welt(before, city_statistics_guard=guard)
+            with self.assertRaises(base.RuntimeBuildError):
+                food.derive_engine_plan(image, raw)
+            with self.assertRaises(base.RuntimeBuildError):
+                food.derive_engine_plan(before, raw, alcohol=True)
+            plan = food.derive_engine_plan(image, raw, alcohol=True)
+            self.assertEqual(hashlib.sha256(plan).hexdigest(), food.engine_plan_hash(guard, alcohol=True))
+            edits = json.loads(plan)["edits"]
+            self.assertEqual(len(edits), 173)
+            rvas = {edit["rva"] for edit in edits}
+            self.assertTrue({0x165F00, 0x165F08} <= rvas)
+            self.assertFalse({0x157DF8, 0x157E00, 0x14BE8C, 0x14BE94} & rvas)
+
     def test_active_directory_wins_over_retained_matching_old_table(self):
         plan = frozen_plan()
         original = copy.deepcopy(plan)

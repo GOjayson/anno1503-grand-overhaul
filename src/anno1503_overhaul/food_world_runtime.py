@@ -32,19 +32,39 @@ PUBLIC_RUNTIME_SHA256 = "a871dac8df5f91026f8e13de97e678e45516bcb48c73135b2e5feb8
 PUBLIC_GUARDED_RUNTIME_SHA256 = "ecf748d72c52d43be79f1f0cc92c5aafdd07fd0544ce31cf6789167c3ede0788"
 CULTURE_RUNTIME_SHA256 = "8ef8522a5d4bc81428d547401a6c5fe1550d31b4cc020ce7e996b2739615f7e0"
 CULTURE_GUARDED_RUNTIME_SHA256 = "6cd031c59fb05107c20eb5b12671f8c2f49e6a2eab86f9c54278f73fd7582f13"
+# Three drinks relocates the active exception table once more. Runtime pairs
+# are ordered by Culture Buildings off, then on.
+ALCOHOL_RUNTIME_SHA256 = (
+    "a3df794625807e5ff6c272b0daa1077ae276ad15d1c1e48896950025a223a2c1",
+    "1e0429383ca0a03df29d3438776a2cb443478de5f83f1dd1b794bee002c0459c",
+)
+ALCOHOL_GUARDED_RUNTIME_SHA256 = (
+    "c4be10964738d6968b43e06d2c80a212456a2a3e3503a99a225125fa233e8838",
+    "413c0edc842775a5233f54aa97977bfcd87086786da09b44010349a8bc6d14ac",
+)
+ALCOHOL_ENGINE_PLAN_SHA256 = "a649217a1a614646ce50af4712837cba04e41a02cda679f214b6f2b7bfa916cc"
+ALCOHOL_GUARDED_ENGINE_PLAN_SHA256 = "5ae104c1fc1a07df0eee76284e0edee09064e432f3bf95c6be6b0611ca577238"
 UNWIND_EDITS = (
     (0x14BE8C, (0x68024, 0x6804D, 0x115800), 4,
      "4d800600", "59800600", 0x157DF8),
     (0x14BE94, (0x6804D, 0x68053, 0x115814), 0,
      "4d80060053800600", "598006005f800600", 0x157E00),
 )
+ALCOHOL_UNWIND_EDITS = tuple((*edit[:-1], active) for edit, active in
+                             zip(UNWIND_EDITS, (0x165F00, 0x165F08), strict=True))
 
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def runtime_hash(city_statistics_guard: bool = False, *, culture_buildings: bool = False, public: bool = False) -> str:
+def runtime_hash(city_statistics_guard: bool = False, *, culture_buildings: bool = False, public: bool = False,
+                 alcohol: bool = False) -> str:
+    if type(alcohol) is not bool or (alcohol and (public is not True or type(culture_buildings) is not bool)):
+        raise base.RuntimeBuildError("Three drinks requires the public Food 0.6 runtime profile.")
+    if alcohol:
+        pins = ALCOHOL_GUARDED_RUNTIME_SHA256 if city_statistics_guard else ALCOHOL_RUNTIME_SHA256
+        return pins[culture_buildings]
     if culture_buildings:
         return CULTURE_GUARDED_RUNTIME_SHA256 if city_statistics_guard else CULTURE_RUNTIME_SHA256
     if public:
@@ -52,37 +72,64 @@ def runtime_hash(city_statistics_guard: bool = False, *, culture_buildings: bool
     return GUARDED_RUNTIME_SHA256 if city_statistics_guard else RUNTIME_SHA256
 
 
-def engine_plan_hash(city_statistics_guard: bool = False) -> str:
+def engine_plan_hash(city_statistics_guard: bool = False, *, alcohol: bool = False) -> str:
+    if alcohol:
+        return ALCOHOL_GUARDED_ENGINE_PLAN_SHA256 if city_statistics_guard else ALCOHOL_ENGINE_PLAN_SHA256
     return GUARDED_ENGINE_PLAN_SHA256 if city_statistics_guard else ENGINE_PLAN_SHA256
 
 
-def expected_native_hashes(*, city_statistics_guard: bool = False) -> dict[str, str]:
+def expected_native_hashes(*, city_statistics_guard: bool = False, alcohol: bool = False,
+                           culture_buildings: bool = False) -> dict[str, str]:
     """One exact host, never an alternative list accepted by older profiles."""
     from .packages import FOOD_SPEC_SHA256
     raw = (base.ROOT / "legacy/food_overhaul/food_patch.json").read_bytes()
     if _sha(raw) != FOOD_SPEC_SHA256:
         raise base.RuntimeBuildError("The preserved Food native specification changed.")
     food = json.loads(raw)
-    return {**base.STOCK_SHA256,
+    host = {**base.STOCK_SHA256,
             **{item["name"]: item["sources"]["combined-0.5.0"]
                for item in food["native_modules"]},
             "AnnoWelt.dll": (city_statistics.FOOD06_GUARDED_WELT_SHA256
                              if city_statistics_guard else FOOD_PROGRESSION_WELT_SHA256),
             "View.dll": FOOD06_VIEW_SHA256,
             "AnnoDisplay.dll": options.DISPLAY_SHA256}
+    if alcohol:
+        from . import alcohol_data, alcohol_display, alcohol_tavern
+        host["AnnoWelt.dll"] = (alcohol_tavern.GUARDED_WELT_SHA256 if city_statistics_guard
+                                else alcohol_tavern.WELT_SHA256)
+        host["AnnoGame.dll"] = alcohol_data.OUTPUT_SHA256["AnnoGame.dll"]
+        host["View.dll"] = alcohol_display.VIEW_SHA256
+        if culture_buildings:
+            from .alcohol_culture_native import OUTPUT_SHA256
+            host.update(OUTPUT_SHA256)
+    elif culture_buildings:
+        from .culture_buildings.reviewed import file_policy
+        culture = file_policy(True)
+        for name in ("AnnoGame.dll", "View.dll"):
+            host[name] = culture[name]["after_sha256"]
+    return host
 
 
 HOST_SHA256 = expected_native_hashes()
 
 
-def _active_unwind_edits(pe: base.PE, plan: dict) -> list[dict]:
+def _compiler_host(city_statistics_guard, alcohol, culture_buildings):
+    # Historical Culture builds stage only the base Food native images.
+    # Three drinks instead stages the fully composed host before preflight.
+    if not city_statistics_guard and not alcohol:
+        return HOST_SHA256
+    return expected_native_hashes(city_statistics_guard=city_statistics_guard, alcohol=alcohol,
+                                  culture_buildings=alcohol and culture_buildings)
+
+
+def _active_unwind_edits(pe: base.PE, plan: dict, *, alcohol=False) -> list[dict]:
     """Rebind by unique active RUNTIME_FUNCTION tuple, not retained old bytes."""
     table_rva, size = pe.directory(3)
     if not table_rva or not size or size % 12:
         raise base.RuntimeBuildError("Food 0.6 has no bounded active exception table.")
     table = pe.read(table_rva, size)
     relocations = []
-    for old, triplet, field, before, after, reviewed in UNWIND_EDITS:
+    for old, triplet, field, before, after, reviewed in (ALCOHOL_UNWIND_EDITS if alcohol else UNWIND_EDITS):
         needle = struct.pack("<III", *triplet)
         matches = [at for at in range(0, size, 12) if table[at:at + 12] == needle]
         if len(matches) != 1:
@@ -101,16 +148,22 @@ def _active_unwind_edits(pe: base.PE, plan: dict) -> list[dict]:
     return relocations
 
 
-def derive_engine_plan(welt: bytes, frozen: bytes) -> bytes:
+def derive_engine_plan(welt: bytes, frozen: bytes, *, alcohol=False) -> bytes:
     welt_hash = _sha(welt)
-    guarded = welt_hash == city_statistics.FOOD06_GUARDED_WELT_SHA256
-    if (not guarded and welt_hash != FOOD_PROGRESSION_WELT_SHA256) or _sha(frozen) != base.ENGINE_PLAN_SHA256:
+    plain, protected = FOOD_PROGRESSION_WELT_SHA256, city_statistics.FOOD06_GUARDED_WELT_SHA256
+    if alcohol:
+        from .alcohol_tavern import WELT_SHA256, GUARDED_WELT_SHA256
+        plain, protected = WELT_SHA256, GUARDED_WELT_SHA256
+    guarded = welt_hash == protected
+    if (not guarded and welt_hash != plain) or _sha(frozen) != base.ENGINE_PLAN_SHA256:
         raise base.RuntimeBuildError("The Food 0.6 World image or frozen engine plan differs.")
     pe, plan = base.PE(welt), json.loads(frozen)
-    relocations = _active_unwind_edits(pe, plan)
+    relocations = _active_unwind_edits(pe, plan, alcohol=alcohol)
     plan["profile"] += "-food06-world-v1"
     if guarded:
         plan["profile"] += "-city-statistics"
+    if alcohol:
+        plan["profile"] += "-three-drinks"
     plan["food06_derivative"] = dict(
         frozen_engine_plan_sha256=base.ENGINE_PLAN_SHA256,
         food06_welt_sha256=welt_hash,
@@ -119,13 +172,13 @@ def derive_engine_plan(welt: bytes, frozen: bytes) -> bytes:
         native_disk_hash_metadata="Inherited artifact hashes describe the frozen Food 0.5 World overlay, not this Food 0.6 disk host.",
         unwind_table_relocations=relocations)
     result = (json.dumps(plan, indent=2) + "\n").encode("utf-8")
-    if _sha(result) != engine_plan_hash(guarded):
+    if _sha(result) != engine_plan_hash(guarded, alcohol=alcohol):
         raise base.RuntimeBuildError("The Food 0.6 World engine plan differs from its reviewed pin.")
     return result
 
 
-def derive_engine_header(header: bytes) -> bytes:
-    for old, unused_tuple, unused_field, unused_before, unused_after, active in UNWIND_EDITS:
+def derive_engine_header(header: bytes, *, alcohol=False) -> bytes:
+    for old, *_, active in (ALCOHOL_UNWIND_EDITS if alcohol else UNWIND_EDITS):
         header = base._replace(header, ("0x%xu" % old).encode("ascii"),
                                ("0x%xu" % active).encode("ascii"), 1,
                                "Food 0.6 active exception table entry")
@@ -167,8 +220,30 @@ def derive_activity_ai_inputs(game: Path) -> tuple[dict[str, bytes], dict]:
                      "food06_demand_guards": guards}
 
 
+def _drink_hooks():
+    """Original-image sites in the pinned Tavern, goods and display derivatives."""
+    from . import alcohol_display as display, alcohol_house as house, alcohol_tavern as tavern
+    for vtable, slots in ((tavern._TAVERN, (0x120, 0x150, 0x160, 0x180, 0x188, 0x1B0)),
+                          (tavern._UNIVERSAL, (0x120, 0x188))):
+        for slot in slots:
+            yield "AnnoWelt.dll", vtable + slot, 8
+    for rva, size in (
+        (0x88CCE, 7), (0x88D68, 7), (0x8BCC9, 6), (0x8BDA8, 6), (0x8BD2E, 6), (0x8BE06, 6),
+        (0xC377B, 15), (0xC3791, 15), (0xC37A7, 15), (0x8D651, 7),
+        (0xA69B7, 6), (0x896BD, 7), (0x892CD, 6), (0xA6FDE, 13), (0x87AB4, 18),
+        (0x87B34, 29), (0x87B58, 5), (0x8A5D5, 6), (0x147390, 44), (0x1473E6, 7), (0x147423, 3),
+    ):
+        yield "AnnoWelt.dll", rva, size
+    for address in house._TAVERN_HOOKS:
+        yield "View.dll", address, 8
+    for rva, size in ((display._GRID, 160), (display._SHIP, 80), (display._WEAPON_STORE, 21),
+                      (0x3A669, 3), (0x67AD5, 4), (0x7B39E, 3), (0x62D42, 9)):
+        yield "View.dll", rva, size
+    yield "AnnoGame.dll", 0x22490, 16
+
+
 def _coexistence_proof(images: dict[str, bytes], header: bytes, plan: bytes, *,
-                       city_statistics_guard=False) -> dict:
+                       city_statistics_guard=False, alcohol=False) -> dict:
     """Every World write is disjoint from the Food 0.6 native changes."""
     from .world_options_visibility_hooks import HOOKS, RENDER_HOOKS, CONTROL_HOOKS, IMPORT_HOOKS
     from .world_options_visibility_calls import CALLS
@@ -187,6 +262,8 @@ def _coexistence_proof(images: dict[str, bytes], header: bytes, plan: bytes, *,
     food.extend(("AnnoWelt.dll", rva, size) for rva, size in progression_edited_spans())
     if city_statistics_guard:
         food.extend(("AnnoWelt.dll", rva, size) for rva, size in city_statistics.edited_spans())
+    if alcohol:
+        food.extend(_drink_hooks())
     food.extend(("View.dll", VIEW_HOUSE_VTABLE + slot, 8) for slot in VIEW_HOOKS)
     for module, start, size in food:
         if any(module == other and max(start, at) < min(start + size, at + length)
@@ -205,7 +282,8 @@ def _coexistence_proof(images: dict[str, bytes], header: bytes, plan: bytes, *,
 
 
 def derive_sources(files: dict[str, bytes], game: Path, *, asset_source=None, asset_root=None,
-                   activity_inputs=None, city_statistics_guard=False) -> tuple[dict[str, bytes], dict]:
+                   activity_inputs=None, city_statistics_guard=False, alcohol=False,
+                   culture_buildings=False) -> tuple[dict[str, bytes], dict]:
     """Derive and preflight only the new exact profile, without writing inputs."""
     from .world_options import PRIVATE, apply_options, replace
     from .world_options_visibility_hooks import (verify_visibility_preimages,
@@ -220,21 +298,21 @@ def derive_sources(files: dict[str, bytes], game: Path, *, asset_source=None, as
     game, staged = checked_path(game), dict(files)
     asset_source = None if asset_source is None else checked_path(asset_source)
     asset_root = None if asset_root is None else checked_path(asset_root)
-    expected = expected_native_hashes(city_statistics_guard=True) if city_statistics_guard else HOST_SHA256
+    expected = _compiler_host(city_statistics_guard, alcohol, culture_buildings)
     images = {name: checked_path(game / name).read_bytes() for name in expected}
     for name, pin in expected.items():
         if _sha(images[name]) != pin:
             raise base.RuntimeBuildError("The combined Food 0.6 host differs: " + name)
-    plan = derive_engine_plan(images["AnnoWelt.dll"], staged[base.ENGINE_PLAN])
+    plan = derive_engine_plan(images["AnnoWelt.dll"], staged[base.ENGINE_PLAN], alcohol=alcohol)
     staged[base.ENGINE_PLAN] = plan
-    staged[base.ENGINE_HEADER] = derive_engine_header(staged[base.ENGINE_HEADER])
+    staged[base.ENGINE_HEADER] = derive_engine_header(staged[base.ENGINE_HEADER], alcohol=alcohol)
     staged[base.BLOBS] = base._replace(staged[base.BLOBS], base._c_digest(base.FOOD_SHA256["AnnoWelt.dll"]),
         base._c_digest(expected["AnnoWelt.dll"]), 2, "Food 0.6 Welt native blob identity")
     staged[base.AI_LOADER], staged[base.WORLD_SETTINGS] = _managed_host_sources(
         staged[base.AI_LOADER], staged[base.WORLD_SETTINGS])
     proof = base.verify_native_preimages(game, staged[base.BLOBS], plan, expected_hashes=expected)
     proof["food06_coexistence"] = _coexistence_proof(images, staged[base.BLOBS], plan,
-                                                   city_statistics_guard=city_statistics_guard)
+                                                   city_statistics_guard=city_statistics_guard, alcohol=alcohol)
     proof["visibility_dispatch"] = verify_visibility_preimages(images["AnnoWelt.dll"], expected["AnnoWelt.dll"])
     proof["visibility_renderer_dispatch"] = verify_renderer_visibility_preimages(images["AnnoDisplay.dll"], expected["AnnoDisplay.dll"])
     proof["visibility_control_dispatch"] = verify_control_visibility_preimages(images["AnnoFrame.dll"], expected["AnnoFrame.dll"])
@@ -298,7 +376,7 @@ def build_food_world_runtime(game, tools=None, *, output=None, publish=False,
 
 def build_public_food_world_runtime(game, source_game, assets_root, compiler_path,
                                    activity_inputs, *, output, source_proof, city_statistics_guard=False,
-                                   culture_buildings=False):
+                                   culture_buildings=False, alcohol=False):
     """Compile the reviewed combined host from explicit public-source inputs.
 
     The host, island assets and AI are freshly reconstructed by the public
@@ -334,7 +412,7 @@ def build_public_food_world_runtime(game, source_game, assets_root, compiler_pat
     ai, proof = activity_inputs
     if set(ai) != set(OUTPUT_SHA256) or {name: _sha(value) for name, value in ai.items()} != OUTPUT_SHA256:
         raise base.RuntimeBuildError('The public combined AI derivatives differ.')
-    expected = expected_native_hashes(city_statistics_guard=True) if city_statistics_guard else HOST_SHA256
+    expected = _compiler_host(city_statistics_guard, alcohol, culture_buildings)
     if {item.name for item in game.iterdir()} != set(expected):
         raise base.RuntimeBuildError('The public combined compiler host inventory differs.')
     verified = dict(root=game, source_game=source, source_data_root=source,
@@ -347,7 +425,7 @@ def build_public_food_world_runtime(game, source_game, assets_root, compiler_pat
     report = options._build_options_runtime(PROFILE, game, output=output,
         _food06_profile=True, _public_inputs=dict(profile=PROFILE, verified=verified,
                                                  activity_inputs=(ai, proof)),
-        city_statistics_guard=city_statistics_guard, _culture_buildings=culture_buildings)
+        city_statistics_guard=city_statistics_guard, _culture_buildings=culture_buildings, _alcohol=alcohol)
     if not report['matches_reviewed_runtime']:
         raise base.RuntimeBuildError('The public combined build differs from its reviewed runtime.')
     return report

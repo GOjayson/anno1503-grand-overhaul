@@ -1,4 +1,4 @@
-"""Build the separate alcohol experiment from the exact Food 0.6 housing DLL.
+"""Build Tavern logistics and purchases from the exact Food 0.6 housing DLL.
 
 The ten-byte Tavern record carries the three local amounts, sales activity,
 rounding and refill order. No resident need or object changes size.
@@ -13,15 +13,18 @@ import tempfile
 from .compiler import compile_dll
 from .compiler_diagnostics import compilation_error
 from .food_household import _compiler
+from .city_statistics import FOOD06_GUARDED_WELT_SHA256
 from .food_supply import FOOD_PROGRESSION_WELT_SHA256, relocation_entries
+from .frozen_runner import source_directory
 from .world_native import _align, _pe, checksum
 from .world_runtime_build import PE, normalize_pe_metadata
 
 
-_SOURCE = Path(__file__).with_name("native") / "alcohol_tavern.c"
+_SOURCE = source_directory() / "native/alcohol_tavern.c"
 _COMPILER = Path(__file__).resolve().parents[2] / ".local/toolchain/ziglang/zig.exe"
 _PAYLOAD_SHA256 = "dbcdbaf3ff352e1745f51e5879dd4efd56647a0df9e80f254f456c1928144121"
 WELT_SHA256 = "4931898b7a87f3fe1a8021a39202fbc14cd4aab61966fbe3e823d5d7eb34e8d2"
+GUARDED_WELT_SHA256 = "b6e889f4e467f5f41196d6b3d0b88ab0d1d7af73e45b5635217202cbd2d77505"
 _TAVERN = 0xF9A28
 _UNIVERSAL = 0xF8688
 _STOCK = 0x878A0
@@ -276,11 +279,12 @@ def _construct(data: bytes, authored: bytes) -> bytes:
     return output
 
 
-def transform_welt(data: bytes, *, compiler_path: Path | None = None) -> bytes:
+def transform_welt(data: bytes, *, compiler_path: Path | None = None, city_statistics_guard=False) -> bytes:
     """Accept only the reviewed housing derivative. Never touch an installation."""
-    if not isinstance(data, bytes) or sha256(data).hexdigest() != FOOD_PROGRESSION_WELT_SHA256:
-        raise ValueError("The Tavern experiment requires the Food 0.6 housing build.")
+    expected = FOOD06_GUARDED_WELT_SHA256 if city_statistics_guard else FOOD_PROGRESSION_WELT_SHA256
+    if not isinstance(data, bytes) or sha256(data).hexdigest() != expected:
+        raise ValueError("The Tavern requires the matching Food 0.6 housing build.")
     output = _construct(data, _compile(_COMPILER if compiler_path is None else Path(compiler_path)))
-    if sha256(output).hexdigest() != WELT_SHA256:
+    if sha256(output).hexdigest() != (GUARDED_WELT_SHA256 if city_statistics_guard else WELT_SHA256):
         raise ValueError("The Tavern World DLL differs from its reviewed fingerprint.")
     return output

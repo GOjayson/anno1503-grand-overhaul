@@ -15,13 +15,14 @@ _SOURCE = (Path(__file__).resolve().parents[2] / "src/anno1503_overhaul/native/w
 INSTALL_PATH = AI_LOADER.rsplit("/", 1)[0] + "/" + _INSTALL
 
 
-def prove_huge_frame(frame: bytes, frame_sha256: str, engine_plan: bytes, *, world: bytes | None = None) -> dict:
+def prove_huge_frame(frame: bytes, frame_sha256: str, engine_plan: bytes, *, world: bytes | None = None,
+                     alcohol: bool = False) -> dict:
     """Verify the on-disk Frame and World preimages for the Huge multiplayer transition."""
     digest = sha256(engine_plan).hexdigest()
-    if digest != WORLD_ONLY_ENGINE_PLAN_SHA256:
+    if alcohol or digest != WORLD_ONLY_ENGINE_PLAN_SHA256:
         from .food_world_runtime import engine_plan_hash
 
-        if digest not in (engine_plan_hash(False), engine_plan_hash(True)) or world is None:
+        if world is None or digest not in {engine_plan_hash(guard, alcohol=alcohol) for guard in (False, True)}:
             raise ValueError("Huge multiplayer requires a reviewed engine plan for its native profile.")
     if sha256(frame).hexdigest() != frame_sha256:
         raise ValueError("The Huge multiplayer Frame differs from its visibility pin.")

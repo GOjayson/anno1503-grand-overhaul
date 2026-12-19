@@ -36,10 +36,12 @@ FEATURE_VERSIONS = {'world_settings': '0.9.0-beta.1', 'food_overhaul': '0.6.0-de
                     'bug_fixes': '1.2'}
 _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in (
     'frozen_runner', 'legacy_worker', 'installer', 'selector', 'filesystem', 'packages',
-    'vanilla', 'beta_package', 'beta_inputs', 'compiler', 'compiler_diagnostics',
-    'world_runtime_build', 'world_options_build',
+    'vanilla', 'beta_package', 'beta_inputs', 'beta_paths', 'compiler', 'compiler_diagnostics',
+    'world_native', 'world_runtime_build', 'world_options_build',
     'world_scene_baselines', 'world_scene_routes', 'world_scenes', 'food_locales',
     'food06_package', 'food_artwork', 'food_diet', 'food_household', 'food_progression', 'food_supply',
+    'alcohol', 'alcohol_data', 'alcohol_display', 'alcohol_house', 'alcohol_resources', 'alcohol_tavern',
+    'alcohol_culture_archives', 'alcohol_culture_art', 'alcohol_culture_native',
     'food_world_ai', 'food_world_backend', 'food_world_bug_fixes', 'food_world_package',
     'food_world_policy', 'food_world_runtime', 'food_world_public', 'food_world_public_ai',
     'food_launch', 'ambient_sound', 'city_statistics',
@@ -48,15 +50,23 @@ _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in
     'multiplayer_native_images', 'multiplayer_save_paths', 'multiplayer_saved_game',
     'unified_world', 'unified_scene', 'unified_visibility', 'unified_launch',
 ))
+_TAVERN_ART = 'src/anno1503_overhaul/assets/tavern_goods.json'
 _REQUIRED_SOURCES = _MODULAR_SOURCES | {
     'src/anno1503_overhaul/native/food_household.c',
+    _TAVERN_ART,
+    *('src/anno1503_overhaul/native/alcohol_' + name for name in (
+        'house.c', 'panel.c', 'tavern.c', 'fulfillment.h', 'nearby.h', 'porter.h')),
     'src/anno1503_overhaul/native/multiplayer_menu/multiplayer_adapter.c',
     *('src/anno1503_overhaul/native/multiplayer_menu/' + name + '.h' for name in (
         'menu_factory_types', 'menu_factory_route', 'menu_shared_scene', 'unified_scene', 'unified_menu_boundary',
         'menu_save_profile', 'menu_saved_game', 'lobby_start', 'menu_session_settings')),
     'src/anno1503_overhaul/native/world_settings_multiplayer/unified_session.inc',
     'src/anno1503_overhaul/culture_buildings/compose.py',
+    'src/anno1503_overhaul/culture_buildings/culture_menu.py',
+    'src/anno1503_overhaul/culture_buildings/fountain.py',
+    'src/anno1503_overhaul/culture_buildings/full_cultures.py',
     'src/anno1503_overhaul/culture_buildings/ice_fishing.py',
+    'src/anno1503_overhaul/culture_buildings/menu.py',
     'src/anno1503_overhaul/culture_buildings/reviewed.py',
     'src/anno1503_overhaul/culture_buildings/waterfront.py',
     'src/anno1503_overhaul/culture_buildings/trade_upgrade.py',
@@ -135,6 +145,13 @@ def validate_release_sources(root, files):
         relative = 'legacy/food_overhaul/assets/' + name.replace('-', '_') + '_icon.json'
         if files.get(relative) != digest:
             raise ValueError('The beta is missing reviewed authored Food artwork: ' + relative)
+    # The release seals the complete file. The sprite recipe pins the ASCII
+    # sheet independently of surrounding whitespace and checkout line endings.
+    sheet = root / _TAVERN_ART
+    art_pin = _source_digest(root / 'src/anno1503_overhaul/alcohol_resources.py', '_ART_SHA256')
+    raw = sheet.read_text(encoding='ascii').strip().encode('ascii')
+    if files[_TAVERN_ART] != sha(sheet) or hashlib.sha256(raw).hexdigest() != art_pin:
+        raise ValueError('The beta is missing reviewed Tavern artwork: ' + _TAVERN_ART)
     # Public Food/World construction executes selected ranges from these exact
     # imported generators. They are inputs in addition to the 43 C/runtime
     # sources and must be present before an installable archive can be frozen.
@@ -162,20 +179,26 @@ def release_index(public, *, version=RELEASE_VERSION):
                 game_files_distributed=False, food_requires_new_world=True)
 
 
-def verify_food_compiler(compiler, root=ROOT):
-    """Match the stricter Food household build before bundling a compiler."""
-    source = Path(root) / 'src/anno1503_overhaul/food_household.py'
+def _source_digest(source, name):
+    """Read a single literal SHA256 pin without importing the installer."""
     tree = ast.parse(source.read_text(encoding='utf-8-sig'))
     values = [node.value.value for node in tree.body
               if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
-              and any(isinstance(target, ast.Name) and target.id == 'COMPILER_SHA256'
+              and any(isinstance(target, ast.Name) and target.id == name
                       for target in node.targets)]
-    if (len(values) != 1 or not isinstance(values[0], str)
-            or re.fullmatch('[0-9a-f]{64}', values[0]) is None):
+    if len(values) == 1 and isinstance(values[0], str) and re.fullmatch('[0-9a-f]{64}', values[0]):
+        return values[0]
+    return None
+
+
+def verify_food_compiler(compiler, root=ROOT):
+    """Match the stricter Food household build before bundling a compiler."""
+    digest = _source_digest(Path(root) / 'src/anno1503_overhaul/food_household.py', 'COMPILER_SHA256')
+    if digest is None:
         raise RuntimeError('The reviewed Food compiler identity is missing from public source.')
-    if sha(plain(compiler)) != values[0]:
+    if sha(plain(compiler)) != digest:
         raise RuntimeError('Bundle the exact Zig compiler reviewed for Food 0.6, not merely the same version.')
-    return values[0]
+    return digest
 
 
 def encoded(value):
@@ -199,6 +222,8 @@ from pathlib import Path
 import hashlib
 import sys
 sys.path.insert(0,{str(dependency_root)!r})
+# collect_submodules runs before Analysis applies pathex.
+sys.path.insert(0,{str(source)!r})
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 cap_data,cap_bins,cap_hidden=collect_all('capstone')
 pil_data,pil_bins,pil_hidden=collect_all('PIL')

@@ -41,6 +41,13 @@ def _work_area(root):
     return 0, 0, root.winfo_screenwidth(), root.winfo_screenheight()
 
 
+def _food_summary(result):
+    if not result.get('food_version'):
+        return ''
+    drinks = ' with Vodka, Beer and Rum' if result.get('alcohol_version') else ''
+    return '\nFood ' + result['food_version'] + drinks
+
+
 def _window_bounds(area, scale):
     left, top, available_width, available_height = area
     # Tk geometry sizes the client area. Reserve space for the title and borders.
@@ -433,7 +440,7 @@ def _build_interface(root):
                             action += '\nThis copy includes World Settings for both single-player and multiplayer.'
                         show_summary(f"Ready to install: {features}\n{action}\nDestination: {result['copy_root']}\n"
                                      'Restoration baseline: verified original game. Original installation unchanged.' +
-                                     ('\nFood version: ' + result['food_version'] if result.get('food_version') else '') +
+                                     _food_summary(result) +
                                      ('\nStart a NEW endless world. Food 0.5 saves are not migrated.' if result.get('new_world_required') else ''))
                         status.set('Checks passed. Ready to install selected features.')
                     else:
@@ -453,7 +460,7 @@ def _build_interface(root):
                             else:
                                 launch_note = 'Use Start Anno to launch this copy.'
                             show_summary('Selected features installed in:\n' + result['copy_root'] + '\n' + launch_note +
-                                         ('\nFood version: ' + result['food_version'] if result.get('food_version') else '') +
+                                         _food_summary(result) +
                                          ('\nStart a NEW endless world. Food 0.5 saves are not migrated.' if result.get('new_world_required') else '') +
                                          '\nRestore before changing installed features.' +
                                          ('\nDesktop shortcut: ' + result['desktop_shortcut']['path'] if result.get('desktop_shortcut') else '') +

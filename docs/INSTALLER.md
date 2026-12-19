@@ -97,6 +97,13 @@ combined with the other choices. Both Windows Setup and the source installer
 automatically use the latest supported Food version, currently 0.6, whenever
 **Food overhaul** is selected. This also applies when you load a saved
 feature profile. Keep older saves with their matching installation.
+
+In the current development build, selecting **Food overhaul** automatically
+includes [Vodka, Beer and Rum](FOOD_OVERHAUL.md#tavern-drinks). There is no
+extra option to select. The published v0.11.0-beta.3 still uses one Alcohol
+good. To try the new drinks alongside an older installation, choose a fresh
+**Modded copy folder** and start a new endless world.
+
 Source Setup can prepare files, but launching multiplayer requires the
 worker retained by Windows Setup.
 

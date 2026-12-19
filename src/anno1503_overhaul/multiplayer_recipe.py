@@ -27,10 +27,75 @@ _NATIVE = ROOT / "src/anno1503_overhaul/native/multiplayer_menu"
 _FEATURES = {"lan_multiplayer", "world_settings", "bug_fixes", "food_overhaul", "culture_buildings"}
 _GAME_MODULES = {name for name in STOCK_SHA256 if name.endswith(".dll")} | {DISPLAY}
 _FAMILY_AI = ("CompLogic.dll", "CompLogicClassic.dll")
+# Exact images after adding the LAN imports. Both menu modes use the same
+# World image. Their Frame hooks, adapter and AI policies differ.
+_DRINK_WORLDS = (
+    "050a3de8dd30d17ee327aa9f0356ca51b5f733bf726a13a016acb48e167e273a",
+    "62ab4812df3e4c633ae638574931219313fb923bb0a33629fb49947e0d93451b",
+)
+_DRINK_SIZES = {FRAME: 986624, WORLD: 1461760, "CompLogic.dll": 769024, "CompLogicClassic.dll": 747008}
+_LAN_FOOD = {
+    FRAME: "c4261a68785be0cc28ec22b0ae3640171fed77c155e81478fa3cd904c8c407e1",
+    SCENE: "e4e7c6eeb4a22af97aabccc026b202cc448e0ed9a215c2ae88a7c49e1ef29580",
+    DISPLAY: "7a6e4413d86f223343bb71c512dcf7564485eae844b23531e27531351278d733",
+    ADAPTER_NAME: "34374df5c2358dc6b20c6270e99e48465e254406276f7674c5fb9fa425f2168d",
+}
 
 
 def _sha(data: bytes) -> str:
     return sha256(data).hexdigest()
+
+
+def _verify_lan_food(pins, flags):
+    from .food_world_runtime import expected_native_hashes
+
+    guard = flags["bug_fixes"]
+    expected = expected_native_hashes(city_statistics_guard=guard, alcohol=True,
+                                      culture_buildings=flags["culture_buildings"])
+    expected.pop("Anno1503.exe")
+    if pins != {**expected, **_LAN_FOOD, WORLD: _DRINK_WORLDS[guard]}:
+        raise ValueError("The installed modules differ from the three-drink LAN profile.")
+
+
+def verify_multiplayer_food(record, journal):
+    """Recheck the installed Food recipe after the journal and backups have passed."""
+    metadata = record["multiplayer"]
+    pins = metadata.get("native_sha256")
+    entries = {item["name"]: item for item in journal["edits"]}
+    if "alcohol_version" not in record:
+        if (entries.get(WORLD, {}).get("after_sha256") in _DRINK_WORLDS
+                or isinstance(pins, dict) and pins.get(WORLD) in _DRINK_WORLDS):
+            raise ValueError("The multiplayer three-drink version is missing.")
+        return  # Historical multiplayer installations predate the three-drink recipe.
+
+    from . import alcohol, food06_package, vanilla
+
+    flags = record["profile"]["features"]
+    if (record["alcohol_version"] != alcohol.VERSION or record.get("food_version") != food06_package.VERSION
+            or any(type(flags.get(name)) is not bool for name in _FEATURES)
+            or not flags["food_overhaul"] or not flags["lan_multiplayer"]
+            or record.get("city_statistics_guard", False) is not flags["bug_fixes"]
+            or metadata.get("unified_world") is not flags["world_settings"]
+            or not isinstance(pins, dict) or len(entries) != len(journal["edits"])):
+        raise ValueError("The multiplayer three-drink version or feature selection differs.")
+    if flags["world_settings"]:
+        from .unified_world import verify_startup
+        verify_startup(pins, flags, alcohol=True)
+    else:
+        _verify_lan_food(pins, flags)
+    source = checked_path(Path(record["source_root"]))
+    if vanilla.installed_locales(source) != vanilla.installed_locales(checked_path(Path(record["copy_root"]))):
+        raise ValueError("The multiplayer Food languages changed.")
+    files = alcohol.file_policy(source, culture_buildings=flags["culture_buildings"],
+                                city_statistics_guard=flags["bug_fixes"])
+    for name, pin in files.items():
+        # Multiplayer supersedes the Food Frame and World. The unified
+        # runtime also installs its own network AI at the game root.
+        if name in (FRAME, WORLD) or (flags["world_settings"] and name in _FAMILY_AI):
+            pin = {**pin, "after_sha256": pins[name], "after_size": _DRINK_SIZES[name]}
+        entry = entries.get(name, {})
+        if entry.get("existed") is not True or any(entry.get(key) != value for key, value in pin.items()):
+            raise ValueError("Incompatible multiplayer Food installation for " + name)
 
 
 def _compile_adapter(compiler, scratch, calls, world_pin: str | None) -> bytes:
@@ -75,7 +140,7 @@ def _terrain_pin(path: Path) -> str:
 
 
 def prepare_multiplayer_payload(source_game, candidate_image, scratch, *, world_settings: bool, compiler_path,
-                                features, candidate_path=None):
+                                features, candidate_path=None, alcohol=False):
     """Return journal inputs and launch metadata for one exact managed profile.
 
     The effective image reader belongs to the installer. It sees the stock
@@ -86,6 +151,7 @@ def prepare_multiplayer_payload(source_game, candidate_image, scratch, *, world_
         raise RuntimeError("Playable multiplayer preparation requires 64-bit Windows.")
     if (not isinstance(features, dict) or set(features) & _FEATURES != _FEATURES
             or any(type(features[name]) is not bool for name in _FEATURES)
+            or type(alcohol) is not bool or (alcohol and not features["food_overhaul"])
             or not features["lan_multiplayer"] or features["world_settings"] is not world_settings
             or not callable(candidate_image) or (candidate_path is not None and not callable(candidate_path))):
         raise ValueError("Multiplayer preparation requires the explicit managed feature profile.")
@@ -103,7 +169,7 @@ def prepare_multiplayer_payload(source_game, candidate_image, scratch, *, world_
     projected = {name: candidate_image(name) for name in _GAME_MODULES}
     profile, native, calls = derive_multiplayer_modules(
         source, projected.__getitem__, stock, shared_factory=world_settings,
-        culture_buildings=features["culture_buildings"])
+        culture_buildings=features["culture_buildings"], alcohol=alcohol)
     if (profile != "stock") != features["food_overhaul"]:
         raise ValueError("The multiplayer disk images do not match the selected Food profile.")
     if (profile == "food06-city-statistics") != (features["food_overhaul"] and features["bug_fixes"]):
@@ -123,7 +189,7 @@ def prepare_multiplayer_payload(source_game, candidate_image, scratch, *, world_
         terrain_pin = _terrain_pin(terrain)
         from .unified_world import build_payload
 
-        payload.update(build_payload(source, projected, native, compiler, build, features))
+        payload.update(build_payload(source, projected, native, compiler, build, features, alcohol=alcohol))
         world_pin = _sha(payload[WORLD_RUNTIME])
         ai_pins = {name: _sha(payload[name]) for name in _FAMILY_AI}
     payload[ADAPTER_NAME] = _compile_adapter(compiler, build, calls, world_pin)
@@ -131,7 +197,9 @@ def prepare_multiplayer_payload(source_game, candidate_image, scratch, *, world_
     startup[ADAPTER_NAME] = _sha(payload[ADAPTER_NAME])
     if world_settings:
         from .unified_world import verify_startup
-        verify_startup(startup, features)
+        verify_startup(startup, features, alcohol=alcohol)
+    elif alcohol:
+        _verify_lan_food(startup, features)
     worker_pins = {name: startup[name] for name in (FRAME, SCENE, WORLD, DISPLAY, ADAPTER_NAME)}
     if terrain_pin is not None:
         worker_pins["Anlagen.dat"] = terrain_pin

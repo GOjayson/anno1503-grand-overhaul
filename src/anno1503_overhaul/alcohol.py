@@ -1,4 +1,4 @@
-"""Build the experimental three-drink profile with optional Culture Buildings."""
+"""Compose and verify Food's three Tavern drinks on the selected game files."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import argparse
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
-import sys
 
 from . import alcohol_data, alcohol_display, alcohol_resources, alcohol_tavern
 from . import food06_package, food_locales, food_world_policy, vanilla
@@ -121,17 +120,7 @@ def _digest(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
-def require_selection(features: dict, food_version: str) -> None:
-    if (getattr(sys, "frozen", False) or food_version != food06_package.VERSION
-            or features.get("food_overhaul") is not True
-            or any(type(value) is not bool for value in features.values())
-            or any(enabled and key not in {"food_overhaul", "culture_buildings"}
-                   for key, enabled in features.items())):
-        raise ValueError("The Tavern experiment requires Food 0.6 from source. It also supports "
-                         "Culture Buildings. Leave World Settings, Bug Fixes and multiplayer off.")
-
-
-def _culture_policy(source: Path) -> tuple[dict, dict]:
+def _culture_policy(source: Path, sizes: dict) -> tuple[dict, dict]:
     """Resolve the shared files after the full Culture-on-Food recipe."""
     from . import alcohol_culture_archives, alcohol_culture_art, alcohol_culture_native
     from .culture_buildings import culture_menu, full_cultures, menu, reviewed
@@ -155,17 +144,24 @@ def _culture_policy(source: Path) -> tuple[dict, dict]:
         cultural = culture_menu._insert_labels(food, path, selector)
         if _digest(cultural) != inputs[path.as_posix()]["after_sha256"]:
             raise ValueError("Culture language files changed during preparation.")
-        outputs[path.as_posix()] = _digest(alcohol_resources.labels(path.parts[1], cultural))
+        labeled = alcohol_resources.labels(path.parts[1], cultural)
+        sizes[path.as_posix()] = len(labeled)
+        outputs[path.as_posix()] = _digest(labeled)
     if outputs.keys() != inputs.keys():
         raise ValueError("Incomplete Culture Buildings and Tavern inventory.")
     return inputs, outputs
 
 
-def _policy(source: Path, *, culture_buildings=False) -> tuple[dict, dict]:
+def _policy(source: Path, *, culture_buildings=False, city_statistics_guard=False) -> tuple[dict, dict]:
     """Bind the final game to the reviewed Food inputs and exact compiled outputs."""
     inputs = food_world_policy.food_files()
+    inputs["AnnoWelt.dll"]["after_sha256"] = food06_package._welt_policy(
+        city_statistics_guard=city_statistics_guard)
+    welt = alcohol_tavern.GUARDED_WELT_SHA256 if city_statistics_guard else alcohol_tavern.WELT_SHA256
     outputs = {**_RESOURCES, **alcohol_data.OUTPUT_SHA256,
-               "AnnoWelt.dll": alcohol_tavern.WELT_SHA256, "View.dll": alcohol_display.VIEW_SHA256}
+               "AnnoWelt.dll": welt, "View.dll": alcohol_display.VIEW_SHA256}
+    sizes = {"AnnoWelt.dll": 1461248, "View.dll": 1066496 if culture_buildings else 1029120,
+             "Data/BGruppen.dat": 14566}
     localized = food06_package._locale_policy(source)
     if localized:
         for name in list(inputs):
@@ -179,20 +175,37 @@ def _policy(source: Path, *, culture_buildings=False) -> tuple[dict, dict]:
                 food = food_locales.localized_food_text(locale, original)
                 if _digest(original) != entry["before_sha256"] or _digest(food) != entry["after_sha256"]:
                     raise ValueError("The localized game changed during preparation.")
-                outputs[name] = _digest(alcohol_resources.labels(locale, food))
+                labeled = alcohol_resources.labels(locale, food)
+                sizes[name] = len(labeled)
+                outputs[name] = _digest(labeled)
             else:
                 outputs[name] = _RESOURCES[name.replace(f"/{locale}/", "/Nl/")]
     for name in ("AnnoFrame.dll", "CompLogic.dll", "CompLogicClassic.dll"):
         outputs[name] = inputs[name]["after_sha256"]
     if culture_buildings:
-        culture_inputs, culture_outputs = _culture_policy(source)
+        culture_inputs, culture_outputs = _culture_policy(source, sizes)
         if not culture_inputs.keys() <= inputs.keys():
             raise ValueError("Culture Buildings requires a matching Food file set.")
         inputs.update(culture_inputs)
         outputs.update(culture_outputs)
     if inputs.keys() != outputs.keys():
         raise ValueError("Incomplete Food alcohol inventory.")
-    return inputs, outputs
+    # Text tables in other language packs have variable length. The three
+    # pinned tables and sprite groups grow by the same amount with Culture on.
+    growth = {"Texte.dat": 9, "Languages/Texte.dat": 9, "Languages/Nl/Texte.dat": 9,
+              "ToolGfx/fenster.inc": 2, "ToolGfx/fenster.tex": 10968,
+              "ToolGfx/fenster8.tex": 6920, "Languages/Nl/ToolGfx/fenster.tex": 10968}
+    files = {}
+    for name, entry in inputs.items():
+        template = "Languages/Nl/ToolGfx/fenster.tex" if name.startswith("Languages/") and name.endswith(".tex") else name
+        size = sizes.get(name, entry["after_size"] + growth.get(template, 0))
+        files[name] = dict(entry, after_size=size, after_sha256=outputs[name])
+    return inputs, files
+
+
+def file_policy(source: Path, *, culture_buildings=False, city_statistics_guard=False) -> dict:
+    """Expected complete Food journal before any World or multiplayer additions."""
+    return _policy(source, culture_buildings=culture_buildings, city_statistics_guard=city_statistics_guard)[1]
 
 
 def _archive_digest(path: Path, edit) -> str:
@@ -208,9 +221,10 @@ def _archive_digest(path: Path, edit) -> str:
     return digest.hexdigest()
 
 
-def compose(source: Path, root: Path, edits, *, compiler_path: Path, culture_buildings=False) -> tuple:
+def compose(source: Path, root: Path, edits, *, compiler_path: Path, culture_buildings=False,
+            city_statistics_guard=False) -> tuple:
     """Replace only the after-images. Keep every vanilla backup and offset."""
-    inputs, outputs = _policy(source, culture_buildings=culture_buildings)
+    inputs, files = _policy(source, culture_buildings=culture_buildings, city_statistics_guard=city_statistics_guard)
     by_name = {edit.name: edit for edit in edits}
     if len(by_name) != len(edits) or by_name.keys() != inputs.keys():
         raise ValueError("Expected the complete Food 0.6 transaction.")
@@ -238,7 +252,8 @@ def compose(source: Path, root: Path, edits, *, compiler_path: Path, culture_bui
             display = alcohol_culture_native if culture_buildings else alcohol_display
             changed[name] = display.transform_view(edit.after, compiler_path=compiler_path)
         elif name == "AnnoWelt.dll":
-            changed[name] = alcohol_tavern.transform_welt(edit.after, compiler_path=compiler_path)
+            changed[name] = alcohol_tavern.transform_welt(edit.after, compiler_path=compiler_path,
+                                                         city_statistics_guard=city_statistics_guard)
         elif name.endswith("Texte.dat"):
             locale = {"Texte.dat": "Ger", "Languages/Texte.dat": "Eng"}.get(name)
             changed[name] = alcohol_resources.labels(locale or name.split("/")[1], edit.after)
@@ -255,7 +270,8 @@ def compose(source: Path, root: Path, edits, *, compiler_path: Path, culture_bui
         updated = replace(edit, after=changed.get(name, edit.after))
         digest = (_digest(updated.after) if edit.offset is None else
                   _archive_digest(safe_child(root, name, exists=True), updated))
-        if digest != outputs[name]:
+        size = len(updated.after) if edit.offset is None else edit.file_size - len(edit.before) + len(updated.after)
+        if digest != files[name]["after_sha256"] or size != files[name]["after_size"]:
             raise ValueError("Unexpected three-drink output for " + name)
         result.append(updated)
     return tuple(result)
@@ -263,13 +279,20 @@ def compose(source: Path, root: Path, edits, *, compiler_path: Path, culture_bui
 
 def verify_installation(source: Path, root: Path, record: dict, journal: dict) -> dict:
     """Verify every file against source pins after the normal disk and backup checks."""
-    require_selection(record["profile"]["features"], record["food_version"])
+    features = record["profile"]["features"]
     version = record.get("alcohol_version")
-    if (version not in (VERSION, *_PREVIOUS_WELT)
+    guarded = features.get("bug_fixes", False)
+    if (record.get("food_version") != food06_package.VERSION or features.get("food_overhaul") is not True
+            or any(type(value) is not bool for value in features.values())
+            or any(enabled and key not in {"food_overhaul", "culture_buildings", "bug_fixes"}
+                   for key, enabled in features.items())
+            or guarded is not record.get("city_statistics_guard", False)
+            or (guarded and version != VERSION) or version not in (VERSION, *_PREVIOUS_WELT)
             or vanilla.installed_locales(root) != vanilla.installed_locales(source)):
         raise ValueError("The Tavern version or language selection differs.")
-    culture = record["profile"]["features"].get("culture_buildings", False)
-    inputs, outputs = _policy(source, culture_buildings=culture)
+    culture = features.get("culture_buildings", False)
+    files = file_policy(source, culture_buildings=culture, city_statistics_guard=guarded)
+    outputs = {name: pin["after_sha256"] for name, pin in files.items()}
     if version in _PREVIOUS_WELT:
         outputs["AnnoWelt.dll"] = _PREVIOUS_WELT[version]
         outputs["View.dll"] = _PREVIOUS_VIEWS[version][int(culture)]
@@ -280,11 +303,23 @@ def verify_installation(source: Path, root: Path, record: dict, journal: dict) -
                 template = "Languages/Nl/ToolGfx/fenster.tex" if name.startswith("Languages/") else name
                 outputs[name] = textures[template][int(culture)]
     entries = {item["name"]: item for item in journal["edits"]}
-    if len(entries) != len(journal["edits"]) or entries.keys() != outputs.keys():
+    # The launcher separately rebuilds and checks these exact quest and sound assets.
+    fixes = set()
+    if guarded:
+        for group in ("bug_fix_quests", "bug_fix_sounds"):
+            if not isinstance(record.get(group), list):
+                raise ValueError("Missing Food Bug Fixes inventory.")
+            for asset in record[group]:
+                if not isinstance(asset, dict) or not isinstance(asset.get("path"), str):
+                    raise ValueError("Invalid Food Bug Fixes asset.")
+                fixes.add(asset["path"])
+    if len(entries) != len(journal["edits"]) or entries.keys() != outputs.keys() | fixes:
         raise ValueError("Incomplete installed Food alcohol inventory.")
-    for name, entry in entries.items():
+    for name, pin in files.items():
+        entry = entries[name]
         if (entry.get("existed") is not True or entry.get("after_sha256") != outputs[name]
-                or any(entry.get(k) != inputs[name][k] for k in ("before_size", "before_sha256", "offset"))):
+                or (version == VERSION and entry.get("after_size") != pin["after_size"])
+                or any(entry.get(k) != pin[k] for k in ("before_size", "before_sha256", "offset"))):
             raise ValueError("Incompatible Food alcohol installation for " + name)
     return outputs
 
@@ -303,8 +338,7 @@ def main(argv=None):
     selected["features"] = {key: key == "food_overhaul" for key in selected["features"]}
     selected["features"]["culture_buildings"] = args.culture_buildings
     action = installer.install if args.install else installer.check_install
-    action(args.source, args.copy, selected, food_version=food06_package.VERSION,
-           alcohol=True, progress=print)
+    action(args.source, args.copy, selected, progress=print)
     print("Installed. Start a new endless world." if args.install else "Base game and package checked.")
     return 0
 

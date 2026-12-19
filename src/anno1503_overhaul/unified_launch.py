@@ -62,13 +62,14 @@ def prepare_activation(game, metadata):
             or any(value is not record["profile"]["features"].get(key) for key, value in flags.items())):
         raise ValueError("World Settings and Multiplayer must belong to this installed profile.")
     food = flags["food_overhaul"]
-    if config["world_pin"] != runtime_pin(food, flags["bug_fixes"], flags["culture_buildings"]):
+    drinks = "alcohol_version" in record
+    if config["world_pin"] != runtime_pin(food, flags["bug_fixes"], flags["culture_buildings"], alcohol=drinks):
         raise ValueError("The installed runtime does not support both modes for this selection.")
-    engine_pin = engine_plan_hash(flags["bug_fixes"]) if food else WORLD_ONLY_ENGINE_PLAN_SHA256
+    engine_pin = engine_plan_hash(flags["bug_fixes"], alcohol=drinks) if food else WORLD_ONLY_ENGINE_PLAN_SHA256
     private = OUTPUT_SHA256 if food else beta_inputs._CURRENT_AI
     controllers = OUTPUT_SHA256 if food else MULTIPLAYER_FREQUENCY_AI_SHA256
     pins = metadata["native_sha256"]
-    verify_startup(pins, flags)
+    verify_startup(pins, flags, alcohol=drinks)
     if any(pins.get(name) != value for name, value in config["pins"].items() if name != "Anlagen.dat"):
         raise ValueError("The launch and menu worker expect different game modules.")
     if config["faction_ai_pins"] != controllers or any(pins[name] != pin for name, pin in controllers.items()):

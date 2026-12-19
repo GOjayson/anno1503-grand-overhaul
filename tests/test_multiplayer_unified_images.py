@@ -4,9 +4,12 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
+from anno1503_overhaul import alcohol, food06_package
 from anno1503_overhaul import multiplayer_native_images as multiplayer
+from anno1503_overhaul import multiplayer_recipe as recipe, unified_world
 from anno1503_overhaul import world_options_disasters as disasters
 from anno1503_overhaul import world_options_visibility_calls as visibility_calls
 from anno1503_overhaul import world_options_visibility_hooks as visibility_hooks
@@ -37,6 +40,56 @@ class SharedFactorySelectionTests(unittest.TestCase):
             multiplayer.derive_multiplayer_modules(None, None, None, shared_factory=1)
         with self.assertRaisesRegex(ValueError, "Choose explicitly"):
             multiplayer.derive_multiplayer_modules(None, None, None, culture_buildings=1)
+        with self.assertRaisesRegex(ValueError, "Choose explicitly"):
+            multiplayer.derive_multiplayer_modules(None, None, None, alcohol=1)
+
+    def test_three_drink_runtime_is_separate_for_each_food_variant(self):
+        reviewed = {unified_world.runtime_pin(food, guard, culture)
+                    for food in (False, True) for guard in (False, True) for culture in (False, True)}
+        drinks = {unified_world.runtime_pin(True, guard, culture, alcohol=True)
+                  for guard in (False, True) for culture in (False, True)}
+        self.assertEqual(len(drinks), 4)
+        self.assertTrue(drinks.isdisjoint(reviewed))
+        for pin in drinks:
+            self.assertRegex(pin, "^[0-9a-f]{64}$")
+        with self.assertRaisesRegex(ValueError, "requires Food"):
+            unified_world.runtime_pin(False, False, False, alcohol=True)
+
+    def test_food_journal_binds_the_final_lan_modules_and_all_three_drink_assets(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            (root / "Languages/Nl").mkdir(parents=True)
+            for guard in (False, True):
+                for culture in (False, True):
+                    with self.subTest(guard=guard, culture=culture):
+                        flags = dict(lan_multiplayer=True, world_settings=False, food_overhaul=True,
+                                     culture_buildings=culture, bug_fixes=guard)
+                        entries = alcohol.file_policy(root, culture_buildings=culture, city_statistics_guard=guard)
+                        pins = {name: pin["after_sha256"] for name, pin in entries.items() if name.endswith(".dll")}
+                        pins.update(recipe._LAN_FOOD)
+                        pins[multiplayer.WORLD] = recipe._DRINK_WORLDS[guard]
+                        for name in (multiplayer.WORLD, multiplayer.FRAME):
+                            entries[name].update(after_sha256=pins[name], after_size=recipe._DRINK_SIZES[name])
+                        metadata = dict(native_sha256=pins, unified_world=False)
+                        record = dict(food_version=food06_package.VERSION, alcohol_version=alcohol.VERSION,
+                                      profile=dict(features=flags), multiplayer=metadata, city_statistics_guard=guard,
+                                      copy_root=str(root), source_root=str(root))
+                        edits = [dict(name=name, existed=True, **entry) for name, entry in entries.items()]
+                        journal = dict(edits=edits)
+                        recipe.verify_multiplayer_food(record, journal)
+                        with self.assertRaisesRegex(ValueError, "version"):
+                            recipe.verify_multiplayer_food(dict(record, alcohol_version="unknown"), journal)
+                        with self.assertRaisesRegex(ValueError, "missing"):
+                            recipe.verify_multiplayer_food({k: v for k, v in record.items()
+                                                            if k != "alcohol_version"}, journal)
+                        for name in ("Anlagen.dat", "Languages/Nl/Texte.dat", "AnnoWelt.dll", "View.dll"):
+                            damaged = [dict(edit, after_sha256="0" * 64) if edit["name"] == name else edit
+                                       for edit in edits]
+                            with self.assertRaisesRegex(ValueError, "Incompatible"):
+                                recipe.verify_multiplayer_food(record, dict(edits=damaged))
+                        pins[multiplayer.WORLD] = recipe._DRINK_WORLDS[not guard]
+                        with self.assertRaisesRegex(ValueError, "LAN profile"):
+                            recipe.verify_multiplayer_food(record, journal)
 
 
 class SharedFactoryLicensedTests(unittest.TestCase):
@@ -53,6 +106,41 @@ class SharedFactoryLicensedTests(unittest.TestCase):
 
     def food_image(self, name):
         return (self.food / name).read_bytes()
+
+    def test_three_drink_lan_and_shared_derivatives_preserve_tavern_and_huge_world_edits(self):
+        from anno1503_overhaul.food_world_public import _drink_host
+        from anno1503_overhaul.world_settings_multiplayer_huge import prove_huge_frame
+
+        compiler = os.environ.get("ANNO_MULTIPLAYER_TEST_ZIG")
+        if not compiler:
+            self.skipTest("The reviewed native compiler is unavailable.")
+        food = {name: self.food_image(name) for name in recipe._GAME_MODULES}
+        for guard in (False, True):
+            food[multiplayer.WORLD], _ = food06_package._build_welt_from_source(
+                self.source, city_statistics_guard=guard)
+            for culture in (False, True):
+                inputs = _drink_host(food, Path(compiler), culture_buildings=culture, city_statistics_guard=guard)
+                plan = derive_engine_plan(inputs[multiplayer.WORLD], (LEGACY / runtime.ENGINE_PLAN).read_bytes(),
+                                          alcohol=True)
+                with self.assertRaisesRegex(ValueError, "Culture Buildings selection"):
+                    multiplayer.derive_multiplayer_modules(
+                        self.source, inputs.__getitem__, self.stock_image, culture_buildings=culture)
+                for shared in (False, True):
+                    with self.subTest(guard=guard, culture=culture, shared=shared):
+                        profile, images, calls = multiplayer.derive_multiplayer_modules(
+                            self.source, inputs.__getitem__, self.stock_image, shared_factory=shared,
+                            culture_buildings=culture, alcohol=True)
+                        self.assertEqual(profile, "food06-city-statistics" if guard else "food06")
+                        self.assertEqual(MENU_COOP_CALLS[0] in calls, not shared)
+                        frame, world = images[multiplayer.FRAME], images[multiplayer.WORLD]
+                        self.assertEqual(sha256(world).hexdigest(), recipe._DRINK_WORLDS[guard])
+                        self.assertEqual(runtime.PE(world).function_table(),
+                                         runtime.PE(inputs[multiplayer.WORLD]).function_table())
+                        digest = sha256(frame).hexdigest()
+                        self.assertEqual(prove_huge_frame(frame, digest, plan, world=world, alcohol=True)
+                                         ["engine_edits"], 173)
+                        with self.assertRaisesRegex(ValueError, "reviewed engine plan"):
+                            prove_huge_frame(frame, digest, plan, world=world)
 
     def test_multiplayer_keeps_both_culture_routes_and_save_hooks(self):
         from anno1503_overhaul.culture_buildings import waterfront

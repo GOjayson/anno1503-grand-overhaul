@@ -186,7 +186,7 @@ def _prove_shared_factory(frame, call, stock_iat):
 
 
 def derive_multiplayer_modules(source, effective, stock, *, shared_factory: bool = False,
-                               culture_buildings: bool = False):
+                               culture_buildings: bool = False, alcohol: bool = False):
     """Compose disk hooks onto an exact reviewed stock or Food 0.6 profile.
 
     The stock proofs certify the unchanged call sites and native callback
@@ -195,24 +195,25 @@ def derive_multiplayer_modules(source, effective, stock, *, shared_factory: bool
     runtime must take ownership of the factory hook and require the adapter's
     AnnoMenuCoopScene export for its multiplayer delegation.
     """
-    if type(shared_factory) is not bool or type(culture_buildings) is not bool:
-        raise ValueError("Choose explicitly whether the runtime owns the shared scene factory and Culture Buildings is enabled.")
+    if any(type(value) is not bool for value in (shared_factory, culture_buildings, alcohol)):
+        raise ValueError("Choose explicitly the shared scene factory, Culture Buildings and three-drink profile.")
     native_names = (*NATIVE_OUTPUTS, "AnnoGame.dll", "View.dll")
     stock_pins = {**STOCK_SHA256, DISPLAY: STOCK_DISPLAY}
     before = {name: effective(name) for name in native_names}
     pins = {name: sha256(image).hexdigest() for name, image in before.items()}
-    profiles = (
-        ("stock", stock_pins),
-        ("food06", expected_native_hashes()),
-        ("food06-city-statistics", expected_native_hashes(city_statistics_guard=True)),
-    )
-    if culture_buildings:
-        from .culture_buildings.compose import CULTURE_VIEW_SHA256
-        from .culture_buildings.waterfront import GAME_OUTPUTS
+    if culture_buildings and not alcohol:
+        from .culture_buildings.reviewed import file_policy
 
-        profiles = tuple((profile, {**expected, "AnnoGame.dll": GAME_OUTPUTS[profile != "stock"][1],
-                                    "View.dll": CULTURE_VIEW_SHA256[profile != "stock"]})
-                         for profile, expected in profiles)
+        stock_culture = file_policy(False)
+        stock_pins.update({name: stock_culture[name]["after_sha256"] for name in ("AnnoGame.dll", "View.dll")})
+    # Three-drink installations cannot use any historical Food or stock pair.
+    profiles = [
+        (profile, expected_native_hashes(city_statistics_guard=guard, alcohol=alcohol,
+                                         culture_buildings=culture_buildings))
+        for profile, guard in (("food06", False), ("food06-city-statistics", True))
+    ]
+    if not alcohol:
+        profiles.append(("stock", stock_pins))
     matching = [profile for profile, expected in profiles if all(pins[n] == expected[n] for n in native_names)]
     if len(matching) != 1:
         raise ValueError("Multiplayer requires exact stock or current Food 0.6 native inputs matching the Culture Buildings selection.")

@@ -8,7 +8,7 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from anno1503_overhaul import beta_package, installer
+from anno1503_overhaul import alcohol, beta_package, installer
 from anno1503_overhaul.profile import default_profile
 
 
@@ -103,6 +103,7 @@ class BetaInstaller(unittest.TestCase):
     def test_combined_choice_uses_public_food06_without_development_inputs(self):
         metadata = self.prepared_boundaries(food=True)
         metadata.update(kind=installer.PUBLIC_FOOD_WORLD06_PACKAGE_KIND, new_world_required=True,
+                        alcohol_version=alcohol.VERSION,
                         old_save_migration_supported=False, world_settings_supported=True)
         stock = self.patch('anno1503_overhaul.beta_package.prepare_beta_package')
         legacy = self.patch('anno1503_overhaul.world_options_package.prepare_options_package')
@@ -113,7 +114,7 @@ class BetaInstaller(unittest.TestCase):
             plan = installer.check_install(self.source, self.target, self.profile)
         combined.assert_called_once()
         self.assertEqual(combined.call_args.args[1:], (self.source, self.target))
-        self.assertEqual(combined.call_args.kwargs, {'compiler_path': self.root / 'zig.exe'})
+        self.assertEqual(combined.call_args.kwargs, {'compiler_path': self.root / 'zig.exe', 'alcohol': True})
         self.assertEqual(plan['food_version'], installer.FOOD06_VERSION)
         self.assertTrue(plan['new_world_required'])
         self.assertTrue(plan['world_settings_supported'])

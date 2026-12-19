@@ -28,6 +28,13 @@ class BetaBundle(unittest.TestCase):
     def test_modular_release_requires_food_artwork_c_and_the_reviewed_world_source_closure(self):
         files = builder.public_inventory(ROOT)
         for name in ('src/anno1503_overhaul/native/food_household.c',
+                     'src/anno1503_overhaul/assets/tavern_goods.json',
+                     *('src/anno1503_overhaul/native/alcohol_' + part for part in (
+                         'house.c', 'panel.c', 'tavern.c', 'fulfillment.h', 'nearby.h', 'porter.h')),
+                     *('src/anno1503_overhaul/' + module + '.py' for module in (
+                         'alcohol', 'alcohol_data', 'alcohol_display', 'alcohol_house',
+                         'alcohol_resources', 'alcohol_tavern', 'alcohol_culture_archives',
+                         'alcohol_culture_art', 'alcohol_culture_native')),
                      'src/anno1503_overhaul/compiler.py',
                      'src/anno1503_overhaul/compiler_diagnostics.py',
                      'docs/CHANGELOG.md', 'docs/CULTURE_BUILDINGS.md', 'docs/MULTIPLAYER.md',
@@ -51,6 +58,21 @@ class BetaBundle(unittest.TestCase):
         altered['legacy/food_overhaul/assets/fish_icon.json'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'authored Food artwork'):
             builder.validate_release_sources(ROOT, altered)
+        altered = dict(files)
+        altered['src/anno1503_overhaul/assets/tavern_goods.json'] = '0' * 64
+        with self.assertRaisesRegex(ValueError, 'Tavern artwork'):
+            builder.validate_release_sources(ROOT, altered)
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), 'tomllib requires Python 3.11')
+    def test_python_package_data_includes_the_same_tavern_inputs_as_setup(self):
+        import tomllib
+        config = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
+        patterns = config['tool']['setuptools']['package-data']['anno1503_overhaul']
+        package = ROOT / 'src/anno1503_overhaul'
+        included = {path.relative_to(ROOT).as_posix() for pattern in patterns for path in package.glob(pattern)}
+        required = {name for name in builder._REQUIRED_SOURCES if '/native/alcohol_' in name}
+        self.assertEqual(len(required), 6)
+        self.assertTrue(required | {builder._TAVERN_ART} <= included)
 
     def test_release_index_records_independent_feature_versions_without_game_payloads(self):
         sys.path.insert(0, str(ROOT / 'src'))
@@ -103,6 +125,7 @@ class BetaBundle(unittest.TestCase):
         self.assertIn("name='Anno1503OverhaulSetup'", text)
         self.assertIn("name='OverhaulWorker'", text)
         self.assertIn('EXPECTED_WORKER_SHA256 = ', text)
+        self.assertLess(text.index("sys.path.insert(0,'src')"), text.index("collect_submodules('anno1503_overhaul')"))
         self.assertIn("collect_all('capstone')", text)
         for module in ('queue','_queue','heapq','_heapq','ctypes.wintypes'):
             self.assertIn(repr(module), text)

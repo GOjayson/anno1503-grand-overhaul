@@ -308,7 +308,7 @@ def build_multiplayer_options_runtime(input_root, *, output, visibility_pins=Non
 
 def _build_options_runtime(profile, game, tools=None, *, output=None, publish=False, _public_inputs=None,
                            _food06_profile=False, _food06_asset_source=None, _food06_asset_root=None,
-                           city_statistics_guard=False, _culture_buildings=False,
+                           city_statistics_guard=False, _culture_buildings=False, _alcohol=False,
                            _multiplayer_preview=False, _multiplayer_visibility_pins=None,
                            _multiplayer_huge_planning=False, _multiplayer_huge_engine_frame=None,
                            _multiplayer_stock_ai=False, _multiplayer_disaster_world=None,
@@ -316,6 +316,8 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
                            _multiplayer_peaceful_ai=False, _multiplayer_faction_activity=False,
                            _multiplayer_food_world=None, _unified_host=None):
     unified = _unified_host is not None
+    if type(_alcohol) is not bool or (_alcohol and (not _food06_profile or _public_inputs is None)):
+        raise old.RuntimeBuildError('Three drinks requires the public Food 0.6 profile.')
     if unified and (not _multiplayer_preview or _public_inputs is None or publish
                     or _multiplayer_food_world is not None or not _multiplayer_visibility_pins
                     or _multiplayer_huge_engine_frame is None or _multiplayer_disaster_world is None
@@ -347,7 +349,7 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
         from .food_world_runtime import PROFILE, derive_sources as food06_sources, runtime_hash
         if profile != PROFILE or publish:
             raise old.RuntimeBuildError('Food 0.6 uses its separate candidate build and review route.')
-        expected_runtime = runtime_hash(city_statistics_guard, culture_buildings=_culture_buildings,
+        expected_runtime = runtime_hash(city_statistics_guard, culture_buildings=_culture_buildings, alcohol=_alcohol,
                                         public=_public_inputs is not None)
     elif _food06_asset_source is not None or _food06_asset_root is not None:
         raise old.RuntimeBuildError('Food 0.6 asset inputs belong only to its separate native profile.')
@@ -391,7 +393,8 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
         if _food06_profile:
             files, proof = food06_sources(original, game,
                 asset_source=verified['source_data_root'], asset_root=verified['assets_root'],
-                activity_inputs=_public_inputs['activity_inputs'], city_statistics_guard=city_statistics_guard)
+                activity_inputs=_public_inputs['activity_inputs'], city_statistics_guard=city_statistics_guard,
+                alcohol=_alcohol, culture_buildings=_alcohol and _culture_buildings)
         else:
             files, proof = _derive_sources_exact(profile, original, game,
                 asset_source=verified['source_data_root'], asset_root=verified['assets_root'],
@@ -402,11 +405,13 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
         # Leave historical and dedicated multiplayer preview builds unchanged.
         if (unified or not _multiplayer_preview) and ROUTE_UNIT in UNITS:
             stage_endless_routes(files)
-    if _culture_buildings:
+    # Three-drink inputs already include both Culture images when selected.
+    # Their native imports and hook sites were verified on those final bytes.
+    if _culture_buildings and not _alcohol:
         _culture_visibility(files, proof, game, food_overhaul=_food06_profile)
     if unified:
         from .unified_world import bind_unified_host, runtime_pin
-        expected_runtime = runtime_pin(_food06_profile, city_statistics_guard, _culture_buildings)
+        expected_runtime = runtime_pin(_food06_profile, city_statistics_guard, _culture_buildings, alcohol=_alcohol)
         bind_unified_host(files, proof, original[old.BLOBS], _unified_host)
     required_exports = REQUIRED_EXPORTS
     if _multiplayer_preview:
@@ -467,7 +472,7 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
             frame = checked_path(_multiplayer_huge_engine_frame).read_bytes()
             proof["multiplayer_huge_engine"] = prove_huge_frame(
                 frame, _multiplayer_visibility_pins["frame_sha256"], files[old.ENGINE_PLAN],
-                world=world if _multiplayer_disaster_world is not None else None,
+                world=world if _multiplayer_disaster_world is not None else None, alcohol=_alcohol,
             )
             apply_huge_engine(files)
             required_exports |= {CLEAR_EXPORT, PREPARE_EXPORT}

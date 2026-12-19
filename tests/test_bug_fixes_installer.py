@@ -16,7 +16,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from anno1503_overhaul import (
-    ambient_sound, beta_paths, bug_fixes, bug_fixes_launch, filesystem, installer, packages, vanilla,
+    alcohol, ambient_sound, beta_paths, bug_fixes, bug_fixes_launch, filesystem, installer, packages, vanilla,
 )
 
 
@@ -423,8 +423,12 @@ class BugFixesInstallerTests(unittest.TestCase):
                         city_statistics_guard=True, new_world_required=True,
                         old_save_migration_supported=False, world_settings_supported=False)
         self.profile['features']['food_overhaul'] = True
-        with patch.object(packages, 'validate_package', return_value=metadata):
+        with (patch.object(packages, 'validate_package', return_value=metadata),
+              patch.object(beta_paths, 'compiler_path', return_value=self.base / 'zig'),
+              patch.object(alcohol, 'compose', side_effect=lambda src, root, edits, **kw: tuple(edits)) as drinks):
             record = installer.install(self.source, self.copy, self.profile, package=self.package)
+        self.assertEqual([e.name for e in drinks.call_args.args[2]], ['Sample.dat'])
+        self.assertTrue(drinks.call_args.kwargs['city_statistics_guard'])
         self.assertEqual(record['food_version'], installer.FOOD06_VERSION)
         self.assertTrue(record['city_statistics_guard'])
         self.assertEqual(record['changed_files'], 3)
@@ -465,7 +469,9 @@ class BugFixesInstallerTests(unittest.TestCase):
     def install_all_mods_fixture(self, stack):
         """Exercise the common transaction with isolated native-build outputs."""
         self.stage_world_fixture(food=True)
+        stack.enter_context(patch.object(alcohol, 'compose', side_effect=lambda src, root, edits, **kw: tuple(edits)))
         metadata = dict(kind=installer.PUBLIC_FOOD_WORLD06_PACKAGE_KIND, copy_root=str(self.copy),
+                        alcohol_version=alcohol.VERSION,
                         food_enabled=True, bug_fixes_enabled=True, city_statistics_guard=True, verified=True,
                         new_world_required=True, old_save_migration_supported=False,
                         world_settings_supported=True)
@@ -485,7 +491,7 @@ class BugFixesInstallerTests(unittest.TestCase):
         builder.prepare_public_food_world_package.assert_called_once()
         self.assertEqual(builder.prepare_public_food_world_package.call_args.args[1:], (self.source, self.copy))
         self.assertEqual(builder.prepare_public_food_world_package.call_args.kwargs,
-                         {'compiler_path': compiler, 'bug_fixes_enabled': True})
+                         {'compiler_path': compiler, 'bug_fixes_enabled': True, 'alcohol': True})
         lookup.assert_called_once_with()
         self.assertFalse(compiler.exists())
         self.assertFalse(self.copy.exists())

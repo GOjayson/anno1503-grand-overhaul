@@ -18,16 +18,65 @@ from .food_diet import VERSION
 from .world_options import VERSION as WORLD_VERSION, generator_id, SETTINGS_SIZE, PREVIEW_SIZE
 
 
-def _policy(*, city_statistics_guard=False, public=False, culture_buildings=False):
+DRINK_WELT = 'world/native/AnnoWelt.drinks.dll'
+
+
+def _policy(*, city_statistics_guard=False, public=False, culture_buildings=False, alcohol=False):
     from . import food_world_runtime as native
     from .world_options_build import PINNED_GENERATOR
-    runtime = native.runtime_hash(city_statistics_guard, public=public, culture_buildings=culture_buildings)
+    runtime = native.runtime_hash(city_statistics_guard, public=public or alcohol,
+                                  culture_buildings=culture_buildings, alcohol=alcohol)
     if any(not isinstance(pin, str) or re.fullmatch(r'[0-9a-f]{64}', pin) is None
-           for pin in (runtime, native.engine_plan_hash(city_statistics_guard))):
+           for pin in (runtime, native.engine_plan_hash(city_statistics_guard, alcohol=alcohol))):
         raise common.PackageError('The combined Food06 native runtime has not passed build review.')
     if generator_id() != PINNED_GENERATOR:
         raise common.PackageError('World generator source changed after runtime review.')
     return native
+
+
+def _drink_inputs(root, manifest):
+    """Keep earlier package recipes exact, including the absence of the extra payload."""
+    if 'alcohol_version' not in manifest:
+        return {}
+    from .alcohol import VERSION as drink_version
+    if manifest['alcohol_version'] != drink_version:
+        raise common.PackageError('The combined three-drink version differs from this release.')
+    return {'drink_welt': common._read(root, DRINK_WELT)}
+
+
+def _bind_drinks(files, spec, source, drink_welt, *, city_statistics_guard):
+    """Keep the original Food preparation policy and verify final overlays at launch."""
+    from . import alcohol, food_world_runtime as native
+    culture = bool(spec.get('culture_files'))
+    host = native.expected_native_hashes(city_statistics_guard=city_statistics_guard, alcohol=True,
+                                         culture_buildings=culture)
+    final = alcohol.file_policy(Path(source), culture_buildings=culture, city_statistics_guard=city_statistics_guard)
+    if (set(final) != set(spec['food_files'])
+            or any(host[name] != final[name]['after_sha256'] for name in host.keys() & final.keys())):
+        raise common.PackageError('The three-drink World host and Food file policy differ.')
+    files[DRINK_WELT] = common._require_sha(drink_welt, host['AnnoWelt.dll'], 'three-drink World host')
+    spec.update(native_sha256=host, alcohol_version=alcohol.VERSION, alcohol_files=final)
+    # This isolated helper cannot import installer modules. Seal its local
+    # expectations into the validated recipe just like the language file set.
+    files['world/support/food_world_policy.py'] += (
+        b'\nALCOHOL_VERSION = ' + repr(alcohol.VERSION).encode('ascii') +
+        b'\nALCOHOL_FILES = ' + repr(final).encode('ascii') + b'\n')
+    anchor = b"        selected = installation.get('profile', {}).get('features', {})"
+    files['world/world_mod.py'] = common._replace(files['world/world_mod.py'], anchor, anchor + b"""
+        if (spec.get('alcohol_version') != policy.ALCOHOL_VERSION
+                or spec.get('alcohol_files') != policy.ALCOHOL_FILES
+                or installation.get('alcohol_version') != policy.ALCOHOL_VERSION
+                or installation.get('status') != 'installed'
+                or installation.get('copy_root') != str(root)
+                or installation.get('source_root') != spec['input_source_root']
+                or installation.get('food_version') != spec['food_version']
+                or selected.get('food_overhaul') is not True
+                or selected.get('world_settings') is not True
+                or selected.get('lan_multiplayer', False) is not False
+                or installation.get('city_statistics_guard', False) is not bool(bug_fixes)):
+            raise ValueError('The three-drink World installation binding differs.')
+        food_policy = policy.ALCOHOL_FILES
+        culture = {name: food_policy[name] for name in culture}""", 'three-drink World launch verification')
 
 
 def _runtime_path(*, city_statistics_guard=False):
@@ -130,13 +179,14 @@ def _bug_fix_support():
 
 
 def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, bug_fixes_enabled=False,
-            city_statistics_guard=False):
+            city_statistics_guard=False, drink_welt=None):
     if (type(bug_fixes_enabled) is not bool or type(city_statistics_guard) is not bool
             or city_statistics_guard and not bug_fixes_enabled):
         raise common.PackageError('Choose an explicit Bug Fixes selection for this combined package.')
-    native = _policy(city_statistics_guard=city_statistics_guard)
-    runtime_pin = native.runtime_hash(city_statistics_guard)
-    engine_pin = native.engine_plan_hash(city_statistics_guard)
+    alcohol = drink_welt is not None
+    native = _policy(city_statistics_guard=city_statistics_guard, alcohol=alcohol)
+    runtime_pin = native.runtime_hash(city_statistics_guard, public=alcohol, alcohol=alcohol)
+    engine_pin = native.engine_plan_hash(city_statistics_guard, alcohol=alcohol)
     host = native.expected_native_hashes(city_statistics_guard=True) if city_statistics_guard else native.HOST_SHA256
     frozen, files = common._recipe(raw, source, copy, baselines)
     if set(corpus) != set(frozen['payloads']):
@@ -163,7 +213,8 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
     files['world/activation/preflight.py'] = stock._preflight_source()
     files['world/activation/preview_snapshot.py'] = common._read(common.ROOT, 'src/anno1503_overhaul/world_options_snapshot.py')
     engine_name = 'world/developer/huge_world/runtime_engine_edits.json'
-    engine = native.derive_engine_plan(welt, files[engine_name])
+    engine = (native.derive_engine_plan(drink_welt, files[engine_name], alcohol=True) if alcohol
+              else native.derive_engine_plan(welt, files[engine_name]))
     common._require_sha(engine, engine_pin, 'combined Food06 active engine plan')
     files[engine_name] = engine
     introduced = {'AnnoWorldSettings.dll': 'native/AnnoWorldSettings.dll',
@@ -190,6 +241,8 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
                 actual_game_run=False, packaged_runtime_gameplay_verified=False, complete_feature_verified=False)
     if bug_fixes_enabled:
         spec['bug_fixes'] = bug_fixes
+    if alcohol:
+        _bind_drinks(files, spec, source, drink_welt, city_statistics_guard=city_statistics_guard)
     files['world/world_patch.json'] = common._encoded(spec)
     config = dict(version='1.0.0', profile=PROFILE, food_version=VERSION, food_enabled=True,
                   package_relative='../world', package_spec_sha256=common._sha(files['world/world_patch.json']),
@@ -213,7 +266,9 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
 
 def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_guard=False,
               public=False, culture_buildings=False):
-    native = _policy(city_statistics_guard=city_statistics_guard, public=public, culture_buildings=culture_buildings)
+    alcohol = DRINK_WELT in files
+    native = _policy(city_statistics_guard=city_statistics_guard, public=public,
+                     culture_buildings=culture_buildings, alcohol=alcohol)
     versions = {'food_overhaul': VERSION, 'world_settings': WORLD_VERSION}
     if bug_fixes_enabled:
         from .food_world_bug_fixes import VERSION as BUG_FIXES_VERSION
@@ -221,8 +276,9 @@ def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_g
     result = dict(schema_version=1, kind=KIND, profile=PROFILE, version=VERSION,
                 source_root=source, copy_root=copy, food_enabled=True,
                 feature_versions=versions,
-                runtime_sha256=native.runtime_hash(city_statistics_guard, public=public, culture_buildings=culture_buildings),
-                engine_plan_sha256=native.engine_plan_hash(city_statistics_guard),
+                runtime_sha256=native.runtime_hash(city_statistics_guard, public=public or alcohol,
+                                                    culture_buildings=culture_buildings, alcohol=alcohol),
+                engine_plan_sha256=native.engine_plan_hash(city_statistics_guard, alcohol=alcohol),
                 view_sha256=food._view_policy(), welt_sha256=food._welt_policy(city_statistics_guard=city_statistics_guard),
                 generator_id=generator_id(),
                 world_settings_supported=True, new_world_required=True, old_save_migration_supported=False,
@@ -233,6 +289,9 @@ def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_g
         result['bug_fixes_enabled'] = True
     if city_statistics_guard:
         result['city_statistics_guard'] = True
+    if alcohol:
+        from .alcohol import VERSION as drink_version
+        result['alcohol_version'] = drink_version
     return result
 
 
@@ -253,7 +312,8 @@ def validate_food_world_package(path, source_game=None):
         raise common.PackageError('The combined package has no explicit Bug Fixes selection.')
     files = _recipe(raw, corpus, common._read(root, 'world/native/AnnoWorldSettings.dll'),
                     common._read(root, food.VIEW_PAYLOAD), common._read(root, food.WELT_PAYLOAD), str(source), str(copy),
-                    bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=city_statistics_guard)
+                    bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=city_statistics_guard,
+                    **_drink_inputs(root, manifest))
     expected = _manifest(str(source), str(copy), files, bug_fixes_enabled=bug_fixes_enabled,
                          city_statistics_guard=city_statistics_guard)
     if common._encoded(manifest) != common._encoded(expected):
@@ -281,11 +341,11 @@ def validate_food_world_package(path, source_game=None):
 
 
 def prepare_food_world_package(baselines_dir, output_dir, source_game, copy_game, *, runtime_path=None, compiler_path=None,
-                               bug_fixes_enabled=False):
+                               bug_fixes_enabled=False, alcohol=False):
     """Prepare a new combined package; never write to either game directory."""
     if type(bug_fixes_enabled) is not bool:
         raise common.PackageError('Choose an explicit Bug Fixes selection for this combined package.')
-    _policy(city_statistics_guard=bug_fixes_enabled)
+    _policy(city_statistics_guard=bug_fixes_enabled, alcohol=alcohol)
     baselines = common._checked_path(Path(baselines_dir) if baselines_dir is not None else common.ROOT / '.local/baselines')
     source, copy = stock._paths(str(common._checked_path(Path(source_game))),
                                 str(common._checked_path(Path(copy_game), exists=False)))
@@ -296,15 +356,27 @@ def prepare_food_world_package(baselines_dir, output_dir, source_game, copy_game
     compiler = common._checked_path(Path(compiler_path))
     view, _ = food._build_view_from_source(source, compiler)
     welt, _ = food._build_welt_from_source(source, city_statistics_guard=bug_fixes_enabled)
-    runtime = common._checked_path(Path(runtime_path) if runtime_path is not None
-                                   else _runtime_path(city_statistics_guard=bug_fixes_enabled))
-    if not runtime.is_file() or runtime.stat().st_size > common._MAX_FILE:
-        raise common.PackageError('The reviewed combined Food06 runtime is missing or too large.')
+    drink_welt = None
+    if alcohol and runtime_path is None:
+        # The frozen input corpus predates three drinks. Keep its exact data
+        # and AI checks, but build the same current runtime as public Setup.
+        from .food_world_public import _compile_runtime
+        runtime, drink_welt = _compile_runtime(output, source, copy, compiler, view, welt,
+                                                bug_fixes_enabled=bug_fixes_enabled, alcohol=True)
+    else:
+        path = common._checked_path(Path(runtime_path) if runtime_path is not None
+                                    else _runtime_path(city_statistics_guard=bug_fixes_enabled))
+        if not path.is_file() or path.stat().st_size > common._MAX_FILE:
+            raise common.PackageError('The reviewed combined Food06 runtime is missing or too large.')
+        runtime = path.read_bytes()
+        if alcohol:
+            from .alcohol_tavern import transform_welt
+            drink_welt = transform_welt(welt, compiler_path=compiler, city_statistics_guard=bug_fixes_enabled)
     raw = common._read(baselines / 'world_settings', 'world_patch.json')
     frozen, _ = common._world_spec(raw, str(source), str(copy))
     corpus = {name: common._read(baselines / 'world_settings', common._name(name)) for name in frozen['payloads']}
-    files = _recipe(raw, corpus, runtime.read_bytes(), view, welt, str(source), str(copy), baselines,
-                    bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=bug_fixes_enabled)
+    files = _recipe(raw, corpus, runtime, view, welt, str(source), str(copy), baselines,
+                    bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=bug_fixes_enabled, drink_welt=drink_welt)
     files['manifest.json'] = common._encoded(_manifest(str(source), str(copy), files,
                                                      bug_fixes_enabled=bug_fixes_enabled,
                                                      city_statistics_guard=bug_fixes_enabled))

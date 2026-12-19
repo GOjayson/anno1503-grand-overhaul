@@ -1,4 +1,4 @@
-"""In-memory data layer for the separate Food 0.6 alcohol experiment.
+"""In-memory data layer for Food 0.6 Tavern drinks.
 
 The small farm retains internal ALKOHOL (Vodka) and KART2 (Potatoes).
 The brewery and distillery get independent stock IDs. Taverns still supply

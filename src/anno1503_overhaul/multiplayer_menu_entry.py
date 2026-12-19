@@ -113,6 +113,7 @@ def _installed_profile(
     game: Path, marker: dict, config_digest: str, config_features: Mapping[str, bool], world_pin: str | None,
 ):
     from .installer import _read_install, _verify_journal, installed_launch_kind
+    from .multiplayer_recipe import verify_multiplayer_food
 
     record = _read_install(game)
     profile = record.get("profile") if record else None
@@ -134,6 +135,7 @@ def _installed_profile(
             or metadata["schema"] != 1 or metadata.get("profile_sha256") != config_digest):
         raise LanRoomError("The installed multiplayer configuration has changed.")
     journal = _verify_journal(game)
+    verify_multiplayer_food(record, journal)
     edits = {entry["name"].casefold(): entry for entry in journal["edits"]}
     config = edits.get(MANAGED_CONFIG.casefold())
     if "anno1503.exe" in edits:
@@ -160,6 +162,8 @@ def _installed_profile(
     }
     profile_id = dict(features=selection, food_version=record.get("food_version"),
                       bug_fixes_version=record.get("bug_fixes_version"))
+    if "alcohol_version" in record:
+        profile_id["alcohol_version"] = record["alcohol_version"]
     return gameplay_inputs, profile_id
 
 
