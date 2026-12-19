@@ -223,7 +223,7 @@ class NativeOrnamentsTests(unittest.TestCase):
 
     def replay_menu(self, food, source, image, selector):
         vm, X = mapped_view(image)
-        state = BASE + image.sections[-1]["rva"]
+        state = BASE + next(section["rva"] for section in image.sections if section["name"] == ".venvars")
         vm.mem_write(VIEW, pack("<Q", BASE + cm.ORNAMENTS_VTABLE))
         # Only the three UI callbacks are stubbed. Execute capture, click,
         # deferred rebuild and mode selection in the same patched image.

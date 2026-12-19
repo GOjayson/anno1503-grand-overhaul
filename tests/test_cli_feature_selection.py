@@ -19,7 +19,7 @@ from anno1503_overhaul.profile import default_profile
 
 
 class ExplicitCLIFeatures(unittest.TestCase):
-    def mode(self,flag,expected,food_version=installer.FOOD05_VERSION):
+    def mode(self,flag,expected):
         for action,api in (('check-install','check_install'),('install','install')):
             for initial in ((False,False),(True,True),(True,False),(False,True)):
                 profile=deepcopy(default_profile())
@@ -34,20 +34,33 @@ class ExplicitCLIFeatures(unittest.TestCase):
                 actual=invoke.call_args.args[2]['features']
                 self.assertEqual((actual['food_overhaul'],actual['world_settings']),expected)
                 if expected[0]:
-                    self.assertEqual(invoke.call_args.kwargs['food_version'],food_version)
+                    self.assertEqual(invoke.call_args.kwargs['food_version'],installer.FOOD06_VERSION)
                 else:
                     self.assertNotIn('food_version',invoke.call_args.kwargs)
                 self.assertEqual({k:v for k,v in actual.items()if k not in ('food_overhaul','world_settings')},
                                  {k:v for k,v in default_profile()['features'].items()if k not in ('food_overhaul','world_settings')})
 
     def test_food_only_explicitly_enables_food_and_disables_world_for_both_commands(self):
-        self.mode('--food-only',(True,False))
+        for flag in ('--food-only','--food06'):
+            self.mode(flag,(True,False))
 
     def test_world_only_explicitly_enables_world_and_disables_food_for_both_commands(self):
         self.mode('--world-only',(False,True))
 
-    def test_food06_world_selects_the_distinct_combined_mode_for_both_commands(self):
-        self.mode('--food06-world',(True,True),installer.FOOD06_VERSION)
+    def test_food_world_selects_the_distinct_combined_mode_for_both_commands(self):
+        for flag in ('--food-world','--food06-world'):
+            self.mode(flag,(True,True))
+
+    def test_setup_help_offers_feature_modes_without_a_version_picker(self):
+        for action in ('check-install','install'):
+            with self.subTest(action=action),redirect_stdout(io.StringIO()) as output:
+                with self.assertRaises(SystemExit) as result:
+                    cli.main([action,'--help'])
+                self.assertEqual(result.exception.code,0)
+                self.assertIn('--food-only',output.getvalue())
+                self.assertIn('--food-world',output.getvalue())
+                self.assertNotIn('--food06',output.getvalue())
+                self.assertNotIn('0.5',output.getvalue())
 
     def test_food06_world_preserves_additive_flag_for_installer_validation(self):
         for action,api in (('check-install','check_install'),('install','install')):
@@ -88,7 +101,7 @@ class ExplicitCLIFeatures(unittest.TestCase):
 
     def test_additive_bug_fixes_preserves_the_food_or_world_mode(self):
         cases = (('--world-only', 'world_settings', None),
-                 ('--food-only', 'food_overhaul', installer.FOOD05_VERSION),
+                 ('--food-only', 'food_overhaul', installer.FOOD06_VERSION),
                  ('--food06', 'food_overhaul', installer.FOOD06_VERSION))
         for mode, module, food_version in cases:
             with (self.subTest(mode=mode),
@@ -112,20 +125,21 @@ class ExplicitCLIFeatures(unittest.TestCase):
                                        '--profile','chosen.json']),0)
         load.assert_called_once_with(Path('chosen.json'));defaults.assert_not_called()
         self.assertEqual(invoke.call_args.args[2],chosen)
-        self.assertEqual(invoke.call_args.kwargs['food_version'],installer.FOOD05_VERSION)
+        self.assertEqual(invoke.call_args.kwargs['food_version'],installer.FOOD06_VERSION)
 
-    def test_saved_food_profiles_pin_food05_for_both_commands_with_existing_package(self):
+    def test_food_profiles_always_request_the_latest_version_with_existing_packages(self):
         for action,api in (('check-install','check_install'),('install','install')):
             for world in (False,True):
                 chosen=default_profile();chosen['features'].update(food_overhaul=True,world_settings=world)
-                with (self.subTest(action=action,world=world),
-                      patch.object(cli,'load_profile',return_value=deepcopy(chosen)),
-                      patch.object(installer,api,return_value={})as invoke,
-                      redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO())):
-                    self.assertEqual(cli.main([action,'--source','source-game','--copy','managed-copy',
-                        '--profile','chosen.json','--package','existing-package']),0)
-                self.assertEqual(invoke.call_args.args[2],chosen)
-                self.assertEqual(invoke.call_args.kwargs['food_version'],installer.FOOD05_VERSION)
+                for provider, options in (('default_profile',[]),('load_profile',['--profile','chosen.json'])):
+                    with (self.subTest(action=action,world=world,provider=provider),
+                          patch.object(cli,provider,return_value=deepcopy(chosen)),
+                          patch.object(installer,api,return_value={})as invoke,
+                          redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO())):
+                        self.assertEqual(cli.main([action,'--source','source-game','--copy','managed-copy',
+                            *options,'--package','existing-package']),0)
+                        self.assertEqual(invoke.call_args.args[2],chosen)
+                        self.assertEqual(invoke.call_args.kwargs['food_version'],installer.FOOD06_VERSION)
 
     def test_food_disabled_saved_profile_does_not_request_a_food_version(self):
         chosen=default_profile();chosen['features'].update(food_overhaul=False,world_settings=True)
@@ -136,12 +150,13 @@ class ExplicitCLIFeatures(unittest.TestCase):
                                       '--profile','world-only.json']),0)
         self.assertNotIn('food_version',invoke.call_args.kwargs)
 
-    def test_explicit_food05_modes_reject_a_food06_package_before_recovery_or_install(self):
+    def test_food_modes_reject_a_food05_package_before_recovery_or_install(self):
         with tempfile.TemporaryDirectory(prefix='anno-cli-food-version-')as folder:
             base=Path(folder).resolve();source=base/'original';source.mkdir()
             (source/'Anno1503.exe').write_bytes(b'Synthetic checker fixture, not a game.')
             copied=base/'managed';prepared=base/'prepared';prepared.mkdir()
-            metadata=dict(kind=installer.FOOD06_PACKAGE_KIND,copy_root=str(copied))
+            metadata=dict(kind='anno1503-food-installer-package',copy_root=str(copied),
+                          feature_versions={'food_overhaul':installer.FOOD05_VERSION})
             chosen=default_profile();chosen['features'].update(food_overhaul=True,world_settings=False)
             for mode in (['--food-only'],['--profile','chosen.json']):
                 with (self.subTest(mode=mode),patch.object(cli,'load_profile',return_value=deepcopy(chosen)),

@@ -26,9 +26,11 @@ def main(argv=None):
         setup.add_argument('--copy',type=Path,required=True)
         options=setup.add_mutually_exclusive_group()
         options.add_argument('--profile',type=Path,help='Load the saved feature choices')
-        options.add_argument('--food-only',action='store_true',help='Preserved Food 0.5 only; use --food06 for the new tiered diet')
-        options.add_argument('--food06',action='store_true',help='Food 0.6 only; requires a NEW world and does not migrate Food 0.5 saves')
-        options.add_argument('--food06-world',action='store_true',help='Food 0.6 with World Settings; separate reviewed profile for NEW worlds')
+        options.add_argument('--food-only',action='store_true',help='Use the latest Food overhaul in a new endless world')
+        options.add_argument('--food-world',action='store_true',help='Use the latest Food overhaul with World Settings in a new endless world')
+        # Existing scripts can keep using the old spellings without pinning a version.
+        options.add_argument('--food06',dest='food_only',action='store_true',help=argparse.SUPPRESS)
+        options.add_argument('--food06-world',dest='food_world',action='store_true',help=argparse.SUPPRESS)
         options.add_argument('--world-only',action='store_true')
         options.add_argument('--bug-fixes-only',action='store_true',help='Install only Bug Fixes for the installed supported languages')
         setup.add_argument('--bug-fixes',action='store_true',help='Add Bug Fixes to the selected features')
@@ -61,15 +63,9 @@ def main(argv=None):
             progress=lambda message:print(message,file=sys.stderr,flush=True)
             if args.command in ('check-install','install'):
                 profile=load_profile(args.profile) if args.profile else default_profile()
-                if args.food_only:
+                if args.food_only or args.food_world:
                     profile['features']['food_overhaul']=True
-                    profile['features']['world_settings']=False
-                if args.food06:
-                    profile['features']['food_overhaul']=True
-                    profile['features']['world_settings']=False
-                if args.food06_world:
-                    profile['features']['food_overhaul']=True
-                    profile['features']['world_settings']=True
+                    profile['features']['world_settings']=args.food_world
                 if args.world_only:
                     profile['features']['world_settings']=True
                     profile['features']['food_overhaul']=False
@@ -79,10 +75,7 @@ def main(argv=None):
                     profile['features']['bug_fixes']=True
                 selection = {}
                 if profile['features']['food_overhaul']:
-                    if args.food06 or args.food06_world or profile['features'].get('lan_multiplayer') or profile['features'].get('culture_buildings'):
-                        selection['food_version'] = installer.FOOD06_VERSION
-                    else:
-                        selection['food_version'] = installer.FOOD05_VERSION
+                    selection['food_version'] = installer.FOOD06_VERSION
                 if args.command=='check-install':
                     result=installer.check_install(args.source,args.copy,profile,args.baselines,args.package,progress,**selection)
                 else:

@@ -9,28 +9,6 @@ from .features import default_catalog
 from .profile import load_profile, save_profile, resolve_selection
 
 
-FOOD06_CHOICE = '0.6 — Tiered diets and household food bar (NEW worlds)'
-FOOD05_CHOICE = '0.5 — Preserved diet and legacy combined World profile'
-
-
-def food_version_for_selection(features, choice):
-    """Keep a visible Food version choice separate from legacy feature profiles."""
-    from .installer import FOOD05_VERSION, FOOD06_VERSION, InstallerError
-    if not features['food_overhaul']:
-        return None
-    if choice == FOOD06_CHOICE:
-        return FOOD06_VERSION
-    if choice == FOOD05_CHOICE:
-        if features.get('culture_buildings') or features.get('lan_multiplayer'):
-            raise InstallerError('Choose Food 0.6 to combine Food with Culture Buildings or Multiplayer.')
-        if getattr(sys, 'frozen', False):
-            raise InstallerError('Food 0.5 remains a preserved source development profile. Choose Food 0.6 in this Windows installer.')
-        if features['world_settings'] and features.get('bug_fixes'):
-            raise InstallerError('Preserved Food 0.5 + World Settings does not support Bug Fixes. Choose Food 0.6 or leave Food unchecked.')
-        return FOOD05_VERSION
-    raise InstallerError('Choose the Food version before checking the installation.')
-
-
 def _registered_game():
     if os.name != 'nt':
         return ''
@@ -125,7 +103,7 @@ def _scrolling_form(frame):
     if root.tk.call('tk', 'windowingsystem') == 'x11':
         root.bind('<Button-4>', wheel)
         root.bind('<Button-5>', wheel)
-    return panel, wheel
+    return panel
 
 
 def _wrapped(parent, **kwargs):
@@ -170,7 +148,7 @@ def _build_interface(root):
     footer = ttk.Frame(root, padding=(12, 4, 12, 8))
     footer.pack(side='bottom', fill='x')
     form.pack(fill='both', expand=True)
-    panel, wheel = _scrolling_form(form)
+    panel = _scrolling_form(form)
     _wrapped(panel, text='Anno 1503 Grand Overhaul', font=('Segoe UI', 19, 'bold')).pack(fill='x')
     _wrapped(panel, text='Choose your features. Setup creates a separate game copy; world options stay inside Anno.').pack(
         fill='x', pady=(6, 16))
@@ -180,8 +158,6 @@ def _build_interface(root):
     target = tk.StringVar(value=str(default_game_copy()))
     provider = tk.StringVar(value='')
     name = tk.StringVar(value='Default')
-    food_recipe = tk.StringVar(value='')
-    food_note = tk.StringVar(value='Select Food overhaul to choose its version.')
     mode_note = tk.StringVar()
     flags = {f.id: tk.BooleanVar(value=f.default_enabled) for f in catalog.features}
     desktop_shortcut = tk.BooleanVar(value=True)
@@ -241,45 +217,21 @@ def _build_interface(root):
             disabled = (busy[0] or (key == 'install' and checked[0] is None)
                         or (key == 'start' and not can_start))
             button.state(['disabled'] if disabled else ['!disabled'])
-        food_combo.state(['disabled'] if busy[0] or not flags['food_overhaul'].get() else ['!disabled'])
 
     def refresh(*_):
         checked[0] = None
-        if flags['food_overhaul'].get() and not food_recipe.get():
-            food_recipe.set(FOOD06_CHOICE)
         if not busy[0]:
-            try:
-                selected_food = food_version_for_selection(selection()['features'], food_recipe.get())
-                if selected_food == installer.FOOD06_VERSION:
-                    mode = 'Food + World Settings' if flags['world_settings'].get() else 'Food only'
-                    food_note.set('Food 0.6 — ' + mode + ': start a NEW endless world. Food 0.5 saves are not migrated.')
-                elif selected_food == installer.FOOD05_VERSION:
-                    food_note.set('Food 0.5 keeps its preserved diet and separate legacy World Settings development profile.')
-                else:
-                    food_note.set('Select Food overhaul to choose its version.')
-                status.set('Choose features and the Food version, then check the installation.')
-            except installer.InstallerError as exc:
-                food_note.set(str(exc))
-                status.set('Choose a compatible Food version before checking the installation.')
+            status.set('Choose features, then check the installation.')
             update_buttons()
 
     for key, description in (
         ('world_settings', 'Inspect islands, balance starts and resources, and choose your world options inside Anno.'),
-        ('food_overhaul', 'Experimental food economy overhaul. Choose the version below; leave unchecked for the standard food economy.'),
+        ('food_overhaul', catalog['food_overhaul'].description),
     ):
         check = ttk.Checkbutton(group, text=catalog[key].name, variable=flags[key], command=refresh)
         check.pack(anchor='w', pady=(2, 0))
         mutable.append(check)
         _wrapped(group, text=description, foreground='#555555').pack(fill='x', padx=24, pady=(3, 9))
-    food_row = ttk.Frame(group)
-    food_row.pack(fill='x', padx=24, pady=(0, 4))
-    ttk.Label(food_row, text='Food version', width=15).pack(side='left')
-    food_combo = ttk.Combobox(food_row, textvariable=food_recipe, state='readonly', width=1,
-                               values=(FOOD06_CHOICE,) if getattr(sys, 'frozen', False) else (FOOD06_CHOICE, FOOD05_CHOICE))
-    food_combo.pack(side='left', fill='x', expand=True)
-    food_combo.bind('<MouseWheel>', wheel)
-    mutable.append(food_combo)
-    _wrapped(group, textvariable=food_note, foreground='#555555').pack(fill='x', padx=24, pady=(0, 6))
     bug_fixes = catalog['bug_fixes']
     bug_check = ttk.Checkbutton(group, text=bug_fixes.name, variable=flags[bug_fixes.id], command=refresh)
     bug_check.pack(anchor='w', pady=(2, 0))
@@ -334,7 +286,7 @@ def _build_interface(root):
                 for key, var in flags.items():
                     var.set(value['features'][key])
                 refresh()
-                status.set('Profile opened. Confirm the Food version separately before checking the installation.')
+                status.set('Profile opened. Check the installation to continue.')
             except Exception as exc:
                 messagebox.showerror('Cannot open profile', str(exc), parent=root)
 
@@ -348,7 +300,7 @@ def _build_interface(root):
                                               filetypes=[('Feature profiles', '*.json')])
             if file:
                 save_profile(file, value, catalog, overwrite=Path(file).exists())
-                status.set('Feature choices saved. The Food version is chosen separately in Setup.')
+                status.set('Feature choices saved.')
         except Exception as exc:
             messagebox.showerror('Cannot save profile', str(exc), parent=root)
     for label, command in (('Open profile', open_profile), ('Save profile', save)):
@@ -397,11 +349,7 @@ def _build_interface(root):
             messagebox.showerror('Choose game folders', 'Choose the required game folders first.', parent=root)
             return
         values = (Path(source.get()), Path(target.get()), selection(), Path(provider.get()) if provider.get().strip() else None)
-        try:
-            requested_food = food_version_for_selection(values[2]['features'], food_recipe.get()) if kind in {'check', 'install'} else None
-        except installer.InstallerError as exc:
-            messagebox.showerror('Choose Food version', str(exc), parent=root)
-            return
+        requested_food = installer.FOOD06_VERSION if values[2]['features']['food_overhaul'] else None
         plan = checked[0]
         want_shortcut = desktop_shortcut.get()
         busy[0] = True
@@ -416,12 +364,13 @@ def _build_interface(root):
             try:
                 if kind == 'check':
                     result = installer.check_install(*values[:3], baseline_dir=values[3], progress=progress,
-                                                       food_version=requested_food)
+                                                     food_version=requested_food)
                 elif kind == 'install':
-                    if plan is None:
+                    if (plan is None or plan.get('food_version') != requested_food
+                            or plan['profile']['features'] != values[2]['features']):
                         raise installer.InstallerError('Check the installation first.')
                     result = installer.install(*values[:3], package=Path(plan['package_root']), progress=progress,
-                                                 food_version=requested_food)
+                                               food_version=requested_food)
                     if (want_shortcut and result['profile']['features']['world_settings']
                             and (result.get('launch_mode') != 'unified' or result.get('launcher_runtime'))):
                         try:
@@ -501,8 +450,6 @@ def _build_interface(root):
                                 launch_note = 'Use Start Anno for this ' + mode + ' copy.'
                             elif result['profile']['features']['world_settings']:
                                 launch_note = 'Use Start Anno and choose your world options in the game.'
-                            elif result['profile']['features']['food_overhaul']:
-                                launch_note = 'Food 0.5 files are ready. Automatic Food 0.5 startup is not available here; use its existing known-working startup instructions.'
                             else:
                                 launch_note = 'Use Start Anno to launch this copy.'
                             show_summary('Selected features installed in:\n' + result['copy_root'] + '\n' + launch_note +
@@ -527,7 +474,7 @@ def _build_interface(root):
             status.set('Please wait for the current operation to finish before closing the installer.')
         else:
             root.destroy()
-    for variable in (source, target, provider, name, food_recipe):
+    for variable in (source, target, provider, name):
         variable.trace_add('write', refresh)
     root.protocol('WM_DELETE_WINDOW', close)
     refresh()

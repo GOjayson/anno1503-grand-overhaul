@@ -207,8 +207,8 @@ game was left open for the user.
 
 ## Optional Bug Fixes acceptance — 2026-11-18
 
-The source installer can explicitly select Food 0.6, World Settings and Bug
-Fixes 1.2 together. Its optional asset recipe is recomputed from supported
+These checks covered a source installation with Food 0.6, World Settings
+and Bug Fixes 1.2. The optional asset recipe is recomputed from supported
 original quest, scenario and sound files. Package metadata, installation
 selection, current outputs, original backups and the complete restoration
 journal must agree before launch. Unknown additional targets are refused.

@@ -419,10 +419,14 @@ class BugFixesInstallerTests(unittest.TestCase):
             '                           file_size=len(before), offset=None)\n'
             '    return "vanilla", [edit]\n', encoding='utf-8',
         )
-        metadata = dict(kind='anno1503-food-installer-package', copy_root=str(self.copy), verified=True)
+        metadata = dict(kind=installer.FOOD06_PACKAGE_KIND, copy_root=str(self.copy), verified=True,
+                        city_statistics_guard=True, new_world_required=True,
+                        old_save_migration_supported=False, world_settings_supported=False)
         self.profile['features']['food_overhaul'] = True
         with patch.object(packages, 'validate_package', return_value=metadata):
             record = installer.install(self.source, self.copy, self.profile, package=self.package)
+        self.assertEqual(record['food_version'], installer.FOOD06_VERSION)
+        self.assertTrue(record['city_statistics_guard'])
         self.assertEqual(record['changed_files'], 3)
         self.assertEqual({entry['name'] for entry in installer.adapter.read_manifest(self.copy)['edits']},
                          {QUEST, NL_SAMPLE, 'Sample.dat'})

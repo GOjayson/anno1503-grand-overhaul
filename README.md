@@ -24,7 +24,7 @@
 | [World Settings](docs/WORLD_ENVIRONMENT_OPTIONS.md) | Choose **Custom world** in a single-player endless game or open **World Settings** on the LAN host. |
 | [Culture Buildings](docs/CULTURE_BUILDINGS.md) | Open **Ornaments → Cultural Buildings** in a classic or Add-On world. |
 | [Local-host multiplayer](docs/MULTIPLAYER.md) | Open **Multiplayer → Custom**. Choose **LAN Server** on one computer and **LAN Client** on the other. |
-| [Food overhaul](docs/FOOD_OVERHAUL.md) | Start a new Food 0.6 world. A house's Food bar shows how much of its diet has been delivered. |
+| [Food overhaul](docs/FOOD_OVERHAUL.md) | Setup installs the latest supported Food version (currently 0.6). Start a new world. A house's Food bar shows how much of its diet has been delivered. |
 | [Bug Fixes](docs/BUGFIX_RESEARCH.md) | Enable the quest and sound corrections. With Food 0.6 this also corrects repeating population announcements. |
 
 **Choose a fresh modded copy folder if you add or remove a language pack.** Keeping the previous copy also lets you play older saves with their original features. Food 0.6 cannot migrate vanilla or Food 0.5 saves. Keep worlds containing cultural buildings with a compatible installation.
@@ -116,9 +116,8 @@ existing backups.
 > [!NOTE]
 > Keep a compatible modded installation for any custom-world saves that still depend on it, especially Huge worlds.
 
-The preserved **Food 0.5** recipe and its matching combined development
-profile remain available to source developers. Better AI, eight ordinary AI
-players and the Knowledge overhaul remain research topics.
+Better AI, eight ordinary AI players and the Knowledge overhaul remain
+research topics.
 
 <a name="beta-status-and-help"></a>
 

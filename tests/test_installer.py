@@ -60,7 +60,8 @@ class InstallerLifecycleTests(unittest.TestCase):
         self.closed = self.patch(installer, "require_game_closed")
         self.patch(installer, "REPO", self.repo)
         self.validate_package = self.patch(packages, "validate_package", return_value={
-            "verified": True, "copy_root": str(self.target), "kind": "anno1503-local-installer-package"})
+            "verified": True, "copy_root": str(self.target), "kind": installer.FOOD06_PACKAGE_KIND,
+            "new_world_required": True, "old_save_migration_supported": False, "world_settings_supported": False})
         self.plan_vanilla = self.patch(vanilla, "plan_vanilla_recovery", return_value=[])
         self.apply_vanilla = self.patch(vanilla, "apply_vanilla_recovery", side_effect=self.apply_fixture_baseline)
         self.verify_vanilla = self.patch(vanilla, "verify_vanilla", side_effect=self.verify_fixture_baseline)
@@ -132,6 +133,7 @@ class InstallerLifecycleTests(unittest.TestCase):
     def test_world_only_refuses_a_combined_food_package_before_game_writes(self):
         self.profile['features']['world_settings'] = True
         self.profile['features']['food_overhaul'] = False
+        self.validate_package.return_value['kind'] = 'anno1503-local-installer-package'
         with self.assertRaisesRegex(installer.InstallerError, 'different Food selection'):
             installer.check_install(self.source, self.target, self.profile, package=self.package)
         self.assertFalse(self.target.exists())
@@ -170,6 +172,9 @@ def build_edits(root, spec, progress=print):
         record = self.install()
         self.assertEqual(record["status"], "installed")
         self.assertEqual(record["baseline"], "vanilla")
+        self.assertEqual(record["food_version"], installer.FOOD06_VERSION)
+        self.assertTrue(record["new_world_required"])
+        self.assertFalse(record["old_save_migration_supported"])
         self.assertEqual((self.target / "Sample.dat").read_bytes(), b"modded fixture")
         self.assertFalse(os.path.samefile(self.source / "Sample.dat", self.target / "Sample.dat"))
         (self.target / "Savegames").mkdir()
@@ -186,6 +191,21 @@ def build_edits(root, spec, progress=print):
         self.assertFalse((self.source / "GrandOverhaul_Backup_v1").exists())
         self.assertFalse((self.source / filesystem.COPY_MARKER).exists())
         self.assertEqual(installer.inspect_copy(self.target)["phase"], "restored")
+
+    def test_existing_food05_copy_still_restores_from_its_own_journal(self):
+        # Both versions use the same transaction format. Model the older
+        # installation record around the real fixture backup and journal.
+        record = self.install()
+        record["food_version"] = installer.FOOD05_VERSION
+        for field in ("new_world_required", "old_save_migration_supported", "world_settings_supported"):
+            del record[field]
+        filesystem.atomic_json(self.target / installer.INSTALL_RECORD, record)
+        with self.assertRaisesRegex(installer.InstallerError, "Restore original game"):
+            installer.check_install(self.source, self.target, self.profile, package=self.package)
+        self.assertEqual((self.target / "Sample.dat").read_bytes(), b"modded fixture")
+        self.assertTrue(installer.restore(self.target)["restored"])
+        self.assertEqual((self.target / "Sample.dat").read_bytes(), b"original fixture")
+        self.assertFalse((self.target / "PrivateRuntime").exists())
 
     def test_feature_changes_require_restore_of_active_installation(self):
         self.install()

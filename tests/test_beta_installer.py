@@ -35,11 +35,12 @@ class BetaInstaller(unittest.TestCase):
         self.patch('anno1503_overhaul.installer.validate_roots', return_value=(self.source, self.target))
         self.patch('anno1503_overhaul.beta_paths.package_workspace', return_value=self.root)
         self.patch('anno1503_overhaul.beta_paths.compiler_path', return_value=self.root / 'zig.exe')
-        self.patch('anno1503_overhaul.packages.validate_package', return_value={
+        validator = self.patch('anno1503_overhaul.packages.validate_package', return_value={
             'verified': True, 'kind': beta_package.KIND, 'copy_root': str(self.target), 'food_enabled': food,
             **({'bug_fixes_enabled': True} if bug_fixes else {})})
         self.patch('anno1503_overhaul.vanilla.plan_vanilla_recovery', return_value=[])
         self.patch('anno1503_overhaul.installer.game_inventory', return_value=[])
+        return validator.return_value
 
     def bug_fix_boundaries(self):
         self.profile['features']['bug_fixes'] = True
@@ -99,14 +100,26 @@ class BetaInstaller(unittest.TestCase):
             installer.check_install(self.source, self.target, self.profile)
         self.assertFalse(self.target.exists())
 
-    def test_combined_choice_requires_explicit_development_inputs_without_changing_selection(self):
-        self.prepared_boundaries()
-        public = self.patch('anno1503_overhaul.beta_package.prepare_beta_package')
+    def test_combined_choice_uses_public_food06_without_development_inputs(self):
+        metadata = self.prepared_boundaries(food=True)
+        metadata.update(kind=installer.PUBLIC_FOOD_WORLD06_PACKAGE_KIND, new_world_required=True,
+                        old_save_migration_supported=False, world_settings_supported=True)
+        stock = self.patch('anno1503_overhaul.beta_package.prepare_beta_package')
+        legacy = self.patch('anno1503_overhaul.world_options_package.prepare_options_package')
+        combined = mock.Mock(return_value=self.package)
+        builder = SimpleNamespace(prepare_public_food_world_package=combined)
         self.profile['features']['food_overhaul'] = True
-        with self.assertRaisesRegex(installer.InstallerError, 'combined Food'):
-            installer.check_install(self.source, self.target, self.profile)
+        with mock.patch.dict(sys.modules, {'anno1503_overhaul.food_world_public': builder}):
+            plan = installer.check_install(self.source, self.target, self.profile)
+        combined.assert_called_once()
+        self.assertEqual(combined.call_args.args[1:], (self.source, self.target))
+        self.assertEqual(combined.call_args.kwargs, {'compiler_path': self.root / 'zig.exe'})
+        self.assertEqual(plan['food_version'], installer.FOOD06_VERSION)
+        self.assertTrue(plan['new_world_required'])
+        self.assertTrue(plan['world_settings_supported'])
         self.assertTrue(self.profile['features']['food_overhaul'])
-        public.assert_not_called()
+        stock.assert_not_called()
+        legacy.assert_not_called()
         self.assertFalse(self.target.exists())
 
     def test_public_package_cannot_silently_enable_food(self):
