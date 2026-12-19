@@ -9,6 +9,7 @@ from ..world_native import _align, _offset, _pe, checksum
 from ..world_options_factions import _parent
 from ..world_runtime_build import PE
 from .full_cultures import OBJECT_IDS, PIERS, VENETIAN_BRIDGES, WATERFRONT_EXTRAS
+from .trade_upgrade import TYPE_BODY, TYPE_GETTER, trade_code
 
 
 GAME_INPUTS = {
@@ -16,8 +17,8 @@ GAME_INPUTS = {
     True: (177664, "e6f01d19e8e16e6716c0a6c7d3ba00273c9df493e051b8ba62865ee4b53dfdea"),
 }
 GAME_OUTPUTS = {
-    False: (179712, "a3b97849ce6524f71778f9c18905e5b3c1ad52b447b6257d89ca31ad9d2b8b41"),
-    True: (182272, "f59d02fb4d9a4dc1e4639a2ca36943fcb72d6316af56f08a4c831ec333d077f3"),
+    False: (182272, "a916e28c4ba4798d0ef21a5f9f1c9d33d4817f7692e60a09cb479871b10d5355"),
+    True: (184832, "da0c483d83e463ccc38f724e77a6a5c76e03b56f651fdfe9ad41814627f090e8"),
 }
 WATERFRONT_IDS = tuple(sorted(OBJECT_IDS[source] for source in PIERS | VENETIAN_BRIDGES | WATERFRONT_EXTRAS))
 HEIGHT_START = 0x2530
@@ -97,6 +98,8 @@ def _construct(image: bytes, *, food_overhaul: bool) -> bytes:
     parent = _parent(image, info, entries, HOOK)
     if parent != UNWIND_PARENT:
         raise ValueError("The waterfront return-path unwind parent differs")
+    if pe.read(TYPE_GETTER, len(TYPE_BODY)) != TYPE_BODY:
+        raise ValueError("Unexpected building type getter")
     section_align, file_align = pe.unpack("<II", pe.optional + 32)
     rva = _align(pe.image_size, section_align)
     code = _guard_code(rva)
@@ -104,6 +107,11 @@ def _construct(image: bytes, *, food_overhaul: bool) -> bytes:
     payload.extend(bytes(_align(len(payload), 4) - len(payload)))
     unwind = rva + len(payload)
     payload.extend(bytes.fromhex("21000000") + pack("<III", *parent))
+    # The trade continuation is a separate leaf with no stack or unwind frame.
+    payload.extend(bytes(_align(len(payload), 16) - len(payload)))
+    trade_rva = rva + len(payload)
+    trade = trade_code(trade_rva)
+    payload.extend(trade)
     entries.append((rva, rva + len(code), unwind))
     entries.sort()
     if any(first[1] > second[0] for first, second in zip(entries, entries[1:])):
@@ -122,6 +130,9 @@ def _construct(image: bytes, *, food_overhaul: bool) -> bytes:
     output = bytearray(image)
     at = _offset(info, HOOK, len(PREIMAGE))
     output[at:at + len(patch)] = patch
+    trade_at = _offset(info, TYPE_GETTER, len(TYPE_BODY))
+    redirect = b"\xe9" + pack("<i", trade_rva - TYPE_GETTER - len(TYPE_BODY))
+    output[trade_at:trade_at + len(TYPE_BODY)] = redirect
     raw, raw_size = _align(len(output), file_align), _align(len(payload), file_align)
     output[table:table + 40] = pack("<8sIIIIIIHHI", b".cwater", len(payload), rva,
                                     raw_size, raw, 0, 0, 0, 0, 0x60000020)
@@ -134,7 +145,8 @@ def _construct(image: bytes, *, food_overhaul: bool) -> bytes:
 
     result, checked = bytes(output), PE(bytes(output))
     if (any(checked.directory(index) != pe.directory(index) for index in range(16) if index != 3)
-            or checked.function_table() != set(entries) or not checked.executable(rva, len(code))):
+            or checked.function_table() != set(entries) or not checked.executable(rva, len(code))
+            or not checked.executable(trade_rva, len(trade)) or checked.read(trade_rva, len(trade)) != trade):
         raise ValueError("The waterfront hook changed an unrelated native directory")
     for section in info["sections"]:
         start, size = section["raw"], section["size"]
@@ -142,6 +154,9 @@ def _construct(image: bytes, *, food_overhaul: bool) -> bytes:
         if section["rva"] <= HOOK < section["rva"] + section["virtual_size"]:
             relative = at - start
             before[relative:relative + len(patch)] = patch
+        if section["rva"] <= TYPE_GETTER < section["rva"] + section["virtual_size"]:
+            relative = trade_at - start
+            before[relative:relative + len(redirect)] = redirect
         if result[start:start + size] != before:
             raise ValueError("The waterfront hook changed an unrelated original section byte")
     return result

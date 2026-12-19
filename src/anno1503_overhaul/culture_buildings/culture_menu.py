@@ -16,6 +16,7 @@ CAPTURE = 0x35D4A, "488b8ec8070000"  # Bind an ornament view to its current worl
 SELECT = 0x35DC1, "480f44d1488bce"  # Pick a grid, icon group, tooltip group and size.
 CLICK = 0x3398B, "488b8bb0070000"  # Native selected definition is at [rsp+0x38].
 FLUSH = 0x35C88, "488b5c2440"      # The page's mouse dispatcher has finished.
+CURSOR = 0x3139D, "488b8618080000"  # Default cursor after its native selection callback.
 ORNAMENTS_VTABLE = 0xA8EA8
 CLEAR_GRID = 0x32760
 REBUILD_GRID = 0x35CD0
@@ -29,6 +30,7 @@ class CultureBuilding:
     icon: str = "ornament"
     alternate_ids: tuple[int, ...] = ()
     art_source: int | None = None
+    tooltips: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -200,13 +202,15 @@ def _selector(categories):
             items = []
             for building in getattr(category, field):
                 _labelset(building.labels)
+                if building.tooltips is not None:
+                    _labelset(building.tooltips)
                 for ident in (building.ident, *building.alternate_ids):
                     if type(ident) is not int or not 1 < ident < 4000 or ident in names or ident in reserved_ids:
                         raise ValueError(f"Invalid or repeated culture building ID {ident}")
                     names[ident] = building.labels
                 if building.icon not in ICONS:
                     raise ValueError(f"Unknown culture building icon {building.icon}")
-                items.append(_Cell(building.ident, building.labels, ICONS[building.icon]))
+                items.append(_Cell(building.ident, building.tooltips or building.labels, ICONS[building.icon]))
             for page, pos in enumerate(range(0, len(items), MAX_BUILDINGS_PER_GRID), 1):
                 page_number = 4 + len(building_grids)
                 cells = items[pos:pos + MAX_BUILDINGS_PER_GRID]
@@ -391,6 +395,41 @@ def _stub_flush(code, state):
     code.jump(FLUSH[0] + len(bytes.fromhex(FLUSH[1])))
 
 
+def _keep_cultural_well(code):
+    """Keep the selected cultural model when larger wells have been researched.
+
+    AnnoFrame's default setter substitutes 1342 for every BRUNNEN once
+    research 52 is active. Only restore these three specific clicks, and
+    only for the reviewed default cursor thunk and an actual substitution.
+    """
+    from .full_cultures import WORK_IDS
+
+    code.emit(CURSOR[1])                         # mov rax, [rsi+818h]
+    code.emit("66 83 7f 18 41")                 # cmp word [rdi+18h], BRUNNEN
+    code.branch("85", "cursor_done")
+    code.emit("0f b7 57 08")                    # movzx edx, word [rdi+8]
+    for source in (3007, 3962, 3971):
+        code.emit("81 fa " + struct.pack("<I", WORK_IDS[source]).hex())
+        code.branch("84", "cursor_well")
+    code.jump("cursor_done")
+    code.label("cursor_well")
+    code.emit("4c 8b 10 4d 8b 92 c8 00 00 00")  # default cursor setter
+    code.emit("41 81 3a 48 63 41 fc")
+    code.branch("85", "cursor_done")
+    code.emit("41 81 7a 04 48 2b c8 e9")
+    code.branch("85", "cursor_done")
+    code.emit("41 81 7a 08 50 f3 ff ff")
+    code.branch("85", "cursor_done")
+    # Mirror the virtual base adjustment in AnnoFrame D664 -> C9C0 ->
+    # 8070. The setter has already completed all other cursor work.
+    code.emit("4c 63 50 fc 48 8b c8 49 2b ca")
+    code.emit("66 81 b9 b4 e3 ff ff 3e 05")    # cmp word [rcx-1c4ch],1342
+    code.branch("85", "cursor_done")
+    code.emit("66 89 91 b4 e3 ff ff")
+    code.label("cursor_done")
+    code.jump(CURSOR[0] + len(bytes.fromhex(CURSOR[1])))
+
+
 def _build_view(view, pages, *, selector):
     image = PE(view)
     section_align, file_align = image.unpack("<II", image.optional + 32)
@@ -403,6 +442,7 @@ def _build_view(view, pages, *, selector):
         (SELECT, _stub_select, (state, page_data)),
         (CLICK, _selector_click, (state, selector)),
         (FLUSH, _stub_flush, (state,)),
+        (CURSOR, _keep_cultural_well, ()),
     )
     result = bytearray(view)
     originals = image.function_table()

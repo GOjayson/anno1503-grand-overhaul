@@ -2,13 +2,36 @@
 
 import os
 from pathlib import Path
-from struct import pack, unpack_from
+from struct import iter_unpack, pack, unpack_from
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from anno1503_overhaul.culture_buildings import compose, full_cultures as catalogue
 from anno1503_overhaul.culture_buildings.fountain import _chunk, _chunks, _entry_id, entry_fields, read_entries
+from anno1503_overhaul.culture_buildings.functional import EXTRA_JOBS, FUNCTIONAL, ICE_FISHING
+
+
+LARGE_STALLS = {3006, 3009, 3105, 3210, 3406, 3511, 3600, 3709, 3856}
+WELLS = {3007, 3962, 3971}
+FORTS = {3005: 2223, 3106: 2220, 3209: 2220, 3301: 2220, 3402: 2221,
+         3509: 2220, 3710: 2220, 3863: 2220, 3957: 2221}
+
+
+def licensed_hosts():
+    hosts = [Path(os.environ[name]) for name in ("ANNO_CULTURE_STOCK", "ANNO_CULTURE_FOOD")
+             if os.environ.get(name)]
+    if not hosts:
+        raise unittest.SkipTest("Set ANNO_CULTURE_STOCK or ANNO_CULTURE_FOOD for licensed game data.")
+    return hosts
+
+
+def facade_frames(graphics):
+    """Read the texture references independently of the remapped palette slots."""
+    _, start, end = next(_chunks(graphics, 0, len(graphics)))
+    return [unpack_from("<II", graphics, frame + 24)
+            for tag, begin, stop in _chunks(graphics, start + 32, end) if tag == b"TEXTURES"
+            for frame in range(begin + 24, stop, 36)]
 
 
 def record(ident, **fields):
@@ -21,6 +44,114 @@ def ornament_fields():
                 INFRAMIN=b"INFRA_STUFE_4E\0", WARE=b"UNUSED\0UNUSED\0", ROHSTOFF=b"UNUSED\0UNUSED\0",
                 WALKMASK=bytes(24), SHOTMASK=bytes(24), OWNMASK=bytes(24),
                 COLORS=b"palette", HAEUSER=b"flowers", VERSION2=b"ornament")
+
+
+class WorkingRecipeTests(unittest.TestCase):
+    def test_keep_recipe_tooltips_when_shortening_native_panel_titles(self):
+        from anno1503_overhaul.culture_buildings import culture_menu
+
+        pages = culture_menu._selector(catalogue.categories())
+        tooltips = {cell.ident: cell.labels for grid in pages.grids for cell in grid.cells}
+        self.assertEqual(pages.names[1472]["nl"], "Bogenmaker")
+        self.assertEqual(tooltips[1472]["nl"], "Bogenmaker (bogen en kruisbogen)")
+        self.assertEqual(pages.names[1474]["en"], "Shoemaker")
+        self.assertEqual(tooltips[1474]["en"], "Shoemaker (leather and cloth)")
+        self.assertIn("Tobacco farm", tooltips[catalogue.WORK_IDS[3409]]["en"])
+
+    def test_services_and_alternate_jobs_have_independent_menu_and_save_ids(self):
+        self.assertEqual({i for i, t in FUNCTIONAL.items() if t == 1310}, LARGE_STALLS | {3311, 3980})
+        self.assertEqual({i for i, t in FUNCTIONAL.items() if t == 1341}, WELLS)
+        self.assertEqual({i: t for i, t in FUNCTIONAL.items() if t in (2220, 2221, 2223)}, FORTS)
+        self.assertEqual(FUNCTIONAL[3865], 1326)
+        self.assertEqual(EXTRA_JOBS, {1472: (3214, 1006), 1473: (3206, 1017), 1474: (3979, 1027)})
+        buttons = {item.ident: item for group in catalogue.categories() for item in group.functional}
+        saves = catalogue.save_targets()
+        for extra, primary, recipe in ((1472, 2874, 1037), (1473, 2866, 804), (1474, 2770, 1027)):
+            with self.subTest(extra=extra):
+                source = EXTRA_JOBS[extra][0]
+                self.assertEqual((catalogue.WORK_IDS[source], FUNCTIONAL[source]), (primary, recipe))
+                self.assertEqual(buttons[primary].art_source, source)
+                self.assertEqual(buttons[extra].art_source, source)
+                self.assertEqual(saves[primary][0], saves[extra][0])
+                self.assertFalse(saves[extra][2])
+                for lang, label in buttons[primary].labels.items():
+                    self.assertNotEqual(label, buttons[extra].labels[lang])
+
+    def assert_service_geometry(self, work, art, classic):
+        head = work[b"HEAD"]
+        self.assertEqual(facade_frames(work[b"HAEUSER"]), facade_frames(art[b"HAEUSER"]))
+        self.assertEqual(head[:2], art[b"HEAD"][:2])
+        self.assertEqual(head[20:24], art[b"HEAD"][20:24])
+        width, height = head[:2]
+        # Customer coordinates are in tiles. Masks and CONPO2 use thirds of a tile.
+        last = 3 * height - 1
+        blocked = (1 << (3 * width)) - 1
+        rows = [blocked] * (last + 1)
+        if work[b"PRODTYPE"] == b"MARKTSTAND\0":
+            left = {2: 0, 3: 3}[width]
+            columns = (left + 1,) if classic else (left + 1, left + 2, left)
+            customers = [(x, last) for x in columns]
+            connections = bytes((min(columns), last, 1))
+            rows[-1] &= ~(7 << left)
+            self.assertEqual(head[32:37], bytes((0, 0, 1 << (left // 3), 0, 1)))
+        else:
+            self.assertEqual(work[b"PRODTYPE"], b"BRUNNEN\0")
+            right = 3 * width - 1
+            customers = [(right, last), (right, 0), (0, last)]
+            connections = bytes((right, 0, 3, 0, last, 1))
+        entrances = list(iter_unpack("<ff", work[b"ENTRANCE"]))
+        for (x, y), (cx, cy) in zip(entrances, customers, strict=True):
+            self.assertAlmostEqual(x, (cx + 0.5) / 3, places=5)
+            self.assertAlmostEqual(y, (cy + 0.5) / 3, places=5)
+        self.assertTrue(work[b"OBJECTPOS"].endswith(b"CONPO2" + pack("<H", len(connections)) + connections))
+        self.assertEqual([row for row, in iter_unpack("<I", work[b"WALKMASK"])], rows)
+        self.assertEqual(work[b"SHOTMASK"], work[b"WALKMASK"])
+        self.assertEqual(work[b"OWNMASK"], bytes(12 * height))
+
+    def test_reject_incomplete_service_entrances_and_unknown_connections(self):
+        from anno1503_overhaul.culture_buildings.functional import _service_footprint
+
+        head = b"\x01\x01" + bytes(54)
+        art = {b"HEAD": b"\x03\x03" + bytes(54)}
+        for recipe in (1310, 1341):
+            with self.subTest(recipe=recipe):
+                with self.assertRaisesRegex(ValueError, "geometry"):
+                    _service_footprint(bytearray(head), {b"ENTRANCE": bytes(16)}, art, recipe)
+                stock = {b"ENTRANCE": bytes(24), b"OBJECTPOS": b"CONPO2" + bytes(8)}
+                with self.assertRaisesRegex(ValueError, "connection"):
+                    _service_footprint(bytearray(head), stock, art, recipe)
+
+    def test_licensed_service_access_fort_exits_and_workshop_registrations(self):
+        for root in licensed_hosts():
+            for name in compose.ARCHIVES:
+                entries = read_entries(root / name)
+                added = {_entry_id(e): entry_fields(e) for e in catalogue.archive_entries(root / name)}
+                for source in sorted(LARGE_STALLS | WELLS):
+                    with self.subTest(root=root.name, archive=name, source=source):
+                        work = added[catalogue.WORK_IDS[source]]
+                        self.assertTrue(work[b"HEAD"][12] & 2)
+                        art = entry_fields(entries[source])
+                        self.assert_service_geometry(work, art, name == "Anlagen.classic")
+                # The player recipes supply the garrison size, exits, optional
+                # research gates and the producer registration bit in HEAD.
+                roles = {catalogue.WORK_IDS[i]: (i, t) for i, t in {**FORTS, 3865: 1326}.items()}
+                for ident, (source, recipe) in {**roles, **EXTRA_JOBS}.items():
+                    with self.subTest(root=root.name, archive=name, ident=ident):
+                        work = added[ident]
+                        player = entry_fields(entries[recipe])
+                        art = entry_fields(entries[source])
+                        head = player[b"HEAD"]
+                        self.assertEqual(work[b"HEAD"], head[:11] + b"\0" + head[12:])
+                        self.assertTrue(work[b"HEAD"][12] & 2)
+                        if source in FORTS:
+                            for size, limit in zip(art[b"HEAD"][:2], head[:2], strict=True):
+                                self.assertLessEqual(size, limit)
+                        frames = facade_frames(work[b"HAEUSER"])
+                        self.assertEqual(len(frames), 12)
+                        self.assertEqual(frames, facade_frames(art[b"HAEUSER"]))
+                        for tag in player.keys() - {b"HEAD", b"HAEUSER", b"COLORS"}:
+                            expected = b"LEDER\0STOFFE\0" if ident == 1474 and tag == b"ROHSTOFF" else player[tag]
+                            self.assertEqual(work[tag], expected, tag)
 
 
 class DecorativeRecipeTests(unittest.TestCase):
@@ -63,13 +194,7 @@ class DecorativeRecipeTests(unittest.TestCase):
             catalogue._ornament(original, record(3978, **dict(donor, OWNMASK=bytes(36))), 2314)
 
     def test_actual_stock_and_food_archives_cover_all_models_with_separate_economies(self):
-        from anno1503_overhaul.culture_buildings.functional import FUNCTIONAL
-
-        hosts = [Path(os.environ[name]) for name in ("ANNO_CULTURE_STOCK", "ANNO_CULTURE_FOOD")
-                 if os.environ.get(name)]
-        if not hosts:
-            self.skipTest("Set ANNO_CULTURE_STOCK or ANNO_CULTURE_FOOD for licensed game data.")
-        for root in hosts:
+        for root in licensed_hosts():
             for name in compose.ARCHIVES:
                 with self.subTest(root=root.name, archive=name):
                     entries = read_entries(root / name)
@@ -117,6 +242,10 @@ class DecorativeRecipeTests(unittest.TestCase):
                     for source, stock in FUNCTIONAL.items():
                         work = additions[catalogue.WORK_IDS[source]]
                         player = entry_fields(entries[stock])
+                        if source in ICE_FISHING:
+                            self.assertGreater(unpack_from("<H", work[b"HEAD"], 8)[0], 5)
+                            self.assertIn(b"EISFISCH", work[b"WARE"] + work[b"ROHSTOFF"])
+                            continue
                         for tag in (b"PRODTYPE", b"INFRAMIN", b"PROD3", b"WARE", b"ROHSTOFF"):
                             self.assertEqual(work.get(tag), player.get(tag))
                         self.assertEqual(work[b"HEAD"][2:11], player[b"HEAD"][2:11])

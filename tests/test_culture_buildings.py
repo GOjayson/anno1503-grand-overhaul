@@ -27,7 +27,7 @@ CATALOGUE = (
 
 class CultureRegistryTests(unittest.TestCase):
     def test_catalogue_covers_every_style_and_persistent_house_tier(self):
-        from anno1503_overhaul.culture_buildings.functional import FUNCTIONAL
+        from anno1503_overhaul.culture_buildings.functional import EXTRA_JOBS, FUNCTIONAL
 
         categories = full_cultures.categories()
         self.assertEqual(tuple((category.key, len(category.buildings)) for category in categories), CATALOGUE)
@@ -47,7 +47,11 @@ class CultureRegistryTests(unittest.TestCase):
                 self.assertTrue(all(targets[ident][2] for ident in tiers))
                 self.assertTrue(businesses)
                 self.assertEqual({entry.art_source for entry in businesses}, set(style.source_ids) & FUNCTIONAL.keys())
-                self.assertTrue(all(entry.ident == full_cultures.WORK_IDS[entry.art_source] for entry in businesses))
+                for entry in businesses:
+                    if entry.ident in EXTRA_JOBS:
+                        self.assertEqual(EXTRA_JOBS[entry.ident][0], entry.art_source)
+                    else:
+                        self.assertEqual(entry.ident, full_cultures.WORK_IDS[entry.art_source])
                 self.assertEqual({entry.art_source for entry in category.buildings},
                                  set(style.source_ids) - {3215})
                 for entry in category.buildings:
@@ -65,7 +69,7 @@ class CultureRegistryTests(unittest.TestCase):
                         self.assertNotIn(ident, seen)
                         seen.add(ident)
         self.assertEqual(set(targets), seen)
-        self.assertEqual(len(seen), 196 + 50 + len(FUNCTIONAL))
+        self.assertEqual(len(seen), 196 + 50 + len(FUNCTIONAL) + 32 + len(EXTRA_JOBS))
 
     def test_separate_save_ids_for_each_mode_and_legacy_ornaments(self):
         from anno1503_overhaul.culture_buildings.functional import FUNCTIONAL

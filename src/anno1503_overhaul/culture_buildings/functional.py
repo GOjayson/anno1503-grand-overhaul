@@ -29,7 +29,44 @@ FUNCTIONAL = {
     3850: 1301, 3857: 1335, 3862: 2246, 3872: 809,
     # Venetian
     3950: 1301, 3958: 1320, 3973: 1330, 3978: 810, 3979: 1027, 3980: 1310,
+    # Player warehouses. Never replace the NPC settlement or its ornament.
+    3018: 1302, 3314: 1302, 3513: 1302, 3712: 1302, 3855: 1302, 3989: 1302,
+    # Additional livestock, ice fishing ground and its two processors.
+    3013: 820, 3104: 820, 3610: 820, 3506: 3506, 3505: 810, 3515: 821,
+    # Full-size market stalls, wells and gallows.
+    3006: 1310, 3009: 1310, 3105: 1310, 3210: 1310, 3406: 1310,
+    3511: 1310, 3600: 1310, 3709: 1310, 3856: 1310,
+    3007: 1341, 3962: 1341, 3971: 1341, 3865: 1326,
+    # Keep the entire footprint inside a player fort, including the exit.
+    3005: 2223, 3106: 2220, 3209: 2220, 3301: 2220, 3402: 2221,
+    3509: 2220, 3710: 2220, 3863: 2220, 3957: 2221,
 }
+
+# Additional buttons for models with more than one job. Leave the existing
+# swordsmith, stonemason and tailor untouched, including their saved stocks.
+EXTRA_JOBS = {1472: (3214, 1006), 1473: (3206, 1017), 1474: (3979, 1027)}
+
+ICE_FISHING = frozenset({3505, 3506, 3515})
+EXTRA_LIVESTOCK = frozenset({3013, 3104, 3610})
+
+# Permanent save IDs for levels II and III. Only level I is a menu choice.
+# Each level clones its own player template, including carriers and storage.
+TRADE_UPGRADES = {
+    3000: (1440, 1441), 3100: (1442, 1443), 3200: (1444, 1445),
+    3302: (1446, 1447), 3400: (1448, 1449), 3500: (1450, 1451),
+    3602: (1452, 1453), 3700: (1454, 1455), 3850: (1456, 1457),
+    3950: (1458, 1459),
+    3018: (1460, 1461), 3314: (1462, 1463), 3513: (1464, 1465),
+    3712: (1466, 1467), 3855: (1468, 1469), 3989: (1470, 1471),
+}
+
+
+def recipe_ids():
+    recipes = set(FUNCTIONAL.values())
+    recipes.update(template for source, template in EXTRA_JOBS.values() if source in FUNCTIONAL)
+    if recipes.intersection((1301, 1302)):
+        recipes.update((1303, 1304, 1305, 1306))
+    return recipes
 
 # The source (width, height) is the transpose of the player template. Shift
 # each native isometric frame by one quarter-turn. Inuit fishing rotation 3
@@ -44,19 +81,19 @@ ANIMATED_BASES = {3516, 3603}
 # Food 0.6 alters a subset of the stock recipes. Both profiles keep their own
 # fingerprints, including separate Classic/Add-On archive texture references.
 INPUT_DIGESTS = {
-    "a643396b49fbb554ea115c508c59af51dc4e333106606b9e906f622b0ca03646",
-    "8efaca78b1815993dec385771956a543e05c863ca9d4e5e6f406f0cc9538ced6",
-    "96ba27006670baed08fb1ae1a8384fab2c4a0d6039eb8fd29573ca15e9745155",
-    "adbf109b64ac5e4fbd5ce35484226eae9d8d4119e60fa88716973b7035bbeac8",
-    "26e73bb7191bc7b0c6a1d8e6bfea55ef633ea21adb92df97a1fe3a187acdfadc",
-    "a9b8296c55aa87e67daa9e15ccd034ce905f1cd5e60b4c95638db59654dbf060",
+    "8ec8c43c1e6e1e84fc5c24690ad502e85a3573b1492bdc0d27178804cfc686d4",
+    "383b7ffca9b48db24af0c264cfd21bbe97ed894785c65775b4435f75f9f94a42",
+    "28e06826a2f417c57608181f8d619c13b712cb3196fc0a29bfbc9a1c06179297",
+    "40f344d5c9680f0bc3b501a554c34e201c13e13c48fe7254dadbb218244eba92",
+    "cca10afe52321035fbe7f2a5166711c48d68e1304eec41a62d7e8be4d48ae8bc",
+    "dcd4c2c91be3c2d50e118ef974cdb9e5a241ca50a40fd4a3f0636b085739ad03",
 }
 
 
 def verify_functional_inputs(entries: dict[int, bytes]) -> None:
     """Require one of the reviewed native source/recipe inventories."""
     digest = sha256()
-    for ident in sorted(set(FUNCTIONAL) | set(FUNCTIONAL.values())):
+    for ident in sorted(set(FUNCTIONAL) | recipe_ids()):
         if ident not in entries or _entry_id(entries[ident]) != ident:
             raise ValueError(f"Missing native functional building definition {ident}")
         digest.update(pack("<I", ident))
@@ -146,18 +183,61 @@ def _player_facade(stock: dict[bytes, bytes], art: dict[bytes, bytes], source: i
             b"".join(pack("<I", palette) for palette in palette_ids))
 
 
-def functional_entry(entries: dict[int, bytes], source: int, ident: int) -> bytes:
+def _service_footprint(head: bytearray, stock: dict, art: dict, recipe: int) -> dict:
+    """Translate the player service points from a single tile to the model's outer edge."""
+    w, h = art[b"HEAD"][:2]
+    classic_stall = recipe == 1310 and len(stock[b"ENTRANCE"]) == 8
+    if (w != h or w not in (2, 3, 4) or head[:2] != b"\x01\x01"
+            or len(stock[b"ENTRANCE"]) != (8 if classic_stall else 24)):
+        raise ValueError("Unexpected service geometry")
+    head[:2] = bytes((w, h))
+    head[20:24] = art[b"HEAD"][20:24]
+    # Walk and shot grids contain three subcells per tile, in each direction.
+    rows = [(1 << (3 * w)) - 1] * (3 * h)
+    if recipe == 1310:
+        # Classic uses a single central customer position. Add-On uses three.
+        x, y = (w - 1) // 2, h - 1
+        rows[-1] ^= 7 << (3 * x)
+        head[32:36] = bytes((0, 0, 1 << x, 0))
+        points = [(a + x, b + y) for a, b in iter_unpack("<ff", stock[b"ENTRANCE"])]
+        origin = 1 if classic_stall else 0
+        old, new = bytes((origin, 2, 1)), bytes((3 * x + origin, 3 * h - 1, 1))
+    else:
+        # The well has two separate connections, on opposite corners.
+        points = [(a + (w - 1 if a > 0.5 else 0), b + (h - 1 if b > 0.5 else 0))
+                  for a, b in iter_unpack("<ff", stock[b"ENTRANCE"])]
+        old, new = bytes((2, 0, 3, 0, 2, 1)), bytes((3 * w - 1, 0, 3, 0, 3 * h - 1, 1))
+    prefix = b"CONPO2" + pack("<H", len(old))
+    if not stock[b"OBJECTPOS"].endswith(prefix + old):
+        raise ValueError("Unexpected service connection points")
+    mask = b"".join(pack("<I", row) for row in rows)
+    return {b"WALKMASK": mask, b"SHOTMASK": mask, b"OWNMASK": bytes(len(mask)),
+            b"ENTRANCE": b"".join(pack("<ff", *point) for point in points),
+            b"OBJECTPOS": stock[b"OBJECTPOS"][:-len(old)] + new}
+
+
+def functional_entry(entries: dict[int, bytes], source: int, ident: int, *, level: int = 0) -> bytes:
     """Build an independent player definition with the stock recipe and masks.
 
-    A few native façades overhang the stock footprint by one tile. Their
-    original decorative variants retain their own physical footprints. The
-    functional recipes deliberately keep the ordinary player's geometry,
-    carrier entry/exit positions, production actors, flags and restrictions.
+    Use player geometry and actors by default. Larger stalls and wells need
+    translated access points. Ice fishing needs the land-based Inuit actors.
     """
     if source not in FUNCTIONAL or ident in entries:
         raise ValueError("Unknown functional source or already occupied building ID")
     verify_functional_inputs(entries)
-    template = entries[FUNCTIONAL[source]]
+    upgrades = TRADE_UPGRADES.get(source, ())
+    if not 0 <= level <= len(upgrades) or (level and upgrades[level - 1] != ident):
+        raise ValueError(f"Unknown cultural upgrade for {source}")
+    if source in ICE_FISHING:
+        from .ice_fishing import ice_entry
+        return ice_entry(entries, source, ident)
+    if ident in EXTRA_JOBS:
+        expected_source, recipe = EXTRA_JOBS[ident]
+        if level or source != expected_source:
+            raise ValueError(f"Unexpected alternative job for {source}")
+    else:
+        recipe = FUNCTIONAL[source] + level * 2
+    template = entries[recipe]
     stock = entry_fields(template)
     art = entry_fields(entries[source])
     head = bytearray(stock[b"HEAD"])
@@ -166,12 +246,36 @@ def functional_entry(entries: dict[int, bytes], source: int, ident: int) -> byte
     if source in ROTATION_SHIFT and tuple(art[b"HEAD"][:2]) != tuple(reversed(head[:2])):
         raise ValueError(f"Unexpected transposed façade footprint {source}")
     head[11] = 0  # Independent definition, without adjacent random variants.
+    if upgrades:
+        expected = recipe + 2 if level < 2 else 0
+        if recipe not in range(1301, 1307) or unpack_from("<H", head, 42)[0] != expected:
+            raise ValueError(f"Unexpected trade upgrade chain at {recipe}")
+        pack_into("<H", head, 42, upgrades[level] if expected else 0)
     # The stock economy already registers five NAHRUNG producers. Its
     # recipe index has five slots per output, shared by both output columns.
     # These are alternate designs for two existing recipes. Keep those
     # recipes and their normal build gates, but skip duplicate registration.
     # Food Overhaul splits the five outputs, so no change is needed there.
-    if FUNCTIONAL[source] in (809, 810) and b"NAHRUNG" in entry_fields(entries[809])[b"WARE"].split(b"\0"):
+    # Both profiles already have five registered FLEISCH producers including
+    # four earlier cultural façades. The new livestock use the same recipe.
+    if source in EXTRA_LIVESTOCK or (
+            recipe in (809, 810) and b"NAHRUNG" in entry_fields(entries[809])[b"WARE"].split(b"\0")):
         head[12] &= ~0x02
-    graphics, palettes = _player_facade(stock, art, source)
-    return make_entry(template, ident, {b"HEAD": bytes(head), b"HAEUSER": graphics, b"COLORS": palettes})
+    if upgrades:
+        # Flags are animated submodels with their own XYZ attachment points.
+        # All six player templates carry only flags after the base. Keep the
+        # complete cultural model, including its own flags or smoke, at every
+        # tier. None of the cultural docks has a socket for a player flag.
+        graphics, palettes = art[b"HAEUSER"], art[b"COLORS"]
+    else:
+        graphics, palettes = _player_facade(stock, art, source)
+    geometry = {}
+    if recipe in (1310, 1341) and art[b"HEAD"][:2] != head[:2]:
+        geometry = _service_footprint(head, stock, art, recipe)
+    if ident == 1474:
+        # Two-input clothing workshop with the native Venetian materials.
+        if art[b"ROHSTOFF"] != b"LEDER\0STOFFE\0" or art[b"WARE"] != stock[b"WARE"]:
+            raise ValueError("Unexpected shoemaker recipe")
+        geometry[b"ROHSTOFF"] = art[b"ROHSTOFF"]
+    return make_entry(template, ident, {b"HEAD": bytes(head), b"HAEUSER": graphics,
+                                        b"COLORS": palettes, **geometry})

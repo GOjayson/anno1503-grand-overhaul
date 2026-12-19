@@ -35,11 +35,11 @@ to read the action.
   materials, upkeep, residents, workers, goods, or service. Every housing
   façade can be placed directly. Waterfront designs are scenery. They
   do not found towns, provide storage, carry road traffic or produce fish.
-- **Functional** (hammer and gear) offers 20 residence choices and 49 other
-  buildings. The player building behind each model determines the footprint,
-  workers, materials, terrain, operating costs and unlocks. Ordinary population,
-  tier and research requirements still apply. A design without a supported
-  player role is available only in Decorative.
+- **Functional** (hammer and gear) offers 20 residence choices and 86 other
+  buildings. Each has a player role with its own costs, terrain rules and
+  [unlock requirements](#population-requirements). Hover over a design to
+  check its role. For example, the Venetian fish hall is a market and the
+  Doge's Palace is a medium fort. Some designs are only in Decorative.
 
 In **Functional → Venetian**, choose the **Venetian fishing hut** and use a
 fish-bearing coast. The player fishery costs 180 coins, six wood and two
@@ -51,6 +51,68 @@ Pioneer residences cost 25 coins plus the standard building materials and
 can advance through Settlers, Citizens and Merchants. These upgrades use
 ordinary costs. The gold diamond marks the separate Aristocrat option,
 which costs 250 coins plus materials and requires the normal unlock.
+
+### Markets and warehouses
+
+Each culture has a 4×3 inland market. The African, Inuit, Moorish, Pirate,
+Polynesian and Venetian menus also offer a **Trading post (Warehouse)**.
+Rotate the 4×4 warehouse to face the water and leave room for a road on
+the land side. The level I market costs 250 coins, seven wood and three
+tools. The warehouse costs 350 coins, twelve wood and five tools.
+
+To upgrade a market, choose **Market II** or **Market III** under Public
+Buildings and place it over the existing market. For a trading post,
+choose **Warehouse II** or **Warehouse III** under Coastal Buildings and place
+it over the post. Only level I appears on the culture pages. All ten
+markets and six warehouses keep their artwork at higher tiers. The build
+cursor can show a standard preview until you move it away. Markets keep
+their original flags where present. Cultural docks have no flag mounts
+and use their original, flagless models. Repeating the same tier or
+choosing a lower tier leaves the cultural building in place at no cost.
+Level II requires 50 Settlers and level III requires 200 Citizens. Older
+saves keep the standard model if a market already lost its cultural style.
+
+### Farms and Inuit ice fishing
+
+- The Moorish camel stable, Bedouin animal watering place and Native
+  American horse shelter use the cattle farm recipe. Leave open grass
+  around each 3×3 building. They produce raw meat.
+- Place a functional **Ice fishing hole** on level land. It occupies 2×2
+  tiles and costs 40 coins, two wood and one tool. It provides a local
+  resource for workers to collect on foot. The decorative hole supplies
+  nothing.
+- Build **Ice fishers' twin huts** or a **Blubber hut** close to the hole
+  on the same island. Each needs a 3×3 plot with a clear path to the hole
+  and a road for collection. Connect the road to an entrance marked by
+  a green arrow. The twin huts produce food (fish with Food
+  Overhaul on). The blubber hut produces whale blubber. The separate
+  **Inuit fishing hut** still needs a fish-bearing coast.
+
+### Stalls, wells and gallows
+
+Every culture has a food stall. The African and Venetian stalls occupy one
+tile. The other nine designs occupy 2×2 or 3×3 tiles. Rotate the entrance
+toward a road near homes and keep it clear for customers. The two Moorish
+designs are the covered stall and market shelter.
+
+After researching wells, choose the 3×3 Moorish well, the 2×2 Venetian
+Fountain or the 4×4 Venetian large fountain. The 3×3 Pirate cage provides
+the gallows service.
+
+### Forts and workshops
+
+Allow 4×4 tiles for a small fort, 6×6 for the Aztec garrison or Venetian
+Doge's Palace, and 8×8 for the Moorish garrison. Leave the exit clear for
+troops. The Pirate watchtower remains a separate choice.
+
+Three models have two jobs each. Choose the job when building. An existing
+workshop keeps its recipe and stock.
+
+| Model | Existing job | Additional job |
+| --- | --- | --- |
+| Mongolian armorer's workshop | Swordsmith turns iron into swords | Bowyer uses wood and rope to make bows or crossbows |
+| Mongolian stonecutter's yurt | Stonemason turns stone into bricks | Iron smelter uses iron ore and wood to make iron |
+| Venetian shoemaker's house | Tailor makes clothing from cloth and furs | Shoemaker makes clothing from leather and cloth |
 
 ### Decorative waterfront
 
@@ -86,39 +148,42 @@ restrict placement. Decorative designs have no population requirement.
 
 | Requirement | Functional choices |
 | --- | --- |
-| No population quota | Pioneer residence, market, food stall, sheep farm, small farm, fishing hut |
+| No population quota | Pioneer residence, level I market and warehouse, food stall, sheep farm, small farm, coastal fishing hut, ice fishing hole, ice fishers' twin huts |
+| 30 Pioneers | Small fort |
 | 80 Pioneers | Tavern |
 | 125 Pioneers | Chapel |
-| 50 Settlers | Cattle farm, stonemason, watchtower |
-| 80 Settlers | Spices, tobacco |
+| 50 Settlers | Level II market and warehouse, cattle farm, stonemason, watchtower |
+| 80 Settlers | Spices, tobacco, iron smelter |
 | 240 Settlers | Church |
-| 120 Citizens | Cotton |
-| 200 Citizens | Sugar |
-| 400 Citizens | Silk |
-| 1,100 Citizens | Trapper, tailor |
+| 120 Citizens | Cotton, medium fort |
+| 200 Citizens | Level III market and warehouse, sugar |
+| 400 Citizens | Silk, gallows |
+| 600 Citizens | Blubber hut |
+| 1,100 Citizens | Trapper, tailor, shoemaker |
+| 250 Merchants | Large fort |
 | 750 Merchants | Goldsmith |
 | 1,900 Merchants | Aristocrat residence |
 | 600 Aristocrats | Cathedral |
-| Research | Herbs, swordsmith |
+| Research | Herbs (medicine), swordsmith (weapons), bowyer, well |
 
 ## Coverage by culture
 
-The functional count includes both residence buttons in every row. The
-additional roles below describe the player recipes used by that culture.
+The functional count includes both residence buttons in every row and
+counts each market or warehouse once across its three levels.
 
 | Culture | Decorative | Functional | Additional player roles |
 | --- | ---: | ---: | --- |
-| Venetian | 49 | 8 | Market, chapel, cathedral, fishing hut, tailor, food stall |
-| African | 15 | 7 | Market, chapel, food stall, cattle farm, herbs |
-| Moorish | 19 | 8 | Market, church, chapel, goldsmith, cattle farm, spices |
-| Bedouin | 11 | 5 | Market, spices, chapel |
-| Mongolian | 15 | 8 | Market, church, chapel, stonemason, sheep farm, swordsmith |
-| Aztec | 17 | 9 | Market, three temple designs with church service, tobacco, goldsmith, cattle farm |
-| Inuit | 18 | 5 | Market, fishing hut, chapel |
-| Native American | 15 | 7 | Market, chapel, trapper, sugar, cotton |
-| Polynesian | 14 | 6 | Market, cattle farm, chapel, silk |
-| Pirate | 23 | 6 | Market, tavern, watchtower, small farm |
-| **Total** | **196** | **69** | **265 choices across the two menus** |
+| Venetian | 49 | 13 | Market, warehouse, food stall, two wells, chapel, cathedral, medium fort, fishing hut, tailor, shoemaker |
+| African | 15 | 9 | Market, warehouse, food stall, chapel, small fort, cattle farm, herbs |
+| Moorish | 19 | 14 | Market, warehouse, two food stalls, well, church, chapel, large fort, goldsmith, two cattle farms, spices |
+| Bedouin | 11 | 8 | Market, food stall, chapel, small fort, cattle farm, spices |
+| Mongolian | 15 | 12 | Market, food stall, church, chapel, small fort, stonemason, sheep farm, swordsmith, bowyer, iron smelter |
+| Aztec | 17 | 11 | Market, food stall, three temples with church service, medium fort, tobacco, goldsmith, cattle farm |
+| Inuit | 18 | 11 | Market, warehouse, food stall, chapel, small fort, coastal fishing hut, ice fishing hole, ice fishers' twin huts, blubber hut |
+| Native American | 15 | 9 | Market, food stall, chapel, cattle farm, trapper, sugar, cotton |
+| Polynesian | 14 | 9 | Market, warehouse, food stall, chapel, small fort, cattle farm, silk |
+| Pirate | 23 | 10 | Market, warehouse, food stall, tavern, watchtower, small fort, gallows, small farm |
+| **Total** | **196** | **106** | **302 choices across the two menus** |
 
 The ten original art sets have 197 records. The scenario resource at ID 3215
 duplicates the Mongolian monastery at 3202 and is absent from Classic. The
@@ -134,25 +199,12 @@ stays at the end of Ornaments. Artwork is generated locally from the game.
 
 ## Limits of this branch
 
-Some art has no direct economic equivalent. The Aztec cocoa farm uses
-the player tobacco recipe, the Venetian shoemaker uses the tailor recipe,
-and several animal enclosures use the cattle farm recipe. Functional
-tooltips identify the player role. Buildings may extend outside the
-standard footprint, especially the Venetian and Moorish markets and the
-Mongolian armorer.
-
-Some native buildings have goods in their definitions but no matching
-player behavior or footprint. These remain decorative.
-
-- The six trading posts need separate testing for founding settlements,
-  ship access and warehouse upgrades.
-- Nine market stalls occupy two or three tiles on each side. The ordinary
-  player food stall occupies one tile. The African and Venetian stalls
-  match it and have working variants.
-- The Inuit ice hole has no player recipe. The blubber hut sits on land,
-  while the player whaler needs a coastline.
-- Three more animal facilities would exceed the five slots the game
-  provides for meat producers.
+Some art has no direct economic equivalent. The Aztec cocoa farm grows
+tobacco, several animal enclosures use the cattle farm recipe and both
+Venetian clothing workshops produce the same good. Large models may
+extend beyond the highlighted building footprint, especially the Venetian
+and Moorish markets and the Mongolian armorer. Leave extra space if you
+want a clear view of adjacent buildings.
 
 Computer-controlled towns can also use the new designs. In the Hypatia
 test, two market sites in one computer-controlled town changed from
@@ -204,6 +256,58 @@ copy. Use separate saves for each Food profile.
 
 ## Validation
 
+### Functional buildings and trade upgrades
+
+The Dutch single-player checks used separate test towns for each Food
+Overhaul setting. The starting saves supplied materials, research and
+population unlocks. The towns included all 37 new functional choices.
+Only selected buildings were placed from the menu during play. The tests
+did not cover progression through every population milestone.
+
+- With Food Overhaul on, all six cultural warehouses were upgraded from
+  I to II to III using the Coastal Buildings menu. All ten markets went
+  directly from I to III. The save retained all 16 cultural tier III IDs,
+  locations and rotations. After reload the docks had no floating flags
+  and the ordinary warehouse still had its player flag. Repeating an
+  upgrade on the Pirate warehouse and African market cost no materials.
+- With Food Overhaul off, all ten markets and six warehouses went from
+  I to II. The save contained all 16 expected tier II IDs. After reloading
+  it, each accepted a tier III upgrade. The tier III save retained all 16
+  IDs, positions and rotations. The docks had no floating flags after
+  either reload. Applying tier III a second time to the Venetian market
+  used no materials.
+- In the Food On production town, the Inuit twin huts showed one fish in stock
+  at 94% productivity. The Mongolian bowyer produced a bow. A second
+  Venetian shoemaker built from the menu stocked leather and cloth and
+  produced clothing. Both Venetian fountain sizes kept their artwork
+  when built after well research. Warehouse stocks rose from zero to
+  20 raw meat, 10 blubber and 19 clothing. All eight households gained
+  salt.
+- With Food Overhaul off, all three new livestock farms held raw meat.
+  The twin huts produced ordinary food. Stalls showed food and salt.
+  Warehouse stocks rose from zero to 30 raw meat, 15 blubber and 19
+  clothing. Iron rose from 12 to 37 and bows from 3 to 14. The Moorish
+  well and covered stall, ice hole and twin huts built from the menu
+  kept their IDs after reload. The new huts held one unit of food at
+  50% productivity. All 65 buildings matched by ID, position, rotation
+  and height. The save also retained all ten stall settings and three
+  trained archers. The eight ordinary homes advanced to Settlers, then
+  later fell back to Pioneers. The town lacked several Settler services.
+- Both production towns retained all 18 market and warehouse registrations,
+  nine fort rally points and 406 road tiles. One fort of each size
+  trained an archer that reached its rally point. The towns had a separate coastal
+  fishery, so the warehouse food total combines more than one producer.
+  These checks did not exercise combat, firefighting or executions.
+- The game exited once while reloading the Food On production save.
+  No cause was identified. The same save loaded at the next launch and
+  twice more in-game, including after switching towns. A second save
+  retained all 64 building IDs, positions, rotations and heights, the
+  nine stall settings and all three recruited archers.
+- A small patch of land briefly displayed water in each test profile.
+  Changing zoom cleared it with Food On. With Food Off, deselecting the
+  warehouse cleared it and selecting the same building again did not
+  reproduce it.
+
 ### Waterfront placement
 
 - In a Dutch single-player game with Food Overhaul on, all 32 designs
@@ -248,12 +352,13 @@ copy. Use separate saves for each Food profile.
 - Six working models previously referenced a fourth palette. Loading the
   African goat shed stalled the game before the town appeared. The builder
   now reuses empty slots within the three supported by the game. Tests
-  check all 12,984 texture references added to each archive.
+  check all 18,054 texture references added to each archive.
 - With Food Off, five stock buildings already fill the food producer index.
-  The two additional fisheries and Pirate farm retain the existing recipes
-  but omit the player registration bit to keep the index within five slots.
-  Territory transfers for these three variants still need a live check.
-  Food 0.6 uses separate outputs and keeps the original player flags.
+  Both coastal fisheries, the ice fishers' twin huts and the Pirate farm
+  skip duplicate registration. Food 0.6 splits the food outputs and keeps
+  the player flag on these four buildings. The three new cattle farm
+  designs skip duplicate meat registration in both profiles. Territory
+  transfers for the affected buildings still need a live check.
 - The branch checks both menus, forward and back navigation, separate IDs,
   all construction records and their economic fields against stock and
   Food 0.6 inputs. The menu instruction tests use the stock and Food View

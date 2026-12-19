@@ -97,8 +97,8 @@ confirms the save. Each player needs their own local save file. See the
 
 The [Culture Buildings development branch](docs/CULTURE_BUILDINGS.md) offers
 two construction modes across ten styles. **Decorative** has 196 models
-for five coins each. **Functional** has 20 residence choices and 49 other
-buildings, including Venetian and Inuit fishing huts. The published beta.3
+for five coins each. **Functional** has 20 residence choices and 86 other
+buildings, including trading posts, forts and ice fishing huts. The published beta.3
 installer still has the earlier 157 choices.
 
 With Food 0.6, each unlocked food contributes its share of a household's diet

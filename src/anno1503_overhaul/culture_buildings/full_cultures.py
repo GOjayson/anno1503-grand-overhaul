@@ -303,8 +303,8 @@ def _labels(value: str) -> dict[str, str]:
 def categories():
     """Return the ten ordered data-only menu categories and labels for all six languages."""
     from .culture_menu import CultureBuilding, CultureCategory
-    from .functional import FUNCTIONAL
-    from .roles import working_labels
+    from .functional import EXTRA_JOBS, FUNCTIONAL, TRADE_UPGRADES
+    from .roles import EXTRA_LABELS, panel_names, working_labels
 
     suffixes = _labels("decorative|Dekoration|decoratie|décoration|decorazione|decoración")
     groups = []
@@ -331,12 +331,18 @@ def categories():
             labels = _labels(ASSETS[source])
             if source in FUNCTIONAL:
                 role = working_labels(source, FUNCTIONAL[source], labels)
-                working.append(CultureBuilding(WORK_IDS[source], role, "industry", art_source=source))
+                working.append(CultureBuilding(WORK_IDS[source], panel_names(role), "industry",
+                                               TRADE_UPGRADES.get(source, ()), art_source=source, tooltips=role))
             # The mode name is also visible after placing a decoration and
             # selecting it in a town containing the working counterpart.
             for lang, suffix in suffixes.items():
                 labels[lang] += f" ({suffix})"
             decorations.append(CultureBuilding(OBJECT_IDS[source], labels, art_source=source))
+        for ident, (source, _) in EXTRA_JOBS.items():
+            if source in style.source_ids:
+                role = _labels(EXTRA_LABELS[ident])
+                working.append(CultureBuilding(ident, panel_names(role), "industry",
+                                               art_source=source, tooltips=role))
         groups.append(CultureCategory(style.key, _labels(style.labels), tuple(decorations), tuple(working)))
     return tuple(groups)
 
@@ -355,6 +361,8 @@ def save_targets() -> dict[int, tuple[str, str, bool]]:
                 targets[building.ident] = (style, tiers[-1], True)
             else:
                 targets[building.ident] = (style, building.labels["en"], False)
+                for level, ident in enumerate(building.alternate_ids, 2):
+                    targets[ident] = (style, f"{building.labels['en']} {level}", False)
     return targets
 
 
@@ -441,7 +449,7 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
     The caller must verify the stock Pioneer/Aristocrat endpoint gates before applying
     the packed housing chain allocation to a playtest profile.
     """
-    from .functional import FUNCTIONAL, functional_entry
+    from .functional import EXTRA_JOBS, FUNCTIONAL, TRADE_UPGRADES, functional_entry
 
     entries = read_entries(path)
     if _faction_digest(entries) != PINNED_INPUTS.get(path.name.lower()):
@@ -479,11 +487,15 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
             continue
         if source in FUNCTIONAL:
             new_entries.append(functional_entry(entries, source, WORK_IDS[source]))
+            for level, upgrade in enumerate(TRADE_UPGRADES.get(source, ()), 1):
+                new_entries.append(functional_entry(entries, source, upgrade, level=level))
         ident = OBJECT_IDS[source]
         if not include_prototype and ident in original_pairs:
             continue
         template = ORNAMENT_TEMPLATES[0 if source in PAVING else 1]
         new_entries.append(_ornament(entries[template], entries[source], ident))
+    for ident, (source, _) in EXTRA_JOBS.items():
+        new_entries.append(functional_entry(entries, source, ident))
     identities = [_entry_id(entry) for entry in new_entries]
     if len(set(identities)) != len(identities) or set(identities) & entries.keys():
         raise ValueError("An assigned culture-building ID overlaps a loaded definition")

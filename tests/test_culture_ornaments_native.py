@@ -157,6 +157,58 @@ class NativeOrnamentsTests(unittest.TestCase):
             image = PE(compose.derive_view(source, food_overhaul=food))
             self.replay_menu(food, source, image, self.selector)
 
+    def test_native_well_cursor_substitution(self):
+        # AnnoFrame adjusts the virtual base and stores the command word at
+        # -0x1c20 - 0x2c. Research 52 replaces BRUNNEN clicks with ID 1342.
+        for food, root, _ in hosts():
+            frame = PE((root / "AnnoFrame.dll").read_bytes())
+            for rva, expected in (
+                (0xD664, "486341fc482bc8e950f3ffff"),
+                (0xC9C0, "83fa05740c4881c1e0e3ffffe99fb6ffff"),
+                (0x8070, "40534883ec20488bd985d27422"),
+                (0x809F, "410fb7d0668951d4"),
+                (0x80C5, "83f8417529"),
+                (0x80D7, "ba34000000488bc84c8b0041ff5010a8027409b83e050000668943d4"),
+            ):
+                with self.subTest(food=food, rva=hex(rva)):
+                    self.assertEqual(frame.read(rva, len(expected) // 2).hex(), expected)
+
+    def test_only_substituted_cultural_well_clicks_restore_their_model(self):
+        wells = tuple(full_cultures.WORK_IDS[i] for i in (3007, 3962, 3971))
+        for food, root, source in hosts():
+            vm, X = mapped_view(PE(compose.derive_view(source, food_overhaul=food)))
+            definition, cursor, table, thunk = (VIEW + i for i in (0x2000, 0x6000, 0x7000, 0x8000))
+            setter = PE((root / "AnnoFrame.dll").read_bytes()).read(0xD664, 12)
+            command = cursor - 16 - 0x1C4C
+            vm.reg_write(X.UC_X86_REG_RDI, definition)
+            vm.mem_write(VIEW + 0x818, pack("<Q", cursor))
+            vm.mem_write(cursor - 4, pack("<iQ", 16, table))
+            vm.mem_write(table + 0xC8, pack("<Q", thunk))
+
+            def check(ident, expected, *, selected=1342, kind=0x41, mismatch=None):
+                with self.subTest(food=food, ident=ident, selected=selected, kind=kind, mismatch=mismatch):
+                    vm.mem_write(definition + 8, pack("<H", ident))
+                    vm.mem_write(definition + 0x18, pack("<H", kind))
+                    vm.mem_write(thunk, setter)
+                    if mismatch is not None:
+                        vm.mem_write(thunk + mismatch, b"\x90")
+                    # Preserve the neighboring command flags as well as the cursor pointer.
+                    vm.mem_write(command, pack("<HH", selected, 0xA55A))
+                    vm.reg_write(X.UC_X86_REG_RAX, 0)
+                    vm.emu_start(BASE + cm.CURSOR[0], BASE + resume(cm.CURSOR), count=100)
+                    self.assertEqual(vm.reg_read(X.UC_X86_REG_RIP), BASE + resume(cm.CURSOR))
+                    self.assertEqual(vm.reg_read(X.UC_X86_REG_RAX), cursor)
+                    self.assertEqual(vm.mem_read(command, 4), pack("<HH", expected, 0xA55A))
+
+            for ident in wells:
+                check(ident, ident)
+            for ident in (1341, 1342, 3007, 3962, 3971):
+                check(ident, 1342)
+            check(wells[0], 1341, selected=1341)
+            check(wells[0], 1342, kind=0x40)
+            for offset in (0, 4, 8):
+                check(wells[0], 1342, mismatch=offset)
+
     def test_paginated_modes_and_context_specific_navigation(self):
         first, second, *_ = full_cultures.categories()
         prototype = first.buildings[0]
