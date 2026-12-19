@@ -1,4 +1,4 @@
-"""Explicit Food-version routing and restoration with isolated file fixtures.
+"""Latest Food routing and restoration with isolated file fixtures.
 
 Game compatibility/compiler probes are substituted here. The source profile,
 copy transaction, installed version record and restoration boundary are real;
@@ -21,7 +21,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from anno1503_overhaul import __main__ as cli, beta_paths, food06_package, food_launch
-from anno1503_overhaul import installer, packages, selector, vanilla, world_options_package, frozen_runner
+from anno1503_overhaul import installer, packages, vanilla, world_options_package, frozen_runner
 from anno1503_overhaul import multiplayer_recipe, shortcuts
 from anno1503_overhaul.profile import default_profile
 
@@ -40,36 +40,6 @@ def profile(*, food=True, world=False):
     value = default_profile()
     value["features"].update(food_overhaul=food, world_settings=world)
     return value
-
-
-class VisibleFoodChoiceTests(unittest.TestCase):
-    def test_food06_supports_explicit_food_only_or_combined_selection(self):
-        for world in (False, True):
-            self.assertEqual(selector.food_version_for_selection(profile(world=world)["features"], selector.FOOD06_CHOICE),
-                             installer.FOOD06_VERSION)
-
-    def test_preserved_version_remains_available_for_both_supported_selections(self):
-        for world in (False, True):
-            self.assertEqual(selector.food_version_for_selection(profile(world=world)["features"], selector.FOOD05_CHOICE),
-                             installer.FOOD05_VERSION)
-
-    def test_combined06_keeps_bug_fixes_as_an_independent_enabled_choice(self):
-        selected = profile(world=True)
-        selected['features']['bug_fixes'] = True
-        self.assertEqual(selector.food_version_for_selection(selected['features'], selector.FOOD06_CHOICE),
-                         installer.FOOD06_VERSION)
-        self.assertTrue(selected['features']['bug_fixes'])
-
-    def test_preserved_food05_world_profile_explains_the_bug_fixes_boundary(self):
-        selected = profile(world=True)
-        selected['features']['bug_fixes'] = True
-        with self.assertRaisesRegex(installer.InstallerError, 'Preserved Food 0.5'):
-            selector.food_version_for_selection(selected['features'], selector.FOOD05_CHOICE)
-
-    def test_disabled_food_ignores_its_version_but_enabled_food_requires_a_choice(self):
-        self.assertIsNone(selector.food_version_for_selection(profile(food=False, world=True)["features"], selector.FOOD06_CHOICE))
-        with self.assertRaisesRegex(installer.InstallerError, "Choose"):
-            selector.food_version_for_selection(profile()["features"], "")
 
 
 class Food06InstallerSelectionTests(unittest.TestCase):
@@ -305,12 +275,11 @@ def resolve_copy(spec, root, package=None):
             self.assertEqual((root / 'save.txt').read_text(), mode)
             self.assertEqual((root / 'Sample.dat').read_bytes(), b'original fixture')
 
-    def test_old_api_without_version_still_prepares_preserved_food05(self):
-        self.metadata["kind"] = "anno1503-food-installer-package"
+    def test_unversioned_food_uses_current_recipe(self):
         result = installer.check_install(self.source, self.copy, profile())
-        self.constructor05.assert_called_once()
-        self.constructor06.assert_not_called()
-        self.assertEqual(result["food_version"], installer.FOOD05_VERSION)
+        self.constructor06.assert_called_once()
+        self.constructor05.assert_not_called()
+        self.assertEqual(result["food_version"], installer.FOOD06_VERSION)
 
     def test_explicit_food06_combined_selection_uses_its_new_package_and_independent_host(self):
         self.metadata.update(kind=installer.PUBLIC_FOOD_WORLD06_PACKAGE_KIND, food_enabled=True, world_settings_supported=True)
@@ -350,7 +319,7 @@ def resolve_copy(spec, root, package=None):
 
     def test_frozen_food05_and_private_combined_profiles_refuse_without_changing_the_copy(self):
         with patch.object(sys, 'frozen', True, create=True):
-            with self.assertRaisesRegex(installer.InstallerError, 'preserved source'):
+            with self.assertRaisesRegex(installer.InstallerError, 'require Food 0.6'):
                 installer.check_install(self.source, self.copy, profile(), food_version=installer.FOOD05_VERSION)
             self.metadata.update(kind=installer.FOOD_WORLD06_PACKAGE_KIND, food_enabled=True)
             with self.assertRaisesRegex(installer.InstallerError, 'public World Settings'):
@@ -372,13 +341,16 @@ def resolve_copy(spec, root, package=None):
         self.constructor_world06.assert_not_called()
         self.assertFalse(self.copy.exists())
 
-    def test_preserved_food05_world_and_bug_fixes_refuse_before_any_preparation(self):
-        selected = profile(world=True)
-        selected['features']['bug_fixes'] = True
-        with self.assertRaisesRegex(installer.InstallerError, 'Preserved Food 0.5'):
-            installer.check_install(self.source, self.copy, selected,
-                                    food_version=installer.FOOD05_VERSION)
+    def test_legacy_version_refused_before_preparation_in_every_source_profile(self):
+        for world, fixes in ((False, False), (True, False), (True, True)):
+            selected = profile(world=world)
+            selected["features"]["bug_fixes"] = fixes
+            with self.subTest(world=world, fixes=fixes), self.assertRaisesRegex(
+                    installer.InstallerError, "require Food 0.6"):
+                installer.check_install(self.source, self.copy, selected,
+                                        food_version=installer.FOOD05_VERSION)
         self.constructor_world.assert_not_called()
+        self.constructor05.assert_not_called()
         self.validator.assert_not_called()
         self.assertFalse(self.copy.exists())
 
@@ -388,15 +360,17 @@ def resolve_copy(spec, root, package=None):
                 installer.check_install(self.source, self.copy, profile(food=food, world=True), package=self.prepared)
         self.recovery.assert_not_called()
 
-    def test_explicit_versions_cannot_silently_accept_each_others_package(self):
-        with self.assertRaisesRegex(installer.InstallerError, "different Food version"):
-            installer.check_install(self.source, self.copy, profile(), package=self.prepared,
-                                     food_version=installer.FOOD05_VERSION)
-        self.metadata["kind"] = "anno1503-food-installer-package"
-        with self.assertRaisesRegex(installer.InstallerError, "different Food version"):
-            installer.check_install(self.source, self.copy, profile(), package=self.prepared,
-                                     food_version=installer.FOOD06_VERSION)
+    def test_legacy_packages_refused_before_recovery_with_or_without_a_version(self):
+        for version in (None, installer.FOOD06_VERSION):
+            for world, kind in ((False, "anno1503-food-installer-package"),
+                                (True, "anno1503-world-options-installer-package")):
+                self.metadata.update(kind=kind, food_enabled=True)
+                with self.subTest(version=version, world=world), self.assertRaisesRegex(
+                        installer.InstallerError, "different Food version"):
+                    installer.check_install(self.source, self.copy, profile(world=world),
+                                            package=self.prepared, food_version=version)
         self.recovery.assert_not_called()
+        self.assertFalse(self.copy.exists())
 
     def test_food06_combined_package_cannot_be_selected_as_food_only_or_world_only(self):
         self.metadata.update(kind=installer.FOOD_WORLD06_PACKAGE_KIND, food_enabled=True, world_settings_supported=True)
@@ -405,23 +379,23 @@ def resolve_copy(spec, root, package=None):
                 installer.check_install(self.source, self.copy, selected, package=self.prepared, food_version=version)
         self.recovery.assert_not_called()
 
-    def test_unversioned_food_selection_keeps_food05_and_refuses_both_food06_package_kinds(self):
+    def test_unversioned_food_selection_accepts_only_matching_current_package(self):
         for kind, world in ((installer.FOOD06_PACKAGE_KIND, False), (installer.FOOD_WORLD06_PACKAGE_KIND, True)):
             self.metadata.update(kind=kind, food_enabled=True, world_settings_supported=world)
-            with self.subTest(kind=kind), self.assertRaisesRegex(installer.InstallerError, "different Food version"):
-                installer.check_install(self.source, self.copy, profile(world=world), package=self.prepared)
-        self.recovery.assert_not_called()
+            with self.subTest(kind=kind):
+                result = installer.check_install(self.source, self.copy, profile(world=world), package=self.prepared)
+                self.assertEqual(result["food_version"], installer.FOOD06_VERSION)
+                self.assertTrue(result["new_world_required"])
 
-    def test_preserved_combined_profile_keeps_its_food05_startup_proof(self):
-        self.metadata.update(kind="anno1503-world-options-installer-package", food_enabled=True)
-        with patch.object(installer.adapter, "prepare_edits", return_value={"state":"combined-0.5.0", "edits":[]}) as proof:
+    def test_default_combined_profile_uses_current_recipe_even_with_development_inputs(self):
+        self.metadata.update(kind=installer.FOOD_WORLD06_PACKAGE_KIND, food_enabled=True, world_settings_supported=True)
+        with patch.object(installer.adapter, "prepare_edits") as proof:
             result = installer.check_install(self.source, self.copy, profile(world=True),
-                baseline_dir=self.root / "preserved provider", food_version=installer.FOOD05_VERSION)
-        self.constructor_world.assert_called_once()
-        self.assertTrue(self.constructor_world.call_args.kwargs["food_enabled"])
-        self.constructor06.assert_not_called()
-        proof.assert_called_once()
-        self.assertEqual(result["food_version"], installer.FOOD05_VERSION)
+                                             baseline_dir=self.root / "preserved provider")
+        self.constructor_world06.assert_called_once()
+        self.constructor_world.assert_not_called()
+        proof.assert_not_called()
+        self.assertEqual(result["food_version"], installer.FOOD06_VERSION)
 
     def test_food_version_needs_food_selection_and_known_version(self):
         for value, chosen in ((installer.FOOD06_VERSION, profile(food=False, world=True)), ("0.7-unreviewed", profile())):
@@ -522,10 +496,11 @@ class Food06CLITests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("_food06_preparation_tool", ROOT / "tools/prepare_installer_package.py")
         tool = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(tool)
-        arguments = ["prepare_installer_package.py","--food06","--source-game","original", "--copy-game","managed",
+        arguments = ["prepare_installer_package.py","--source-game","original", "--copy-game","managed",
                      "--output","prepared","--compiler","reviewed-zig"]
         result = dict(files={"fixture": "hash"}, kind=food06_package.KIND, new_world_required=True)
-        for flag, options in (([], {}), (["--bug-fixes"], {"city_statistics_guard": True})):
+        for flag, options in ((["--food06"], {}), (["--food-only"], {}),
+                              (["--food-only", "--bug-fixes"], {"city_statistics_guard": True})):
             with (self.subTest(flag=flag), patch.object(sys,"argv",arguments + flag),
                   patch.object(food06_package,"prepare_food06_package",return_value=Path("prepared")) as build,
                   patch.object(tool,"validate_package",return_value=result), redirect_stdout(io.StringIO())):
@@ -537,29 +512,33 @@ class Food06CLITests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("_all_mods_preparation_tool", ROOT / "tools/prepare_installer_package.py")
         tool = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(tool)
-        arguments = ["prepare_installer_package.py", "--food06-world", "--bug-fixes",
+        arguments = ["prepare_installer_package.py", "--bug-fixes",
                      "--baselines", "reviewed-inputs", "--source-game", "original", "--copy-game", "managed",
                      "--output", "prepared", "--compiler", "reviewed-zig"]
         builder = ModuleType('anno1503_overhaul.food_world_package')
         builder.prepare_food_world_package = unittest.mock.Mock(return_value=Path('prepared'))
         result = dict(files={"fixture": "hash"}, kind=installer.FOOD_WORLD06_PACKAGE_KIND,
                       new_world_required=True, bug_fixes_enabled=True)
-        output = io.StringIO()
-        with (patch.dict(sys.modules, {builder.__name__: builder}), patch.object(sys, "argv", arguments),
-              patch.object(tool, "validate_package", return_value=result), redirect_stdout(output)):
-            self.assertEqual(tool.main(), 0)
-        builder.prepare_food_world_package.assert_called_once_with(
-            Path('reviewed-inputs'), Path('prepared'), Path('original'), Path('managed'),
-            compiler_path=Path('reviewed-zig'), bug_fixes_enabled=True)
-        self.assertIs(json.loads(output.getvalue())['bug_fixes_enabled'], True)
+        for mode in ([], ["--food-world"], ["--food06-world"]):
+            output = io.StringIO()
+            builder.prepare_food_world_package.reset_mock()
+            with (self.subTest(mode=mode), patch.dict(sys.modules, {builder.__name__: builder}),
+                  patch.object(sys, "argv", arguments + mode),
+                  patch.object(tool, "validate_package", return_value=result), redirect_stdout(output)):
+                self.assertEqual(tool.main(), 0)
+                builder.prepare_food_world_package.assert_called_once_with(
+                    Path('reviewed-inputs'), Path('prepared'), Path('original'), Path('managed'),
+                    compiler_path=Path('reviewed-zig'), bug_fixes_enabled=True)
+                self.assertIs(json.loads(output.getvalue())['bug_fixes_enabled'], True)
 
     def test_preparation_tool_rejects_an_ignored_bug_fixes_flag_for_other_profiles(self):
         spec = importlib.util.spec_from_file_location("_all_mods_preparation_tool_error", ROOT / "tools/prepare_installer_package.py")
         tool = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(tool)
-        for chosen in ('--food-only', '--bug-fixes-only'):
+        for chosen in ('--compiler', '--bug-fixes'):
+            extra = ['reviewed-zig'] if chosen == '--compiler' else []
             with (self.subTest(chosen=chosen),
-                  patch.object(sys, 'argv', ['prepare_installer_package.py', chosen, '--bug-fixes',
+                  patch.object(sys, 'argv', ['prepare_installer_package.py', '--bug-fixes-only', chosen, *extra,
                                '--source-game', 'original', '--copy-game', 'managed', '--output', 'prepared']),
                   redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error):
                 tool.main()

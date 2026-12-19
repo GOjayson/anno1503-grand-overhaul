@@ -88,14 +88,15 @@ switch modes. The two modes keep separate saves.
 | A custom single-player world | **World Settings**. Start an endless game and choose **Custom world**. |
 | LAN or direct Internet play on base maps | **Local-host multiplayer**. World Settings is optional for base maps. |
 | A new custom multiplayer map | **Local-host multiplayer** and **World Settings** on both PCs. The host chooses **Use this world** in the editor. The guest checks **Join a World Settings map**. |
-| Tiered diets and the household Food bar | **Food overhaul** with **0.6**. Start a **new endless world**. Leave Food unchecked for the original economy. |
+| Tiered diets and the household Food bar | **Food overhaul**. Start a **new endless world**. Leave Food unchecked for the original economy. |
 | Themed homes and decorations | **Culture Buildings**. Open **Ornaments → Cultural Buildings** in the game. Keep a compatible installation for these saves. |
 | Quest and sound corrections | **Bug Fixes**. With Food 0.6 this also includes the city statistics fix. |
 
 Food 0.6, Culture Buildings and Bug Fixes can each be installed alone or
-combined with the other choices. The packaged installer uses Food 0.6
-whenever Food is selected. Food 0.5 remains a source development option
-and cannot be combined with Culture Buildings or Local-host multiplayer.
+combined with the other choices. Both Windows Setup and the source installer
+automatically use the latest supported Food version, currently 0.6, whenever
+**Food overhaul** is selected. This also applies when you load a saved
+feature profile. Keep older saves with their matching installation.
 Source Setup can prepare files, but launching multiplayer requires the
 worker retained by Windows Setup.
 
@@ -145,14 +146,14 @@ the separate beta.2 and beta.3 installer checks.
 
 `INSTALLER.cmd` opens the Windows installer. `FEATURE_SELECTOR.cmd` and
 `python -m anno1503_overhaul gui` open the same interface. Python 3.10 or newer
-and Tk support are required when running from source. World Settings preparation
-also needs the reviewed Zig 0.16.0 compiler. The beta bundle supplies these
+and Tk support are required when running from source. Food and World Settings
+preparation also need the reviewed Zig 0.16.0 compiler. The beta bundle supplies these
 tools. World Settings activation requires 64-bit Python and the inspected AMD64
 History Edition game build.
 
 ## Choose features and folders
 
-Select any combination of World Settings, Food overhaul 0.6, Bug Fixes,
+Select any combination of World Settings, Food overhaul, Bug Fixes,
 Culture Buildings and Local-host multiplayer. Leaving Food unchecked keeps
 the stock food economy. Better AI and Knowledge overhaul remain research
 modules.
@@ -182,9 +183,11 @@ profile. See [the issue list and audio experiment](BUGFIX_RESEARCH.md).
 
 Food 0.6 requires a new endless world. Follow the
 [Food installation and save rules](FOOD_OVERHAUL.md#installation-and-saves).
+For command-line checks and installations, use `--food-only` for Food
+or `--food-world` for Food with World Settings. Older scripts using
+`--food06` or `--food06-world` select the same features.
 The installer checks selected Bug Fixes assets at installation and launch
-and includes them in the same restoration journal. The preserved Food 0.5
-and World Settings development profile cannot include Bug Fixes.
+and includes them in the same restoration journal.
 
 Choose the installed game as **Original game folder**. Choose a new, separate
 **Modded copy folder** outside that installation. Inside this repository, game
@@ -198,11 +201,12 @@ points to a local baseline store with complete `food_overhaul`,
 `world_settings` and `launcher` packages. The initial migration preserved that
 store under `.local/baselines/`. Food-only preparation uses reviewed public
 source and authored artwork and does not require the private World payloads.
-Historical expanded-menu builds require a separately built, pinned runtime profile under
-ignored `.local/runtime-profiles/options-world-only-<fingerprint>/` or
-`options-food-world-<fingerprint>/`, matching the Food selection. Historical
-runtime profiles remain preserved. Native build and local input requirements
-are described below.
+When using this store for World Settings, preparation requires a reviewed
+runtime under `.local/runtime-profiles/`. The folder name is
+`options-world-only-<fingerprint>/` for World Settings alone and
+`options-food06-world-<fingerprint>/` with Food. The older
+`options-food-world-<fingerprint>/` runtime belongs to the preserved Food
+0.5 profile.
 
 Click **Check installation** first. This validates feature dependencies, local
 mod inputs, game fingerprints and original-file recovery inputs and prepares a
@@ -264,10 +268,8 @@ The startup path depends on the selected features.
 - With **Local-host multiplayer and World Settings**, Setup checks the chosen
   food economy and Culture Buildings selection before activating World
   Settings for both modes in the same game copy.
-- With **preserved Food 0.5 and World Settings**, the combined runtime keeps the existing exact
-  Food 0.5 source-installation and combined-copy compatibility contract. Its
-  working Food changes remain intact, and the historical runtime is preserved
-  separately.
+- Existing **Food 0.5 and World Settings** copies still require the exact
+  original Food 0.5 source files, combined copy and historical runtime.
 
 **Start Anno** uses normal Ubisoft authentication and the
 explicitly selected profile. For World-only, a verified fresh normal client
@@ -419,14 +421,15 @@ reparse paths are rejected; only bounded diagnostic session/log locations are
 mutable. The public source-only World specification and preserved baseline
 packages remain unchanged.
 
-Local preparation can also be invoked explicitly:
+For local preparation with development files, use the commands for your
+chosen features. The combined command requires the reviewed
+[Food 0.6 + World Settings runtime](FOOD_WORLD_VALIDATION.md).
 
 ```console
 python tools/prepare_installer_package.py --food-only --source-game "PATH_TO_GAME" --copy-game "PATH_TO_COPY" --output .local/installer-packages/food
 python tools/build_world_options_runtime.py --profile world-only --game "PATH_TO_VERIFIED_STOCK_COPY" --publish
-python tools/build_world_options_runtime.py --profile food-world --game "PATH_TO_SUPPORTED_FOOD_SOURCE" --publish
 python tools/prepare_installer_package.py --world-only --baselines .local/baselines --source-game "PATH_TO_GAME" --copy-game "PATH_TO_COPY" --output .local/installer-packages/world-only
-python tools/prepare_installer_package.py --baselines .local/baselines --source-game "PATH_TO_FOOD_SOURCE" --copy-game "PATH_TO_COPY" --output .local/installer-packages/combined
+python tools/prepare_installer_package.py --food-world --baselines .local/baselines --source-game "PATH_TO_GAME" --copy-game "PATH_TO_COPY" --output .local/installer-packages/combined
 ```
 
 These commands prepare mod inputs; they do not install or launch the game.

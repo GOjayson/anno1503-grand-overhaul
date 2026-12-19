@@ -108,6 +108,40 @@ class SelectorLayout(unittest.TestCase):
                 for caption in ACTIONS:
                     self.assert_visible(buttons[caption], root)
 
+    def test_source_and_packaged_setup_use_current_food_without_a_version_picker(self):
+        def result(source, target, profile, **options):
+            return dict(profile=profile, copy_root=str(target), package_root='prepared',
+                        creates_copy=False, food_version=options.get('food_version'))
+
+        for packaged in (False, True):
+            with (self.subTest(packaged=packaged), patch.object(sys, 'frozen', packaged, create=True),
+                  self.setup_window(1024, 768, 1) as (root, buttons, _, summary),
+                  patch.object(installer, 'check_install', side_effect=result) as check,
+                  patch.object(installer, 'install', side_effect=result) as install,
+                  patch.object(installer, 'create_world_shortcut', return_value={'path': 'shortcut'})):
+                food = next(w for w in descendants(root)
+                            if w.winfo_class() == 'TCheckbutton' and w.cget('text') == 'Food overhaul')
+                self.assertFalse(food.instate(['selected']))
+                for enabled in (True, False):
+                    food.invoke()
+                    root.update()
+                    self.assertEqual(food.instate(['selected']), enabled)
+                    self.assertFalse(any(w.winfo_class() in ('TCombobox', 'TRadiobutton')
+                                         for w in descendants(food.master)))
+                    for caption, api in zip(ACTIONS[:2], (check, install)):
+                        self.assertFalse(buttons[caption].instate(['disabled']))
+                        buttons[caption].invoke()
+                        deadline = time.monotonic() + 3
+                        while buttons[ACTIONS[0]].instate(['disabled']) and time.monotonic() < deadline:
+                            root.update()
+                            time.sleep(0.01)
+                        self.assertFalse(buttons[ACTIONS[0]].instate(['disabled']), summary.get('1.0', 'end'))
+                        api.assert_called_once()
+                        self.assertEqual(api.call_args.args[2]['features']['food_overhaul'], enabled)
+                        self.assertEqual(api.call_args.kwargs['food_version'],
+                                         installer.FOOD06_VERSION if enabled else None)
+                        api.reset_mock()
+
     def test_long_error_scrolls_independently_of_the_actions(self):
         message = 'Unexpected objective markup\n' + 'Long file path ' * 60
         with (self.setup_window(800, 520, 2) as (root, buttons, _, summary),

@@ -126,7 +126,7 @@ def default_catalog() -> FeatureCatalog:
         Feature(
             id="food_overhaul",
             name="Food overhaul",
-            description="Tier-specific food needs and an informative household Food bar, with a preserved Food 0.5 option.",
+            description="Food 0.6 adds tier-specific diets and a household Food bar. Start a new endless world. Keep older saves with their original game copy.",
             status="experimental",
             priority="priority",
             default_enabled=False,

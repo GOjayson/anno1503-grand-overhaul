@@ -71,8 +71,9 @@ def verify_food06_installation(copy_game) -> dict:
     if (marker["phase"] != "installed" or not record or record["status"] != "installed"
             or record.get("food_version") != VERSION
             or not isinstance(features, dict) or features.get("food_overhaul") is not True
-            or features.get("world_settings") is not False):
-        raise FoodLaunchError("Install the explicit Food 0.6 Food-only profile on this managed copy before starting it.")
+            or features.get("world_settings") is not False
+            or (features.get("culture_buildings") and "alcohol_version" not in record)):
+        raise FoodLaunchError("This launcher requires a Food 0.6 copy or a Tavern copy with optional Culture Buildings.")
     if any(not isinstance(record.get(name), str) for name in ("source_root", "package_root", "package_manifest_sha256")):
         raise FoodLaunchError("The installed Food package binding is incomplete.")
     source = checked_path(Path(marker["source_root"]))
@@ -100,7 +101,15 @@ def verify_food06_installation(copy_game) -> dict:
             or city_statistics_guard and features.get("bug_fixes") is not True):
         raise FoodLaunchError("The Food package and installation have different city statistics guard selections.")
     journal = installer._verify_journal(root)
-    _verify_locale_files(root, package, metadata, journal)
+    if "alcohol_version" in record:
+        from .alcohol import verify_installation
+        try:
+            drinks = verify_installation(source, root, record, journal)
+        except ValueError as exc:
+            raise FoodLaunchError(str(exc)) from exc
+    else:
+        drinks = None
+        _verify_locale_files(root, package, metadata, journal)
     installer._verify_food06_bug_fixes(root, record, journal)
 
     raw = common._require_sha(common._read(package / "food", "food_patch.json"),
@@ -113,11 +122,15 @@ def verify_food06_installation(copy_game) -> dict:
     source_profile, current = verified_ubisoft_native(source, food)
     expected_copy = {entry["name"]: entry["after_sha256"] for entry in food["native_modules"]}
     expected_copy.update({"View.dll": metadata["view_sha256"], "AnnoWelt.dll": metadata["welt_sha256"]})
+    residents = FOOD06_BGRUPPEN_SHA256
+    if drinks:
+        expected_copy.update({name: drinks[name] for name in ("AnnoGame.dll", "View.dll", "AnnoWelt.dll")})
+        residents = drinks["Data/BGruppen.dat"]
     expected_copy["AnnoScene.dll"] = STOCK_SHA256["AnnoScene.dll"]
     for name, digest in expected_copy.items():
         if file_sha(safe_child(root, name, exists=True)) != digest:
             raise FoodLaunchError("The selected Food 0.6 native profile differs: " + name)
-    if file_sha(safe_child(root, "Data/BGruppen.dat", exists=True)) != FOOD06_BGRUPPEN_SHA256:
+    if file_sha(safe_child(root, "Data/BGruppen.dat", exists=True)) != residents:
         raise FoodLaunchError("The selected Food copy does not have its reviewed 0.6 tier diets.")
 
     return dict(source_root=source, copy_root=root, package_root=package,

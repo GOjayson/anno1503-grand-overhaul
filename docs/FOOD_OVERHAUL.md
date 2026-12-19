@@ -1,7 +1,8 @@
 # Food overhaul
 
-Select **Food overhaul** in Windows Setup for Food 0.6 and **start a new
-endless world**. Leaving Food unchecked keeps the standard food economy.
+Select **Food overhaul** and **start a new endless world**. Setup automatically
+installs the latest supported version, currently Food 0.6. Leaving Food
+unchecked keeps the standard food economy.
 Each household's food supply affects growth, population loss and promotion.
 You can combine Food with World Settings, Bug Fixes, Culture Buildings
 and Local-host multiplayer.
@@ -18,7 +19,8 @@ The original game's producers contribute to one shared Food good. The Food
 overhaul separates their output into Fish, Potatoes, Game meat, Bread and
 Butcher's meat. Existing production chains, inputs, timings and building costs
 remain unchanged. The hunting lodge keeps its hides output, and the small farm
-keeps alcohol production.
+keeps alcohol production. Developers can test the
+[three-drink experiment](#three-drink-experiment) from the command line.
 
 Food 0.6 uses these shares of each tier's original total food requirement:
 
@@ -99,6 +101,189 @@ consumption continue to use the individual goods.
 Original game artwork is reconstructed from the player's supported files at
 preparation time; it is not added to this public repository.
 
+## Three-drink experiment
+
+Standard Food installations keep the original single alcohol good. To test
+Vodka, Beer and Rum with both [Culture Buildings](CULTURE_BUILDINGS.md)
+menus, close Anno and open PowerShell in the source checkout. Replace the
+two paths with your original game folder and a new, separate copy folder.
+Use Python with Pillow installed for the Culture menu artwork.
+
+```powershell
+$env:PYTHONPATH = 'src'
+$source = 'PATH_TO_GAME'
+$copy = 'PATH_TO_NEW_COPY'
+python -B -m anno1503_overhaul.alcohol --source $source --copy $copy --culture-buildings --install
+python -B -m anno1503_overhaul.food_launch --copy $copy
+```
+
+Omit `--culture-buildings` to test just Food and the three drinks. To check
+the game files without installing, omit `--install` and skip the launch
+command. Start a **new endless world** and keep saves with the copy that
+created them.
+
+| Drink | Production chain | Availability |
+| --- | --- | --- |
+| Vodka | Potatoes grown at the small farm | The farm is available from the start. The small Tavern unlocks at 80 Pioneers. |
+| Beer | Hop farm → Brewery | 360 Settlers |
+| Rum | Sugarcane plantation → Distillery | 200 Citizens |
+
+Plant potato fields around the small farm. Each harvest now supplies both
+**Potatoes** for food and **Vodka** for the Tavern. The farm uses its own
+harvest and leaves warehouse potatoes alone. Grass and empty land no
+longer produce food. The farm can finish processing crops already on hand.
+Each product keeps its own processing speed, storage and on/off switch.
+If the Vodka store fills up, the farm can keep making food and vice versa.
+The functional Pirate farm works the same way.
+
+Both Tavern sizes show **Vodka**, **Beer** and **Rum** separately. The
+number under each icon is the stock inside that Tavern in whole tonnes.
+A full warehouse alone cannot serve a house.
+
+The native porter has one cargo slot. He collects up to **20 t of one
+drink per trip**, rotating among unlocked drinks that need replenishing.
+Each Tavern can store **20 t per drink**. The warehouse or market loses
+stock at pickup. The Tavern gains it when the porter gets home. The game
+does not restore this worker on reload, so a save credits a collected
+load to its destination. Saving does not change the live stock.
+
+Houses still receive one Tavern service. The following purchases cover
+100 units of service, with the original prices and modifiers per unit.
+
+| Household | Vodka | Other drinks | What happens when a drink is missing |
+| --- | ---: | --- | --- |
+| Pioneers | 100 | — | Vodka is required. |
+| Settlers | 80 | 20 Beer | Without Beer they buy 80 Vodka and can still upgrade. |
+| Citizens | 20 | 80 Beer or Rum | Beer is optional until 200 Citizens. Once the Distillery unlocks, Vodka alone covers only 20% of demand. |
+| Merchants | 20 | 40 Beer and 40 Rum | Either mid-tier drink with Vodka keeps them happy. The other drink adds up to 40 units of sales. |
+
+Once the Distillery unlocks, Citizens buy whatever share a Tavern can
+supply. They can collect Vodka at one Tavern and Beer or Rum at another.
+They use the more plentiful of Beer and Rum first and can finish an order
+with the other. Together those two drinks cover up to 80% of demand. If
+both run out, Citizens still buy Vodka. As earlier deliveries wear off,
+the household becomes unhappy and cannot upgrade on Vodka alone.
+
+The Tavern skips unavailable optional shares and never replaces them with
+more Vodka. Each Tavern tracks rounding for small orders separately by
+household tier. Aristocrats still require Wine.
+
+### Reading the house panel
+
+In dev.7.4, an occupied house shows **Tavern** in the same right-hand column
+as **Food** once the Tavern unlocks. Its percentage stays visible under
+the icon. Hover over the number for advice on which drinks to supply.
+
+The last row of goods sits above the gold divider. Pioneers see Vodka,
+Settlers see Vodka and Beer, and Citizens and Merchants see all three
+drinks. Hover over a drink to see how much of its share the household
+has received. The remaining building icons sit below the divider.
+
+The Tavern total uses the percentages on the drink icons. Missing an
+optional drink does not reduce the total.
+
+| Household | How the Tavern percentage is calculated |
+| --- | --- |
+| Pioneers, Settlers and Citizens before the Distillery unlocks | Use the Vodka bar. |
+| Citizens after the Distillery unlocks | Count 20% of the Vodka bar and 80% of the combined Beer and Rum bars. Cap the combined Beer and Rum bars at 100%. |
+| Merchants | Count 20% of the Vodka bar and 80% of whichever bar is higher, Beer or Rum. |
+
+For example, a Citizen house after the unlock with **72% Vodka**,
+**73% Beer** and **0% Rum** shows **73% Tavern** after rounding.
+With full Vodka alone it shows **20% Tavern**. With full Vodka and 50%
+each of Beer and Rum it shows **100% Tavern**.
+
+Only a shopper returning home fills the drink bars. A drink can stay in
+colour while earlier deliveries last or a nearby Tavern has stock. Grey
+means the drink is locked or there is neither a remaining delivery nor
+nearby stock. The stock check does not test road access.
+
+Existing Tavern saves can carry service from before dev.5 without a
+recorded drink mix. That portion contributes nothing to the displayed
+total. If no deliveries are recorded yet, the Tavern bar reads **0%**
+and individual tooltips show **No delivery history**. New deliveries
+start counting as soon as the shopper returns. The change leaves the
+save format and the household's existing service intact. That older
+service can still affect happiness and delay shopping while it wears off.
+
+### Test with Culture Buildings
+
+Open **Ornaments → Cultural Buildings → Functional → Pirate**. Place the
+small farm on empty ground and confirm neither product accumulates. Plant
+potatoes and check for both goods after the first harvest. At 80 Pioneers, place
+the Pirate Tavern within reach of houses. It uses the same drink rules
+as the standard Tavern. The **Decorative** versions provide scenery only.
+
+Watch each Tavern count rise when a porter returns. Compare the changes
+to the city inventory. After 200 Citizens, try these checks and allow
+earlier deliveries to wear off between trials.
+
+1. Supply only Vodka. Check that shoppers still visit, Vodka stock falls
+   and combined fulfilment settles near 20%. Citizens should become unhappy.
+2. Supply Beer or Rum alone. Check that shoppers buy it and the matching
+   bar fills. Try the other drink and check that the correct stock falls.
+3. Offer Vodka at one reachable Tavern and Beer or Rum at another.
+   Check that the house can recover full service. Save and reload, then
+   compare the individual bars with the percentage under the Tavern icon.
+   Check that hovering over the icon gives the same total.
+4. For Merchants, compare 60 units sold with one of Beer or Rum to 100
+   with both, for the same 100 units of service.
+
+### Development checks
+
+The source build uses the same compiler and supported History Edition
+files as Food 0.6. Run `python -B -m unittest discover -s tests -p "test_alcohol*.py"`
+to check the experiment. Native execution and installation checks require
+local copies of the game files. Set `ANNO_TEST_TAVERN_INSTALL=1` to include
+temporary installation and restoration checks with and without Culture
+Buildings. The combined build requires Pillow to prepare the menu artwork.
+To check the artwork independently, set `ANNO_ALCOHOL_CULTURE_ART` to a
+Food 0.6 copy with both Culture menus and the original single alcohol good.
+
+The farm tests run the game's field search, harvest, return, production
+and save routines in memory. They simulate available fields, worker hiring
+and city notifications. They check that grass supplies neither product,
+that one harvest feeds both products, and that each stops when its stored
+crop runs out. The tests also cover the NPC farm that uses sugarcane.
+
+The artwork checks compare the 50×50 and 39×39 inventory icons, their
+muted variants and the original frame edges. Only the drink foregrounds
+are supplied by the mod. Setup uses the game copy's palettes and backgrounds.
+
+The porter tests exercise dispatch, selection of a reachable warehouse or
+market, pickup, return and saves before and after unloading. A simulated
+map supplies the route. The house checks exercise shopper selection,
+partial purchases, stock and income, delivery, the Citizen growth and
+promotion checks, saved drink shares and the native tooltip handler.
+The loader tests replay Citizen records with missing, partial and full
+delivery histories through the panel with and without Culture Buildings.
+The first-selection tests start with an unpopulated service grid, then
+check the original Tavern icon and its tooltip as the grid fills.
+Other tests cover the three local stock counters, panel layout, Culture
+menu navigation and restoration.
+
+The original dev.7 and dev.7.1 builds could crash when opening a house.
+Dev.7.2 reused the game's own Tavern icon and tooltip. Two Citizen houses
+opened in a live check with Culture Buildings, but switching houses could
+leave the mug blank. Dev.7.3 extends the area Anno redraws to include
+the relocated icon. The grid tests check both the drawing area and the
+mouse target across repeated selections. In a repeat of the live check
+on dev.7.3, both houses opened and kept the mug and percentage visible.
+
+After a crash report on a newly built Pioneer house, dev.7.4 switched
+unused drink bars off through the game's visibility controls. A Pioneer
+house draws Vodka alone. Selecting a Citizen house restores Beer and Rum.
+The native drawing tests replay these changes with the initial five
+Pioneers, empty houses and locked services. They check which icons request
+textures and whether hidden drinks can still trigger a tooltip.
+In a live test with Culture Buildings, a newly placed Pioneer house opened
+with three residents, only Vodka in the drinks row and 0% Tavern. Switching
+to a Citizen house restored all three drinks. Reselecting the Pioneer
+restored the single drink without a crash. The first live click occurred
+several seconds after placement.
+This check covered an existing Citizen settlement with Culture Buildings.
+It did not cover a full playthrough, AI planning or long-term balance.
+
 ## Installation and saves
 
 Use the Windows release installer on a separate managed game copy. Select
@@ -119,7 +304,7 @@ Ubisoft client. The Windows ZIP includes Python and the reviewed offline
 compiler. Food-only and Food + World preparation reconstruct the reviewed
 outputs from supported original game files and the mod source. Neither needs
 the private development baseline store. Source contributors must supply the
-reviewed compiler; Advanced also retains the earlier development recipes.
+reviewed compiler.
 Missing or changed inputs are refused.
 
 When Food is enabled, the starting cargo option labelled **Fish (tons)** loads
@@ -127,10 +312,9 @@ Fish. It does not load a combined Food good or a mixture of the five foods.
 The nearby-resource guarantee retains its existing scope; it does not guarantee
 the complete five-food diet.
 
-The earlier World Settings-only ZIP and preserved Food 0.5 recipes remain
-available. The 0.10.0-beta.1 ZIP introduced Food 0.6 with its own native
-fingerprints and validation. Leave Food unchecked to keep the stock food
-economy with World Settings.
+The 0.10.0-beta.1 ZIP introduced Food 0.6 with its own native fingerprints
+and validation. Leave Food unchecked to keep the stock food economy with
+World Settings.
 
 **Start a new world.** Food 0.6 removes zero-share needs, which changes the
 ordering of per-house need buffers. It does not migrate vanilla or Food 0.5
@@ -141,14 +325,12 @@ Start a new world for the combined profile even if you already have Food-only
 0.6 saves. Loading saves across those profiles has not been accepted.
 
 Close Anno and use **Restore original game** before changing the installed
-feature set or Food version. Restoration uses the managed copy's checked
+feature set. Restoration uses the managed copy's checked
 original files and retained backup journal. Existing saves, older backup
 generations and the original Ubisoft installation are preserved.
 
-Food 0.5 remains available through its preserved recipe, including its separate
-legacy combined World Settings development profile. Selecting Food 0.6 with
-World Settings selects the new combined profile; neither version's fingerprints
-are accepted as the other's.
+The source retains the Food 0.5 recipes for historical verification.
+New installations with World Settings and Food use the Food 0.6 combined profile.
 Read [installer details](INSTALLER.md) for the common copy and restoration
 rules.
 
