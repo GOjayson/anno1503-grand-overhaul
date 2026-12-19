@@ -5,6 +5,7 @@ Only the AMD64 instruction checks require Unicorn.
 """
 
 import os
+from dataclasses import replace
 from pathlib import Path
 from struct import iter_unpack, pack, unpack
 import sys
@@ -113,7 +114,7 @@ class NativeOrnamentsTests(unittest.TestCase):
             for archive in compose.ARCHIVES:
                 with self.subTest(food=food, archive=archive):
                     definitions = read_entries(root / archive)
-                    for ident in self.selector.routes:
+                    for ident in {*self.selector.navigation_ids, cm.PREVIOUS_ID, cm.NEXT_ID}:
                         fields = entry_fields(definitions[ident])
                         self.assertEqual(fields[b"INFRAMIN"], b"INFRA_EVER\0")
                         self.assertIn(fields[b"PRODTYPE"], (b"PIONIER\0", b"SIEDLER\0", b"BUERGER\0"))
@@ -150,60 +151,101 @@ class NativeOrnamentsTests(unittest.TestCase):
     def test_open_every_page_and_return_to_the_correct_native_grid(self):
         for food, _, source in hosts():
             image = PE(compose.derive_view(source, food_overhaul=food))
-            vm, X = mapped_view(image)
-            state = BASE + image.sections[-1]["rva"]
-            vm.mem_write(VIEW, pack("<Q", BASE + cm.ORNAMENTS_VTABLE))
-            # Only the three UI callbacks are stubbed. Execute capture, click,
-            # deferred rebuild and mode selection in the same patched image.
-            widget = VIEW + 0x3000
-            vm.mem_write(VIEW + 0x750, pack("<Q", widget))
-            vm.mem_write(widget, pack("<Q", widget))
-            vm.mem_write(widget + 0x140, pack("<Q", widget + 0x200))
-            for callback in (widget + 0x200, BASE + cm.CLEAR_GRID, BASE + cm.REBUILD_GRID):
-                vm.mem_write(callback, b"\xc3")
+            self.replay_menu(food, source, image, self.selector)
 
-            def execute(site, end):
-                vm.emu_start(BASE + site[0], BASE + end, count=200)
-                self.assertEqual(vm.reg_read(X.UC_X86_REG_RIP), BASE + end)
+    def test_paginated_modes_and_context_specific_navigation(self):
+        first, second, *_ = full_cultures.categories()
+        prototype = first.buildings[0]
+        # The emulation checks routing and selection without placing the
+        # synthetic buildings.
+        items = tuple(replace(prototype, ident=2910 + i, alternate_ids=()) for i in range(61))
+        functional = tuple(replace(prototype, ident=3100 + i, alternate_ids=()) for i in range(61))
+        selector = cm._selector((replace(first, buildings=items, functional=functional), second))
+        for food, _, source in hosts():
+            image = PE(cm._build_view(source, selector.grids, selector=selector))
+            self.replay_menu(food, source, image, selector)
 
-            def click(ident, page=None):
-                vm.reg_write(X.UC_X86_REG_RBX, VIEW)
-                vm.reg_write(X.UC_X86_REG_RDI, 1)
-                vm.mem_write(STACK + 0x38, pack("<I", ident))
-                if page is None:
-                    execute(cm.CLICK, resume(cm.CLICK))  # Ordinary construction.
-                    return
-                execute(cm.CLICK, cm.EXIT_CLICK)
-                self.assertEqual(unpack("<i", vm.mem_read(state + 20, 4))[0], page)
-                execute(cm.FLUSH, resume(cm.FLUSH))
-                self.assertEqual(unpack("<ii", vm.mem_read(state + 16, 8)), (page, -1))
-                if page:
-                    grid = self.selector.grids[page - 1]
-                    address = self.select(vm, X, flags, len(grid.cells), grid.art, grid.tooltip)
-                    expected = b"".join(pack("<II", cell.ident, 0) for cell in grid.cells)
-                    self.assertEqual(vm.mem_read(address, len(expected)), expected)
+    def replay_menu(self, food, source, image, selector):
+        vm, X = mapped_view(image)
+        state = BASE + image.sections[-1]["rva"]
+        vm.mem_write(VIEW, pack("<Q", BASE + cm.ORNAMENTS_VTABLE))
+        # Only the three UI callbacks are stubbed. Execute capture, click,
+        # deferred rebuild and mode selection in the same patched image.
+        widget = VIEW + 0x3000
+        vm.mem_write(VIEW + 0x750, pack("<Q", widget))
+        vm.mem_write(widget, pack("<Q", widget))
+        vm.mem_write(widget + 0x140, pack("<Q", widget + 0x200))
+        for callback in (widget + 0x200, BASE + cm.CLEAR_GRID, BASE + cm.REBUILD_GRID):
+            vm.mem_write(callback, b"\xc3")
 
-            for flags, table, count, slot, _ in GRIDS:
-                with self.subTest(food=food, flags=flags):
-                    vm.reg_write(X.UC_X86_REG_RBX, VIEW + 0x8000 + flags * 8)
-                    execute(cm.CAPTURE, resume(cm.CAPTURE))
-                    self.assertEqual(unpack("<ii", vm.mem_read(state + 16, 8)), (0, -1))
-                    expected = bytearray(PE(source).read(table, count * 8))
-                    expected[slot * 8:slot * 8 + 4] = pack("<I", cm.SELECTOR_ID)
-                    self.assertEqual(image.read(table, count * 8), expected)
-                    for ident, _ in iter_unpack("<II", expected):
-                        if ident not in (1, cm.SELECTOR_ID):
-                            click(ident)
-                    click(cm.SELECTOR_ID, 1)
-                    index = self.selector.grids[0]
-                    for page, link in enumerate(index.cells[:-1], 2):
+        def execute(site, end):
+            vm.emu_start(BASE + site[0], BASE + end, count=200)
+            self.assertEqual(vm.reg_read(X.UC_X86_REG_RIP), BASE + end)
+
+        def click(ident, page=None, *, right=False, view=VIEW):
+            vm.reg_write(X.UC_X86_REG_RBX, view)
+            vm.reg_write(X.UC_X86_REG_RDI, 2 if right else 1)
+            vm.mem_write(STACK + 0x38, pack("<I", ident))
+            if page is None:
+                execute(cm.CLICK, resume(cm.CLICK))  # Ordinary construction.
+                self.assertEqual(unpack("<i", vm.mem_read(state + 20, 4))[0], -1)
+                return
+            execute(cm.CLICK, cm.EXIT_CLICK)
+            if right:
+                self.assertEqual(unpack("<i", vm.mem_read(state + 20, 4))[0], -1)
+                return
+            self.assertEqual(unpack("<i", vm.mem_read(state + 20, 4))[0], page)
+            execute(cm.FLUSH, resume(cm.FLUSH))
+            self.assertEqual(unpack("<ii", vm.mem_read(state + 16, 8)), (page, -1))
+            if page:
+                grid = selector.grids[page - 1]
+                address = self.select(vm, X, flags, len(grid.cells), grid.art, grid.tooltip)
+                expected = b"".join(pack("<II", cell.ident, 0) for cell in grid.cells)
+                self.assertEqual(vm.mem_read(address, len(expected)), expected)
+
+        for flags, table, count, slot, _ in GRIDS:
+            with self.subTest(food=food, flags=flags):
+                vm.reg_write(X.UC_X86_REG_RBX, VIEW + 0x8000 + flags * 8)
+                execute(cm.CAPTURE, resume(cm.CAPTURE))
+                self.assertEqual(unpack("<ii", vm.mem_read(state + 16, 8)), (0, -1))
+                expected = bytearray(PE(source).read(table, count * 8))
+                expected[slot * 8:slot * 8 + 4] = pack("<I", cm.SELECTOR_ID)
+                self.assertEqual(image.read(table, count * 8), expected)
+                for ident, _ in iter_unpack("<II", expected):
+                    if ident not in (1, cm.SELECTOR_ID):
+                        click(ident)
+                click(cm.SELECTOR_ID, view=VIEW + 0x4000)
+                click(cm.DECORATIVE_ID)
+                click(cm.SELECTOR_ID, 1)
+                modes = selector.grids[0]
+                for mode in modes.cells[:-1]:
+                    index_page = selector.routes[(1, mode.ident)]
+                    click(mode.ident, index_page, right=True)
+                    click(mode.ident, index_page)
+                    index = selector.grids[index_page - 1]
+                    click(cm.ORNAMENTS_ID)  # Back to native Ornaments is absent on a culture index.
+                    for link in index.cells[:-1]:
+                        page = selector.routes[(index_page, link.ident)]
                         click(link.ident, page)
-                        for cell in self.selector.grids[page - 1].cells[:-1]:
-                            click(cell.ident)
-                        click(cm.SELECTOR_ID, 1)
-                    click(cm.ORNAMENTS_ID, 0)
-                    suffix = "_ADDON" if flags else ""
-                    address = self.select(vm, X, flags, count, "THUMBNAILZIERDE" + suffix,
-                                          "TOOLTIP:BAUMENU_WIGWAMS" + suffix)
-                    self.assertEqual(address, BASE + table)
-                    click(cm.SELECTOR_ID, 1)  # The next world must start on its own native grid.
+                        visited = []
+                        while True:
+                            visited.append(page)
+                            grid = selector.grids[page - 1]
+                            for cell in grid.cells:
+                                if (page, cell.ident) not in selector.routes:
+                                    click(cell.ident)
+                            if (page, cm.NEXT_ID) not in selector.routes:
+                                break
+                            next_page = selector.routes[(page, cm.NEXT_ID)]
+                            click(cm.NEXT_ID, next_page)
+                            page = next_page
+                        for previous_page in reversed(visited[:-1]):
+                            click(cm.PREVIOUS_ID, previous_page)
+                        click(cm.SELECTOR_ID, index_page)
+                    click(cm.SELECTOR_ID, 1)
+                click(cm.ORNAMENTS_ID, 0)
+                suffix = "_ADDON" if flags else ""
+                address = self.select(vm, X, flags, count, "THUMBNAILZIERDE" + suffix,
+                                      "TOOLTIP:BAUMENU_WIGWAMS" + suffix)
+                self.assertEqual(address, BASE + table)
+                click(cm.SELECTOR_ID, 1)  # The next world must start on its own native grid.

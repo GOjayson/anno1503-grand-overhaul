@@ -25,15 +25,15 @@ _VISIBILITY = "developer/source/engine_resume/ai_loader/visibility_native_pins.h
 _RUNTIMES = {
     "stock": (
         "ee6a4872bb891e6fbea6600402d555b34f3ad7b0650625381068cd4c6088f3ac",
-        "aad864c29dac41e819c1b20ecfaa4327f9d761bbd72e04837eaaca6fea78e26e",
+        "d6eb2ce10774c87ff75f7894c166e285b9ace474a908afd9d217131227f5e215",
     ),
     "food": (
         "ae7168dda1341f6377cefab041d9798ff49598c14e23f0a8175728c2a20a0496",
-        "af98ab30f266e0aab6d3129959f49fdf1f87944b08f5fa737051d00fd0158acb",
+        "2e4456b8a0f4ddd95b45a2eba4af4bf6b53d7a89dd1824dd2b01cdf0d0a8970c",
     ),
     "food-city-statistics": (
         "685beda72f3dd267ffc168555aa137be81e6a2e9c5ebd192dbbe9c13b2debb77",
-        "55017f07f8757875679548b3ffc06e7418dc422154596e656d60430d4240fe88",
+        "0902bb549f90c9050d805cf0f4e4ec2547fdf0f7c90ca3cad1d22ab769827775",
     ),
 }
 
@@ -43,15 +43,15 @@ _RUNTIMES = {
 _HOSTS = {
     "stock": (
         "d817cbf4ad54e727a253fa75c9a0521da948d00a05f68fabfe68e1741b7b28c9",
-        "6d7c1bf7999a23d1b71ab2950cace2ca4974e85e4a6f83178881c03a6ab6af26",
+        "8a3956b3c05dc21e076653ef0f15b135e1b6b78268b4ed9f781b359f79b37fe5",
     ),
     "food": (
         "b756b3d5c3b91d57757c30eb0b2f7c557b89ad5f1e6232986d20080e60525d23",
-        "4f79aa5404863fdf43fdf3386fb255f209e5b92118b73fd1057c0323fed1bb32",
+        "41a902ca633d8426bba45f410653d17c7f12e80902fd26ecc3eec370de548dac",
     ),
     "food-city-statistics": (
         "7fae325cdcb4a95f71010f91d5545627e6fe81e8ab3b618f675a4cb592241499",
-        "d08386a47ab65ae91ab706e19bd8697e40d15e1070a570d4caf89415b22480b2",
+        "844b6358133f96a5a02a12cf7d54865ff710dcb74b0f405228bbe20e82926c0a",
     ),
 }
 
