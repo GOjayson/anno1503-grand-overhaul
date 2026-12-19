@@ -9,6 +9,7 @@ from struct import pack, unpack_from
 
 from .african import AFRICAN_ORNAMENT, AFRICAN_RESIDENCE, AFRICAN_TIER_ART, AFRICAN_TIER_SOURCES
 from .fountain import FOUNTAIN_ID, _entry_id, entry_fields, make_entry, read_entries
+from .functional import CHAPEL_IDS, EXTRA_JOBS, FUNCTIONAL, HIDDEN_LEVELS, functional_entry
 from .residence import APPEARANCE_FIELDS, RESIDENCE_ID, TIER_SOURCES, TIER_STEP, make_residences
 
 
@@ -281,6 +282,7 @@ OBJECT_IDS.update({3971: FOUNTAIN_ID, 3310: AFRICAN_ORNAMENT})
 # Adding another recipe cannot renumber an existing city.
 _WORK_BANK = (*range(2741, 2778), *range(2803, 2900), *range(2910, 3000))
 WORK_IDS = dict(zip(_SOURCE_ORDER, _WORK_BANK[:len(_SOURCE_ORDER)], strict=True))
+WORK_IDS.update(CHAPEL_IDS)
 ORNAMENT_TEMPLATES = (2552, 2564)
 DECORATION_PRICE = 5
 VISUAL_FIELDS = (b"HAEUSER", b"COLORS", b"WALKMASK", b"SHOTMASK", b"OWNMASK", b"VERSION2")
@@ -303,7 +305,6 @@ def _labels(value: str) -> dict[str, str]:
 def categories():
     """Return the ten ordered data-only menu categories and labels for all six languages."""
     from .culture_menu import CultureBuilding, CultureCategory
-    from .functional import EXTRA_JOBS, FUNCTIONAL, TRADE_UPGRADES
     from .roles import EXTRA_LABELS, panel_names, working_labels
 
     suffixes = _labels("decorative|Dekoration|decoratie|décoration|decorazione|decoración")
@@ -332,7 +333,7 @@ def categories():
             if source in FUNCTIONAL:
                 role = working_labels(source, FUNCTIONAL[source], labels)
                 working.append(CultureBuilding(WORK_IDS[source], panel_names(role), "industry",
-                                               TRADE_UPGRADES.get(source, ()), art_source=source, tooltips=role))
+                                               HIDDEN_LEVELS.get(source, ()), art_source=source, tooltips=role))
             # The mode name is also visible after placing a decoration and
             # selecting it in a town containing the working counterpart.
             for lang, suffix in suffixes.items():
@@ -449,7 +450,6 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
     The caller must verify the stock Pioneer/Aristocrat endpoint gates before applying
     the packed housing chain allocation to a playtest profile.
     """
-    from .functional import EXTRA_JOBS, FUNCTIONAL, TRADE_UPGRADES, functional_entry
 
     entries = read_entries(path)
     if _faction_digest(entries) != PINNED_INPUTS.get(path.name.lower()):
@@ -487,7 +487,7 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
             continue
         if source in FUNCTIONAL:
             new_entries.append(functional_entry(entries, source, WORK_IDS[source]))
-            for level, upgrade in enumerate(TRADE_UPGRADES.get(source, ()), 1):
+            for level, upgrade in enumerate(HIDDEN_LEVELS.get(source, ()), 1):
                 new_entries.append(functional_entry(entries, source, upgrade, level=level))
         ident = OBJECT_IDS[source]
         if not include_prototype and ident in original_pairs:

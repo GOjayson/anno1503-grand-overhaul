@@ -16,7 +16,7 @@ from .world_runtime_build import PE
 
 OUTPUT_SHA256 = {
     "AnnoGame.dll": "7b315417b0fd0bc21c79d06a9767b3314d25dc4a2074ef138c836b7480353328",
-    "View.dll": "cc7fabc0cc65443933a83a7bb3ad7ee859349223c9278db86b8ec4de052b74e3",
+    "View.dll": "4738b44c81469b276403af5cd1797a38be20d3a51ec3a18be95116b45ae4f86e",
 }
 OUTPUT_SIZES = {"AnnoGame.dll": 184832, "View.dll": 1066496}
 

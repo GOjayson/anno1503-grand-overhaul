@@ -27,7 +27,8 @@ class CultureTradeTests(unittest.TestCase):
         targets = catalogue.save_targets()
         for category in catalogue.categories():
             for item in category.functional[2:]:
-                self.assertEqual(item.alternate_ids, TRADE_UPGRADES.get(item.art_source, ()))
+                if FUNCTIONAL[item.art_source] != 1320:
+                    self.assertEqual(item.alternate_ids, TRADE_UPGRADES.get(item.art_source, ()))
                 for ident in item.alternate_ids:
                     self.assertEqual(targets[ident][0], targets[item.ident][0])
                     self.assertFalse(targets[ident][2])

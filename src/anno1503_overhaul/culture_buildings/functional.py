@@ -60,12 +60,24 @@ TRADE_UPGRADES = {
     3712: (1466, 1467), 3855: (1468, 1469), 3989: (1470, 1471),
 }
 
+# AnnoWelt looks up ID + 1 both when the chapel tool is selected in a
+# town with a church and when the town gains a church. Removing the last
+# church reverses this with ID - 1. Reserve both slots for each façade.
+# The prototype's Moorish and Bedouin IDs preceded a fort and a market.
+CHAPEL_IDS = {
+    3958: 2749, 3308: 2822, 3004: 2973, 3110: 2975,
+    3202: 2862, 3516: 2919, 3603: 2924, 3705: 2941,
+}
+HIDDEN_LEVELS = {**TRADE_UPGRADES, **{s: (i + 1,) for s, i in CHAPEL_IDS.items()}}
+
 
 def recipe_ids():
     recipes = set(FUNCTIONAL.values())
     recipes.update(template for source, template in EXTRA_JOBS.values() if source in FUNCTIONAL)
     if recipes.intersection((1301, 1302)):
         recipes.update((1303, 1304, 1305, 1306))
+    if 1320 in recipes:
+        recipes.add(1321)
     return recipes
 
 # The source (width, height) is the transpose of the player template. Shift
@@ -81,12 +93,12 @@ ANIMATED_BASES = {3516, 3603}
 # Food 0.6 alters a subset of the stock recipes. Both profiles keep their own
 # fingerprints, including separate Classic/Add-On archive texture references.
 INPUT_DIGESTS = {
-    "8ec8c43c1e6e1e84fc5c24690ad502e85a3573b1492bdc0d27178804cfc686d4",
-    "383b7ffca9b48db24af0c264cfd21bbe97ed894785c65775b4435f75f9f94a42",
-    "28e06826a2f417c57608181f8d619c13b712cb3196fc0a29bfbc9a1c06179297",
-    "40f344d5c9680f0bc3b501a554c34e201c13e13c48fe7254dadbb218244eba92",
-    "cca10afe52321035fbe7f2a5166711c48d68e1304eec41a62d7e8be4d48ae8bc",
-    "dcd4c2c91be3c2d50e118ef974cdb9e5a241ca50a40fd4a3f0636b085739ad03",
+    "f9aed089faefaa1d95655508194e351bd5d9c0cbe8439f9d7cea9455aa60c54f",
+    "c549cec86e3c73b3be3e85f2ad4f41c5955b77c236790a7642b713594978c9bc",
+    "9af49d57f8813f0734b785b50e73c35ccadea9d06b53c106c5ad1a721f2ad0a9",
+    "2abfd054778efff8a612ea9907dffc78c1dd3aa162155c47788ea7d1f37ea8ef",
+    "5c1c1714e56a25d2ca082c6440c14b7f3a90600cc8414ae58c389a686f0bd02b",
+    "68f94b00c9ffe083e9c85a161b3ffc30861450f742daceaf555222442c3235f3",
 }
 
 
@@ -225,9 +237,10 @@ def functional_entry(entries: dict[int, bytes], source: int, ident: int, *, leve
     if source not in FUNCTIONAL or ident in entries:
         raise ValueError("Unknown functional source or already occupied building ID")
     verify_functional_inputs(entries)
-    upgrades = TRADE_UPGRADES.get(source, ())
-    if not 0 <= level <= len(upgrades) or (level and upgrades[level - 1] != ident):
+    levels = HIDDEN_LEVELS.get(source, ())
+    if not 0 <= level <= len(levels) or (level and levels[level - 1] != ident):
         raise ValueError(f"Unknown cultural upgrade for {source}")
+    upgrades = TRADE_UPGRADES.get(source, ())
     if source in ICE_FISHING:
         from .ice_fishing import ice_entry
         return ice_entry(entries, source, ident)
@@ -235,6 +248,10 @@ def functional_entry(entries: dict[int, bytes], source: int, ident: int, *, leve
         expected_source, recipe = EXTRA_JOBS[ident]
         if level or source != expected_source:
             raise ValueError(f"Unexpected alternative job for {source}")
+    elif FUNCTIONAL[source] == 1320:
+        if source not in CHAPEL_IDS or ident != CHAPEL_IDS[source] + level:
+            raise ValueError(f"Invalid cultural chapel pair for {source}")
+        recipe = 1320 + level
     else:
         recipe = FUNCTIONAL[source] + level * 2
     template = entries[recipe]
@@ -245,7 +262,8 @@ def functional_entry(entries: dict[int, bytes], source: int, ident: int, *, leve
         raise ValueError(f"Unexpected functional building header {source}")
     if source in ROTATION_SHIFT and tuple(art[b"HEAD"][:2]) != tuple(reversed(head[:2])):
         raise ValueError(f"Unexpected transposed façade footprint {source}")
-    head[11] = 0  # Independent definition, without adjacent random variants.
+    if recipe != 1321:
+        head[11] = 0  # Keep the stock second chapel's variant index only.
     if upgrades:
         expected = recipe + 2 if level < 2 else 0
         if recipe not in range(1301, 1307) or unpack_from("<H", head, 42)[0] != expected:

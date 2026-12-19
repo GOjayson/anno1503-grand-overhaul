@@ -69,7 +69,7 @@ class CultureRegistryTests(unittest.TestCase):
                         self.assertNotIn(ident, seen)
                         seen.add(ident)
         self.assertEqual(set(targets), seen)
-        self.assertEqual(len(seen), 196 + 50 + len(FUNCTIONAL) + 32 + len(EXTRA_JOBS))
+        self.assertEqual(len(seen), 196 + 50 + len(FUNCTIONAL) + 32 + 8 + len(EXTRA_JOBS))
 
     def test_separate_save_ids_for_each_mode_and_legacy_ornaments(self):
         from anno1503_overhaul.culture_buildings.functional import FUNCTIONAL

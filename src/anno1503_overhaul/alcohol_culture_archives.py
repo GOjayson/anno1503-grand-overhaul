@@ -8,9 +8,9 @@ from .culture_buildings.reviewed import file_policy
 
 
 OUTPUT_SHA256 = {
-    "Anlagen.dat": "d162d3f6de6907f49e1c47658a99bb272e82ccf8a1a97f87a7100597983f33a3",
-    "Anlagen.classic": "922a4e909eee7bdd65c6021c119e02a2bd017b80be9593920c73a76339356b3f",
-    "Anlagen.addon": "5c16bcde545833848dff9dc66008e1f9a5d97192b95cb8aff7956826126b62ec",
+    "Anlagen.dat": "cfb63a9ad8b2ec5e4da6d141ab1be672fcaa95167aa77758621464c721b45282",
+    "Anlagen.classic": "6a1ba1f91e278426f77de554816fc160752d32d25580a9ce03fd706ff6b43b9b",
+    "Anlagen.addon": "644bfb3ea16d3a96fb1125e3eb54fdc15c3a391aa5456c103089762482ffcdcd",
 }
 _CULTURE = file_policy(True)
 OUTPUT_SIZES = {name: _CULTURE[name]["after_size"] for name in OUTPUT_SHA256}
