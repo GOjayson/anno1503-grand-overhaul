@@ -33,9 +33,8 @@ to read the action.
 
 - **Decorative** (flower) offers 196 designs for 5 coins each, with no
   materials, upkeep, residents, workers, goods, or service. Every housing
-  façade can be placed directly. Fishing huts, bridges, piers and ice
-  features in this mode are land ornaments. They do not route traffic,
-  provide access to water, or produce fish.
+  façade can be placed directly. Waterfront designs are scenery. They
+  do not found towns, provide storage, carry road traffic or produce fish.
 - **Functional** (hammer and gear) offers 20 residence choices and 49 other
   buildings. The player building behind each model determines the footprint,
   workers, materials, terrain, operating costs and unlocks. Ordinary population,
@@ -52,6 +51,32 @@ Pioneer residences cost 25 coins plus the standard building materials and
 can advance through Settlers, Citizens and Merchants. These upgrades use
 ordinary costs. The gold diamond marks the separate Aristocrat option,
 which costs 250 coins plus materials and requires the normal unlock.
+
+### Decorative waterfront
+
+The 32 waterfront designs keep their existing menu buttons and saved
+building IDs. Older inland decorations can stay where they are.
+
+- Place the six trading posts (African, Inuit, Moorish, Pirate, Polynesian
+  and Venetian) and the two fishing huts (Inuit and Venetian) across a
+  shoreline. Rotate the building so its back sits on level land and its
+  front extends over water. The decorative Inuit hut keeps its original
+  footprint, with its wooden landing running along the beach.
+- The eleven Venetian pier pieces include steps, mooring poles and squares.
+  Each takes one tile, so you can assemble a quay over water.
+- The nine Venetian bridges and bridge pieces are individual ornaments.
+  Choose each span, tower or ramp yourself. The game won't join them to
+  a road or automatically choose a different segment. For the Bridge of
+  Sighs, place a bridge tower at each end to support the suspended span
+  visually. Individual ramps and decks can differ in height.
+- The Venetian lighthouse and bollard, Polynesian boatbuilder's hut and
+  Polynesian suspension bridge also allow mixed land and water footprints.
+  The Inuit ice hole keeps its original land placement.
+
+The piers, Venetian bridge pieces and four extra designs can also stand
+on land. In the modded copy, a height adjustment keeps these 24 ornaments
+visible over deeper water. It leaves rejected placements, other ornaments
+and functional buildings unchanged.
 
 ### Population requirements
 
@@ -179,6 +204,22 @@ copy. Use separate saves for each Food profile.
 
 ## Validation
 
+### Waterfront placement
+
+- In a Dutch single-player game with Food Overhaul on, all 32 designs
+  were built from the Decorative menu. The test included a second bridge
+  tower and a Venetian fishing hut already standing inland in an older save.
+- After loading `Quay` and saving as `Quay2`, all 34 decorative objects
+  matched by ID, position, rotation and height. None had a city production
+  record. The working Venetian fishery and warehouse retained theirs.
+- Automated tests check the three building archives with Food on and off.
+  Native instruction tests cover shoreline orientation in four directions,
+  land, shallow and deep water, and verify that the height adjustment
+  preserves rejected placements and unrelated buildings. The live waterfront
+  test covered Food On single-player only.
+
+### Fishing hut tests before the waterfront changes
+
 - In a Dutch Food Off test, a pre-existing Hypatia save loaded after a
   palette correction. The two mode buttons, ten culture emblems and the
   Venetian Functional page appeared in-game. The cathedral showed a question
@@ -201,6 +242,9 @@ copy. Use separate saves for each Food profile.
   were in place and the warehouse still held five tons. The coastal hut
   reached 94% productivity and the warehouse stock rose to six tons.
   The inland ornament had no production panel.
+
+### Compatibility and automated checks
+
 - Six working models previously referenced a fourth palette. Loading the
   African goat shed stalled the game before the town appeared. The builder
   now reuses empty slots within the three supported by the game. Tests
@@ -226,8 +270,9 @@ copy. Use separate saves for each Food profile.
   `python -B -m unittest discover -s tests -p "test_culture*.py"` with Unicorn
   available. The instruction tests exercise the classic and Add-On grids,
   ten culture pages, native construction dispatch and return navigation in
-  one image per profile. They stub the three UI callbacks and do not simulate
-  LAN synchronization or building placement.
+  one image per profile. The menu tests stub the three UI callbacks. Separate
+  terrain tests exercise the engine's height rules. Neither simulates a LAN
+  session.
 
 ### Earlier single-player tests
 

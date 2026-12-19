@@ -286,6 +286,15 @@ DECORATION_PRICE = 5
 VISUAL_FIELDS = (b"HAEUSER", b"COLORS", b"WALKMASK", b"SHOTMASK", b"OWNMASK", b"VERSION2")
 HEAD_BYTES = 56
 
+# These are native art IDs, never the separately allocated functional IDs.
+PIERS = frozenset({3974, 3975, 3976, 3977, 3981, 3982, 3983, 3988, 3994, 3995, 3996})
+COASTAL = PIERS | frozenset({
+    3018, 3314, 3513, 3712, 3855, 3989,  # trading posts
+    3510, 3978,  # fishing huts
+})
+VENETIAN_BRIDGES = frozenset({3955, 3956, 3961, 3990, 3991, 3992, 3993, 3997, 3998})
+WATERFRONT_EXTRAS = frozenset({3959, 3984, 3706, 3701})  # lighthouse, bollard, boatbuilder, suspension bridge
+
 
 def _labels(value: str) -> dict[str, str]:
     return dict(zip(LABEL_LANGUAGES, value.split("|"), strict=True))
@@ -392,6 +401,15 @@ def _ornament(template: bytes, art: bytes, ident: int) -> bytes:
     head[11] = 0
     head[19] = 0xff  # Decorative build placement can use every standard land climate.
     head[20:24] = native[20:24]
+    source = _entry_id(art)
+    if source in PIERS or source in VENETIAN_BRIDGES or source in WATERFRONT_EXTRAS:
+        # Use the player's pier surface rules over mixed terrain. Keep the
+        # ornament ID and let waterfront.py raise low decks without joining
+        # roads, substituting bridge IDs or enabling a transport role.
+        head[28:30] = pack("<H", 0x4087)
+    elif source in COASTAL:
+        # Native coastal height and orientation check for posts and huts.
+        head[28:30] = pack("<H", 0x2087)
     # The structural masks and model references are cosmetic. Keep neutral player
     # behavior fields and exclude NPC entrances, production, and object links.
     fields = {tag: donor[tag] for tag in VISUAL_FIELDS}

@@ -24,6 +24,24 @@ def ornament_fields():
 
 
 class DecorativeRecipeTests(unittest.TestCase):
+    def test_only_waterfront_ornaments_change_surface_rules(self):
+        coast = {3018, 3314, 3510, 3513, 3712, 3855, 3978, 3989}
+        piers = {3974, 3975, 3976, 3977, 3981, 3982, 3983, 3988, 3994, 3995, 3996}
+        bridges = {3955, 3956, 3961, 3990, 3991, 3992, 3993, 3997, 3998}
+        extras = {3701, 3706, 3959, 3984}
+        waterfront = coast | piers | bridges | extras
+        self.assertEqual(len(waterfront), 32)
+        self.assertLessEqual(waterfront, catalogue.ASSETS.keys())
+        fields = ornament_fields()
+        fields["HEAD"] = fields["HEAD"][:28] + pack("<H", 0x84) + fields["HEAD"][30:]
+        original = record(2564, **fields)
+        for source in catalogue.ASSETS:
+            with self.subTest(source=source):
+                result = catalogue._ornament(original, record(source, **fields), catalogue.OBJECT_IDS[source])
+                head = entry_fields(result)[b"HEAD"]
+                word = 0x2087 if source in coast else 0x4087 if source in waterfront else 0x84
+                self.assertEqual(head[24:], bytes(4) + pack("<H", word) + bytes(26))
+
     def test_strip_work_cost_workers_goods_and_requirements_from_fishery(self):
         template = ornament_fields()
         template["HEAD"] = bytes((2, 2)) + bytes([1]) * 54
@@ -82,6 +100,13 @@ class DecorativeRecipeTests(unittest.TestCase):
                                     self.assertLess(slot, count, (ident, slot, count))
                     for source in arts:
                         dec = additions[catalogue.OBJECT_IDS[source]]
+                        art = entry_fields(entries[source])
+                        native_surface = unpack_from("<H", art[b"HEAD"], 28)[0]
+                        self.assertEqual(source in catalogue.COASTAL, native_surface == 0x2087)
+                        self.assertEqual(source in catalogue.VENETIAN_BRIDGES, native_surface == 0x4386)
+                        self.assertEqual(dec[b"HEAD"][:2], art[b"HEAD"][:2])
+                        for tag in (b"WALKMASK", b"SHOTMASK", b"OWNMASK"):
+                            self.assertEqual(dec[tag], art[tag])
                         self.assertEqual(dec[b"PRODTYPE"], b"ZIERDE\0")
                         self.assertEqual(dec[b"INFRAMIN"], b"INFRA_EVER\0")
                         self.assertEqual(dec[b"HAEUSER"], entry_fields(entries[source])[b"HAEUSER"])

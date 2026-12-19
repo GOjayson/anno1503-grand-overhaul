@@ -6,11 +6,13 @@ from pathlib import Path
 from ..filesystem import safe_child
 from ..food_world_policy import FOOD_FILES
 from . import menu
+from .waterfront import GAME_OUTPUTS
 
 
-_OUTPUTS = {False: {'Anlagen.addon': (206241631, '2b8f130481b884bb6c6e3b69b1bba1e8969cd0080e5f7d72899c49438daa5931'),
-         'Anlagen.classic': (192920113, '400c3320cf3a372e78b0af89632c19c7ee9e526dd0cfb92d652de663944c10af'),
-         'Anlagen.dat': (198868843, 'c79c2085eebc16201c6c07aa755048c275f422ef4a7e2007ec68a9991ce7eefb'),
+_OUTPUTS = {False: {'AnnoGame.dll': GAME_OUTPUTS[False],
+         'Anlagen.addon': (206241631, '566e85e4d6e34899afd5f7e473d2844cb99adccfb5e8f29a93641befd0cadba9'),
+         'Anlagen.classic': (192920113, '32b47e163c9aaaf0a5ba2e9e9bb08a7b437669f382cf86cb327b087c83e9ca5a'),
+         'Anlagen.dat': (198868843, 'e35e2799af023d0f28a4b702c6f20fb25f726f40b55a94043ba5a1d3d7991c83'),
          'Languages/Nl/Texte.dat': (64469, 'f71b96003b97ee1d5643dad7aa1191ec731bb11e1199e0656cc178f3d9d18385'),
          'Languages/Nl/ToolGfx/fenster.inc': (5655, 'e6bc9a739981233d4416264545e39b1b69e2c8d3b45c4814306b17b6bc71ff77'),
          'Languages/Nl/ToolGfx/fenster.tex': (14208366,
@@ -22,9 +24,10 @@ _OUTPUTS = {False: {'Anlagen.addon': (206241631, '2b8f130481b884bb6c6e3b69b1bba1
          'ToolGfx/fenster8.inc': (5655, 'e6bc9a739981233d4416264545e39b1b69e2c8d3b45c4814306b17b6bc71ff77'),
          'ToolGfx/fenster8.tex': (8893430, 'e13adffa61a5025d3fbc4575dbc5e9f4f4fb51ffe45f99534653680f388f8756'),
          'View.dll': (922624, '2309d9e78baa16a72de2bd86e86e7d8eb5a23f7ecf4f55feab9a65d437c117ea')},
- True: {'Anlagen.addon': (206241631, 'b0ca881a3344576765a35d840cae3c2e374adae41bb7a5340818f3c746db8472'),
-        'Anlagen.classic': (192920113, '43af8e162ad67c7e7b00c3f4ade6ac18e4d48c39e0acad5d2a9513e5edd23920'),
-        'Anlagen.dat': (198868843, '2af826817038c8ae3b8ba7752e078730766aaea8023330f5b122aad6091038a8'),
+ True: {'AnnoGame.dll': GAME_OUTPUTS[True],
+        'Anlagen.addon': (206241631, 'f5104a2efd7f5893616c8f6600ff587f4fc044fd7a2a48bb98374201cb5d35b2'),
+        'Anlagen.classic': (192920113, 'aaafd784f71f0656506eeb05e1b6ef68c6e3686fcdd8fa89cd52b6782c20039d'),
+        'Anlagen.dat': (198868843, '6283c8aca4cd459ea59ec3868a8799723501b371589d1607512cfcaf0ef628d0'),
         'Languages/Nl/Texte.dat': (64499, '8f4e5d2ba2ce0c94fce7a60d9473f21e2879fd8d590c366edf8eeeb8dfb57081'),
         'Languages/Nl/ToolGfx/fenster.inc': (5715, 'f3ec85cea56bf25116179530e6213b964719a264b727fb827b76062728934ced'),
         'Languages/Nl/ToolGfx/fenster.tex': (14235786,

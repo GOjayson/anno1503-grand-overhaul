@@ -11,6 +11,7 @@ from .fountain import _entry_id, append_entries
 from .full_cultures import archive_entries, categories, require_endpoint_rules, save_targets
 from .menu import atlas_paths, text_paths
 from .reviewed import file_policy, locale_texts
+from .waterfront import derive_game
 
 
 RESIDENTS = "Data/BGruppen.dat"
@@ -24,8 +25,11 @@ def menu_files(locales):
     return frozenset(files)
 
 
-MENU_FILES = menu_files(("Nl",))
-OVERLAY_OUTPUTS = MENU_FILES.union(ARCHIVES)
+def overlay_files(locales):
+    return menu_files(locales).union(ARCHIVES, {"AnnoGame.dll"})
+
+
+OVERLAY_OUTPUTS = overlay_files(("Nl",))
 OVERLAY_INPUTS = OVERLAY_OUTPUTS | {RESIDENTS}
 CULTURE_VIEW_SHA256 = {food: file_policy(food)["View.dll"]["after_sha256"] for food in (False, True)}
 
@@ -49,9 +53,10 @@ def derive_view(image: bytes, *, food_overhaul: bool) -> bytes:
 
 def _build_overlay(
     paths: dict[str, Path], catalog: tuple[CultureCategory, ...],
-    locales=("Nl",), expected_texts=None,
+    locales=("Nl",), expected_texts=None, *, food_overhaul: bool,
 ) -> Iterator[tuple[str, bytes]]:
     require_endpoint_rules(paths[RESIDENTS])
+    yield "AnnoGame.dll", derive_game(paths["AnnoGame.dll"].read_bytes(), food_overhaul=food_overhaul)
     menu = _plan_selector(paths.__getitem__, catalog, render_buildings=True,
                           locales=locales, expected_texts=expected_texts)
     for path, content in menu.items():
@@ -81,7 +86,7 @@ def prepare_overlay(resolve: Callable[[str], Path], *, food_overhaul: bool,
         from ..vanilla import installed_locales
         locales = installed_locales(source)
         expected_texts = {path: effective for path, _, effective in locale_texts(source, locales, food_overhaul)}
-    outputs = menu_files(locales).union(ARCHIVES)
+    outputs = overlay_files(locales)
     paths = {name: checked_path(resolve(name)) for name in sorted(outputs | {RESIDENTS})}
     expected = "after_sha256" if food_overhaul else "before_sha256"
     hashes = {name: FOOD_FILES[name][expected] for name in paths if name in FOOD_FILES}
@@ -99,7 +104,7 @@ def prepare_overlay(resolve: Callable[[str], Path], *, food_overhaul: bool,
                 raise ValueError(f"Culture Buildings requires the reviewed {profile} input for {name}.")
 
     verify_inputs()
-    result = dict(_build_overlay(paths, categories(), locales, expected_texts))
+    result = dict(_build_overlay(paths, categories(), locales, expected_texts, food_overhaul=food_overhaul))
     policy = file_policy(food_overhaul, source=source)
     if result.keys() != outputs or policy.keys() != outputs:
         raise ValueError("The Culture Buildings overlay does not cover the reviewed game files.")

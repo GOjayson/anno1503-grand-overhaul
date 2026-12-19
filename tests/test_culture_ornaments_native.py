@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from anno1503_overhaul import food_world_runtime, world_options_build, world_runtime_build
 from anno1503_overhaul.culture_buildings import compose, culture_menu as cm, full_cultures, menu
 from anno1503_overhaul.culture_buildings.fountain import entry_fields, read_entries
+from anno1503_overhaul.culture_buildings.waterfront import GAME_OUTPUTS
 from anno1503_overhaul.food_world_policy import FOOD_FILES
 from anno1503_overhaul.world_runtime_build import PE
 
@@ -127,15 +128,18 @@ class NativeOrnamentsTests(unittest.TestCase):
                 images = {"View.dll": source, "AnnoScene.dll": (root / "AnnoScene.dll").read_bytes()}
                 imports = world_options_build.verify_import_visibility_preimages(images, pins)
                 proof = dict(visibility_runtime_module_pins=pins, visibility_import_dispatch=imports)
-                files = {header: world_runtime_build._c_digest(pins["View.dll"])}
+                names = ("View.dll", "AnnoGame.dll")
+                files = {header: b"\n".join(world_runtime_build._c_digest(pins[name]) for name in names)}
                 world_options_build._culture_visibility(files, proof, root, food_overhaul=food)
-                expected = compose.CULTURE_VIEW_SHA256[food]
-                self.assertEqual(files[header], world_runtime_build._c_digest(expected))
-                self.assertEqual(proof["visibility_runtime_module_pins"], {**pins, "View.dll": expected})
+                expected = {"View.dll": compose.CULTURE_VIEW_SHA256[food], "AnnoGame.dll": GAME_OUTPUTS[food][1]}
+                self.assertEqual(files[header], b"\n".join(world_runtime_build._c_digest(expected[name]) for name in names))
+                self.assertEqual(proof["visibility_runtime_module_pins"], {**pins, **expected})
                 self.assertEqual(proof["visibility_import_dispatch"]["import_dispatch_preimages"],
                                  imports["import_dispatch_preimages"])
                 self.assertIs(proof["culture_view_coexistence"]["preserved_food_household"],
                               True if food else None)
+                self.assertEqual(proof["culture_game_coexistence"], dict(base_sha256=pins["AnnoGame.dll"],
+                                  composed_sha256=expected["AnnoGame.dll"]))
                 with self.assertRaisesRegex(ValueError, "exact base View"):
                     compose.derive_view(source, food_overhaul=not food)
 

@@ -35,6 +35,8 @@ class SharedFactorySelectionTests(unittest.TestCase):
     def test_requires_explicit_boolean(self):
         with self.assertRaisesRegex(ValueError, "Choose explicitly"):
             multiplayer.derive_multiplayer_modules(None, None, None, shared_factory=1)
+        with self.assertRaisesRegex(ValueError, "Choose explicitly"):
+            multiplayer.derive_multiplayer_modules(None, None, None, culture_buildings=1)
 
 
 class SharedFactoryLicensedTests(unittest.TestCase):
@@ -53,17 +55,23 @@ class SharedFactoryLicensedTests(unittest.TestCase):
         return (self.food / name).read_bytes()
 
     def test_multiplayer_keeps_both_culture_routes_and_save_hooks(self):
+        from anno1503_overhaul.culture_buildings import waterfront
+
         for food, read in ((False, self.stock_image), (True, self.food_image)):
             view = compose.derive_view(read("View.dll"), food_overhaul=food)
+            game = waterfront.derive_game(read("AnnoGame.dll"), food_overhaul=food)
+            culture_images = {"View.dll": view, "AnnoGame.dll": game}
             for shared in (False, True):
                 with self.subTest(food=food, shared=shared):
                     def effective(name):
-                        return view if name == "View.dll" else read(name)
+                        return culture_images[name] if name in culture_images else read(name)
 
                     _, overrides, calls = multiplayer.derive_multiplayer_modules(
-                        self.source, effective, self.stock_image, shared_factory=shared)
+                        self.source, effective, self.stock_image, shared_factory=shared, culture_buildings=True)
                     final = overrides.get("View.dll", view)
                     self.assertEqual(sha256(final).hexdigest(), compose.CULTURE_VIEW_SHA256[food])
+                    final_game = overrides.get("AnnoGame.dll", game)
+                    self.assertEqual((len(final_game), sha256(final_game).hexdigest()), waterfront.GAME_OUTPUTS[food])
                     for grid, slot in ((0xCB540, 18), (0xCB040, 30)):
                         self.assertEqual(int.from_bytes(runtime.PE(final).read(grid + 8 * slot, 4), "little"),
                                          culture_menu.SELECTOR_ID)
@@ -71,6 +79,29 @@ class SharedFactoryLicensedTests(unittest.TestCase):
                     self.assertEqual(names.count("AnnoTrialRosterPlayerName"), 5)
                     for name in ("AnnoTrialSaveProfile", "AnnoMenuReceiveSelection", "AnnoMenuResumeLocalId"):
                         self.assertEqual(names.count(name), 1)
+
+    def test_culture_flag_requires_both_exact_derived_images(self):
+        from anno1503_overhaul.culture_buildings import waterfront
+
+        for food, read in ((False, self.stock_image), (True, self.food_image)):
+            changed = {
+                "View.dll": compose.derive_view(read("View.dll"), food_overhaul=food),
+                "AnnoGame.dll": waterfront.derive_game(read("AnnoGame.dll"), food_overhaul=food),
+            }
+            for name in changed:
+                with self.subTest(food=food, omitted=name):
+                    def partial(module):
+                        return changed[module] if module in changed and module != name else read(module)
+
+                    with self.assertRaisesRegex(ValueError, "Culture Buildings selection"):
+                        multiplayer.derive_multiplayer_modules(self.source, partial, self.stock_image,
+                                                               culture_buildings=True)
+            with self.subTest(food=food, culture_buildings=False):
+                def effective(module):
+                    return changed[module] if module in changed else read(module)
+
+                with self.assertRaisesRegex(ValueError, "Culture Buildings selection"):
+                    multiplayer.derive_multiplayer_modules(self.source, effective, self.stock_image)
 
     def test_default_native_derivatives_match_the_reviewed_standalone_images(self):
         for reader, expected, profile in (

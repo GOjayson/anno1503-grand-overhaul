@@ -1,0 +1,155 @@
+"""Keep the selected decorative waterfront buildings at a visible native height."""
+
+from __future__ import annotations
+
+from hashlib import sha256
+from struct import pack, pack_into
+
+from ..world_native import _align, _offset, _pe, checksum
+from ..world_options_factions import _parent
+from ..world_runtime_build import PE
+from .full_cultures import OBJECT_IDS, PIERS, VENETIAN_BRIDGES, WATERFRONT_EXTRAS
+
+
+GAME_INPUTS = {
+    False: (175032, "06af5111316276c73efe9dde355b06c479fa36d617478722a9700c36225b15bf"),
+    True: (177664, "e6f01d19e8e16e6716c0a6c7d3ba00273c9df493e051b8ba62865ee4b53dfdea"),
+}
+GAME_OUTPUTS = {
+    False: (179712, "a3b97849ce6524f71778f9c18905e5b3c1ad52b447b6257d89ca31ad9d2b8b41"),
+    True: (182272, "f59d02fb4d9a4dc1e4639a2ca36943fcb72d6316af56f08a4c831ec333d077f3"),
+}
+WATERFRONT_IDS = tuple(sorted(OBJECT_IDS[source] for source in PIERS | VENETIAN_BRIDGES | WATERFRONT_EXTRAS))
+HEIGHT_START = 0x2530
+HEIGHT_END = 0x2890
+HEIGHT_SHA256 = "139567be7b6a76e458aa4c0c7a370951fb0c7e78d3854725f526139e479f3abf"
+HOOK = 0x274b
+PREIMAGE = bytes.fromhex("488b6c24604c8b742440")
+RESUME = HOOK + len(PREIMAGE)
+UNWIND_PARENT = (0x2700, 0x2770, 0x25b54)
+MINIMUM_HEIGHT = 48
+ORNAMENT_TYPE = 0x123
+MIXED_SURFACE = 0x4087
+
+
+def _identity(image: bytes) -> tuple[int, str]:
+    return len(image), sha256(image).hexdigest()
+
+
+def _guard_code(rva: int) -> bytes:
+    """Author a no-frame continuation in the native height validator's return path."""
+    if len(WATERFRONT_IDS) != 24 or len(set(WATERFRONT_IDS)) != 24:
+        raise ValueError("The reviewed waterfront identity list differs")
+    code = bytearray()
+    fixups = []
+    labels = {}
+
+    def emit(hex_bytes):
+        code.extend(bytes.fromhex(hex_bytes))
+
+    def branch(opcode, target):
+        emit(opcode)
+        fixups.append((len(code), target))
+        code.extend(bytes(4))
+
+    # EAX is the native height. Unsigned comparison also keeps -1 unchanged.
+    emit("83f8")
+    code.append(MINIMUM_HEIGHT)
+    branch("0f83", "restore")
+    # The original definition pointer (RCX) is saved at [rsp+0x80].
+    emit("4c8b942480000000")
+    emit("6641817a18")                # CMP WORD [R10+18h],ZIERDE
+    code.extend(pack("<H", ORNAMENT_TYPE))
+    branch("0f85", "restore")
+    emit("6641817a1a")                # CMP WORD [R10+1ah],mixed surface
+    code.extend(pack("<H", MIXED_SURFACE))
+    branch("0f85", "restore")
+    for ident in WATERFRONT_IDS:
+        emit("6641817a08")            # CMP WORD [R10+8],definition ID
+        code.extend(pack("<H", ident))
+        branch("0f84", "clamp")
+    branch("e9", "restore")
+    labels["clamp"] = rva + len(code)
+    emit("b8")                        # MOV EAX,minimum height
+    code.extend(pack("<I", MINIMUM_HEIGHT))
+    labels["restore"] = rva + len(code)
+    code.extend(PREIMAGE)               # Restore the original RBP/R14.
+    branch("4c8d1d", RESUME)           # LEA R11,[RIP+disp32]
+    emit("41ffe3")                     # JMP R11, preserving the active unwind frame.
+    for offset, target in fixups:
+        destination = labels[target] if isinstance(target, str) else target
+        displacement = destination - (rva + offset + 4)
+        if not -(1 << 31) <= displacement < (1 << 31):
+            raise ValueError("The waterfront continuation leaves REL32 range")
+        pack_into("<i", code, offset, displacement)
+    return bytes(code)
+
+
+def _construct(image: bytes, *, food_overhaul: bool) -> bytes:
+    if (type(food_overhaul) is not bool or not isinstance(image, bytes)
+            or _identity(image) != GAME_INPUTS[food_overhaul]):
+        raise ValueError("Unexpected reviewed Culture AnnoGame input")
+    pe, info = PE(image), _pe(image)
+    if (sha256(pe.read(HEIGHT_START, HEIGHT_END - HEIGHT_START)).hexdigest() != HEIGHT_SHA256
+            or pe.read(HOOK, len(PREIMAGE)) != PREIMAGE):
+        raise ValueError("The native waterfront height function differs")
+    entries = sorted(pe.function_table())
+    parent = _parent(image, info, entries, HOOK)
+    if parent != UNWIND_PARENT:
+        raise ValueError("The waterfront return-path unwind parent differs")
+    section_align, file_align = pe.unpack("<II", pe.optional + 32)
+    rva = _align(pe.image_size, section_align)
+    code = _guard_code(rva)
+    payload = bytearray(code)
+    payload.extend(bytes(_align(len(payload), 4) - len(payload)))
+    unwind = rva + len(payload)
+    payload.extend(bytes.fromhex("21000000") + pack("<III", *parent))
+    entries.append((rva, rva + len(code), unwind))
+    entries.sort()
+    if any(first[1] > second[0] for first, second in zip(entries, entries[1:])):
+        raise ValueError("Waterfront native unwind ranges overlap")
+    payload.extend(bytes(_align(len(payload), 4) - len(payload)))
+    pdata = (rva + len(payload), len(entries) * 12)
+    payload.extend(b"".join(pack("<III", *entry) for entry in entries))
+
+    table = info["table"] + len(info["sections"]) * 40
+    if (table + 40 > min(section["raw"] for section in info["sections"] if section["size"])
+            or image[table:table + 40] != bytes(40)):
+        raise ValueError("The waterfront input has no spare section header")
+    patch = bytes.fromhex("4c8d1d") + pack("<i", rva - HOOK - 7) + bytes.fromhex("41ffe3")
+    if len(patch) != len(PREIMAGE):
+        raise ValueError("The waterfront hook length differs")
+    output = bytearray(image)
+    at = _offset(info, HOOK, len(PREIMAGE))
+    output[at:at + len(patch)] = patch
+    raw, raw_size = _align(len(output), file_align), _align(len(payload), file_align)
+    output[table:table + 40] = pack("<8sIIIIIIHHI", b".cwater", len(payload), rva,
+                                    raw_size, raw, 0, 0, 0, 0, 0x60000020)
+    pack_into("<H", output, info["pe"] + 6, len(info["sections"]) + 1)
+    pack_into("<I", output, pe.optional + 4, pe.unpack("<I", pe.optional + 4)[0] + raw_size)
+    pack_into("<I", output, pe.optional + 56, _align(rva + len(payload), section_align))
+    pack_into("<II", output, pe.optional + 112 + 3 * 8, *pdata)
+    output.extend(bytes(raw - len(output)) + payload + bytes(raw_size - len(payload)))
+    pack_into("<I", output, pe.optional + 64, checksum(bytes(output)))
+
+    result, checked = bytes(output), PE(bytes(output))
+    if (any(checked.directory(index) != pe.directory(index) for index in range(16) if index != 3)
+            or checked.function_table() != set(entries) or not checked.executable(rva, len(code))):
+        raise ValueError("The waterfront hook changed an unrelated native directory")
+    for section in info["sections"]:
+        start, size = section["raw"], section["size"]
+        before = bytearray(image[start:start + size])
+        if section["rva"] <= HOOK < section["rva"] + section["virtual_size"]:
+            relative = at - start
+            before[relative:relative + len(patch)] = patch
+        if result[start:start + size] != before:
+            raise ValueError("The waterfront hook changed an unrelated original section byte")
+    return result
+
+
+def derive_game(image: bytes, *, food_overhaul: bool) -> bytes:
+    """Derive a deterministic reviewed AnnoGame for one Culture Building profile."""
+    output = _construct(image, food_overhaul=food_overhaul)
+    if _identity(output) != GAME_OUTPUTS[food_overhaul]:
+        raise ValueError("The waterfront AnnoGame result differs from the reviewed output")
+    return output

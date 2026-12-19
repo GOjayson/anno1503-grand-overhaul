@@ -57,6 +57,7 @@ _REQUIRED_SOURCES = _MODULAR_SOURCES | {
     'src/anno1503_overhaul/native/world_settings_multiplayer/unified_session.inc',
     'src/anno1503_overhaul/culture_buildings/compose.py',
     'src/anno1503_overhaul/culture_buildings/reviewed.py',
+    'src/anno1503_overhaul/culture_buildings/waterfront.py',
     'tools/beta_entry.py', 'provenance/legacy_import.json', 'README.md',
     'LICENSE', 'CODE_OF_CONDUCT.md',
     'docs/INSTALLER.md', 'docs/FOOD_OVERHAUL.md', 'docs/THIRD_PARTY_NOTICES.md',

@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from .compose import ARCHIVE_HASHES, RESIDENTS, _build_overlay, menu_files
+from .compose import ARCHIVE_HASHES, RESIDENTS, _build_overlay, overlay_files
 from .reviewed import file_policy, locale_texts
 from .full_cultures import categories, require_endpoint_rules, save_targets
 from .. import city_statistics, client_context, food_launch, installer, packages, world_runtime_build
@@ -51,7 +51,7 @@ class Inputs:
 
     @property
     def output_files(self) -> set[str]:
-        result = set(menu_files(installed_locales(self.original))) | ARCHIVE_HASHES[self.profile].keys()
+        result = set(overlay_files(installed_locales(self.original)))
         if self.city_guard_hash is not None:
             result.add(WORLD)
         return result
@@ -130,7 +130,7 @@ def _stage(inputs: Inputs, staged: Path) -> dict:
     paths[RESIDENTS] = safe_child(inputs.donor, RESIDENTS, exists=True)
     locales = installed_locales(inputs.original)
     expected = {path: effective for path, _, effective in locale_texts(inputs.original, locales, inputs.profile == "on")}
-    for name, content in _build_overlay(paths, catalog, locales, expected):
+    for name, content in _build_overlay(paths, catalog, locales, expected, food_overhaul=inputs.profile == "on"):
         stage_file(name, content)
     city_guard_hash = inputs.city_guard_hash
     if city_guard_hash is not None:

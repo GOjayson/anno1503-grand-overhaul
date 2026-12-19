@@ -201,9 +201,16 @@ class CultureOverlayTests(unittest.TestCase):
                              for name, content in replacements.items()}
             with (patch.object(compose, "FOOD_FILES", pins),
                   patch.object(compose, "file_policy", return_value=output_policy),
-                  patch.object(compose, "_build_overlay", side_effect=lambda *_: iter(replacements.items())) as build):
+                  patch.object(compose, "_build_overlay",
+                               side_effect=lambda *_, **kw: iter(replacements.items())) as build):
                 self.assertEqual(compose.prepare_overlay(resolved.__getitem__, food_overhaul=True), replacements)
                 self.assertEqual(build.call_args.args[0], {name: path.resolve() for name, path in resolved.items()})
+                self.assertEqual(build.call_args.kwargs, {"food_overhaul": True})
+                game = "AnnoGame.dll"
+                resolved[game].write_bytes(("stock " + game).encode())
+                with self.assertRaisesRegex(ValueError, r"reviewed Food 0.6 input for AnnoGame.dll"):
+                    compose.prepare_overlay(resolved.__getitem__, food_overhaul=True)
+                resolved[game].write_bytes(("food " + game).encode())
                 atlas = "ToolGfx/fenster.inc"
                 resolved[atlas].write_bytes(("stock " + atlas).encode())
                 with self.assertRaisesRegex(ValueError, r"reviewed Food 0.6 input for ToolGfx/fenster.inc"):
@@ -248,15 +255,16 @@ class CultureLocaleTests(unittest.TestCase):
         for food in (False, True):
             reference = reviewed.file_policy(food)
             all_packs = reviewed.file_policy(food, source=self.root)
-            self.assertEqual(len(all_packs), 28)
+            self.assertEqual(len(all_packs), 29)
             self.assertEqual({name: all_packs[name] for name in reference}, reference)
             for n in range(1, len(vanilla.LOCALES) + 1):
                 for locales in combinations(vanilla.LOCALES, n):
                     with self.subTest(food=food, locales=locales), patch.object(
                             vanilla, "installed_locales", return_value=locales):
                         policy = reviewed.file_policy(food, source=self.root)
-                        names = compose.menu_files(locales).union(compose.ARCHIVES)
-                        self.assertEqual(len(names), 10 + 3 * n)
+                        names = compose.overlay_files(locales)
+                        self.assertIn("AnnoGame.dll", names)
+                        self.assertEqual(len(names), 11 + 3 * n)
                         self.assertEqual(policy, {name: all_packs[name] for name in names})
                         for locale in locales:
                             for suffix in ("inc", "tex"):
