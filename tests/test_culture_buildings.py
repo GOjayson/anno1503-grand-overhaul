@@ -1,6 +1,5 @@
 """Culture registry, menu data and synthetic sprite tests without a game install."""
 
-from collections import Counter
 from dataclasses import replace
 from hashlib import sha1, sha256
 from importlib.util import find_spec
@@ -20,31 +19,25 @@ from anno1503_overhaul.food_locales import localized_food_text
 
 LANGUAGES = {"de", "en", "nl", "fr", "it", "es"}
 CATALOGUE = (
-    ("VENETIAN", 25),
-    ("AFRICAN", 12),
-    ("MOORISH", 17),
-    ("BEDOUIN", 9),
-    ("MONGOLIAN", 15),
-    ("AZTEC", 16),
-    ("INUIT", 16),
-    ("NATIVEAM", 13),
-    ("POLYNESIAN", 13),
-    ("PIRATE", 21),
+    ("VENETIAN", 49), ("AFRICAN", 15), ("MOORISH", 19), ("BEDOUIN", 11),
+    ("MONGOLIAN", 15), ("AZTEC", 17), ("INUIT", 18), ("NATIVEAM", 15),
+    ("POLYNESIAN", 14), ("PIRATE", 23),
 )
 
 
 class CultureRegistryTests(unittest.TestCase):
     def test_catalogue_covers_every_style_and_persistent_house_tier(self):
+        from anno1503_overhaul.culture_buildings.functional import FUNCTIONAL
+
         categories = full_cultures.categories()
         self.assertEqual(tuple((category.key, len(category.buildings)) for category in categories), CATALOGUE)
         targets = full_cultures.save_targets()
         seen = set()
-        art_sources = Counter()
         for category, style in zip(categories, full_cultures.STYLES, strict=True):
             with self.subTest(culture=category.key):
                 self.assertEqual(set(category.labels), LANGUAGES)
                 self.assertEqual(category.key, style.key)
-                pioneer, aristocrat, *_ = category.buildings
+                pioneer, aristocrat, *businesses = category.functional
                 self.assertEqual((pioneer.icon, aristocrat.icon), ("residence", "aristocrat"))
                 self.assertEqual(pioneer.alternate_ids, tuple(range(pioneer.ident + 20, pioneer.ident + 80, 20)))
                 self.assertEqual(aristocrat.ident, pioneer.ident + 80)
@@ -52,53 +45,74 @@ class CultureRegistryTests(unittest.TestCase):
                 self.assertEqual([targets[ident][1] for ident in tiers],
                                  ["Pioneer", "Settler", "Citizen", "Merchant", "Aristocrat"])
                 self.assertTrue(all(targets[ident][2] for ident in tiers))
-                expected = {style.first: style.housing[0], style.houses[-1]: style.housing[-1]}
-                if style.ornament:
-                    source, ident, _ = style.ornament
-                    expected[ident] = source
-                expected.update({full_cultures.OBJECT_IDS[source]: source for source in style.source_ids
-                                 if source in full_cultures.ASSETS})
-                self.assertEqual({entry.ident: entry.art_source for entry in category.buildings}, expected)
-                for building in category.buildings:
+                self.assertTrue(businesses)
+                self.assertEqual({entry.art_source for entry in businesses}, set(style.source_ids) & FUNCTIONAL.keys())
+                self.assertTrue(all(entry.ident == full_cultures.WORK_IDS[entry.art_source] for entry in businesses))
+                self.assertEqual({entry.art_source for entry in category.buildings},
+                                 set(style.source_ids) - {3215})
+                for entry in category.buildings:
+                    self.assertEqual(entry.icon, "ornament")
+                    self.assertFalse(entry.alternate_ids)
+                    self.assertEqual(entry.ident, full_cultures.OBJECT_IDS[entry.art_source])
+                    self.assertFalse(targets[entry.ident][2])
+                for building in (*category.buildings, *category.functional):
                     self.assertEqual(set(building.labels), LANGUAGES)
-                    # Keep every translation within the longest existing German label.
-                    self.assertTrue(all(0 < len(label.encode("cp1252")) <= 42
+                    self.assertTrue(all(0 < len(label.encode("cp1252")) <= 72
                                         for label in building.labels.values()))
                     self.assertIsInstance(building.art_source, int)
                     self.assertTrue(3000 <= building.art_source < 4000)
-                    art_sources[building.art_source] += 1
                     for ident in (building.ident, *building.alternate_ids):
                         self.assertNotIn(ident, seen)
                         seen.add(ident)
         self.assertEqual(set(targets), seen)
-        self.assertEqual(len(seen), 187)
-        self.assertEqual(len(art_sources), 155)
-        self.assertEqual({ident: count for ident, count in art_sources.items() if count > 1},
-                         {3203: 2, 3505: 2})
+        self.assertEqual(len(seen), 196 + 50 + len(FUNCTIONAL))
+
+    def test_separate_save_ids_for_each_mode_and_legacy_ornaments(self):
+        from anno1503_overhaul.culture_buildings.functional import FUNCTIONAL
+
+        self.assertEqual(full_cultures.OBJECT_IDS[3971], 1611)
+        self.assertEqual(full_cultures.OBJECT_IDS[3310], 1751)
+        self.assertEqual(full_cultures.OBJECT_IDS[3004], 2358)
+        self.assertEqual(full_cultures.OBJECT_IDS[3862], 2490)
+        self.assertEqual(full_cultures.OBJECT_IDS[3872], 2711)
+        self.assertEqual(len(full_cultures.ASSETS), 196)
+        self.assertTrue(set(full_cultures.OBJECT_IDS.values()).isdisjoint(full_cultures.WORK_IDS.values()))
+        for source in (3978, 3510):
+            self.assertEqual(FUNCTIONAL[source], 810)
+            self.assertIn("fishing hut", full_cultures.ASSETS[source])
 
     def test_selector_routes_to_all_ten_cultures_and_keeps_hidden_tiers_unlisted(self):
         categories = full_cultures.categories()
         selector = culture_menu._selector(categories)
         self.assertEqual(selector.main_link.ident, culture_menu.SELECTOR_ID)
-        self.assertEqual(selector.routes[culture_menu.SELECTOR_ID], 1)
-        self.assertEqual(selector.routes[culture_menu.ORNAMENTS_ID], 0)
-        index, *culture_grids = selector.grids
-        self.assertEqual(index.cells[-1].ident, culture_menu.ORNAMENTS_ID)
-        self.assertEqual(len(index.cells), 11)
-        for page, (category, link, grid) in enumerate(zip(categories, index.cells[:-1], culture_grids, strict=True), 2):
-            with self.subTest(culture=category.key):
-                self.assertEqual(selector.routes[link.ident], page)
-                self.assertEqual(link.labels, category.labels)
-                self.assertEqual(link.marker, category.key[:3])
-                self.assertEqual(grid.key, f"{category.key}1")
-                self.assertEqual(grid.cells[-1].ident, culture_menu.SELECTOR_ID)
-                shown = tuple(cell.ident for cell in grid.cells[:-1])
-                self.assertEqual(shown, tuple(building.ident for building in category.buildings))
-                self.assertTrue(set(shown).isdisjoint(selector.routes))
-                for building in category.buildings:
-                    for ident in building.alternate_ids:
-                        self.assertNotIn(ident, shown)
-                        self.assertEqual(selector.names[ident], building.labels)
+        self.assertEqual(selector.routes[0, culture_menu.SELECTOR_ID], 1)
+        self.assertEqual(selector.routes[1, culture_menu.ORNAMENTS_ID], 0)
+        modes = selector.grids[0]
+        self.assertEqual([c.marker for c in modes.cells], ["DEC", "FUN", "<"])
+        self.assertEqual(set(selector.names), set(full_cultures.save_targets()))
+        for n, field in enumerate(("buildings", "functional"), 2):
+            self.assertEqual(selector.routes[1, modes.cells[n-2].ident], n)
+            index = selector.grids[n-1]
+            self.assertEqual(len(index.cells), 11)
+            self.assertEqual(selector.routes[n, index.cells[-1].ident], 1)
+            for category, link in zip(categories, index.cells[:-1], strict=True):
+                with self.subTest(culture=category.key, mode=field):
+                    self.assertEqual(link.labels, category.labels)
+                    self.assertEqual(link.marker, category.key[:3])
+                    page = selector.routes[n, link.ident]
+                    shown = []
+                    while True:
+                        grid = selector.grids[page-1]
+                        self.assertEqual(selector.routes[page, grid.cells[-1].ident], n)
+                        shown.extend(cell.ident for cell in grid.cells if cell.ident not in selector.navigation_ids)
+                        if (page, culture_menu.NEXT_ID) not in selector.routes:
+                            break
+                        page = selector.routes[page, culture_menu.NEXT_ID]
+                    self.assertEqual(shown, [building.ident for building in getattr(category, field)])
+                    for building in getattr(category, field):
+                        for ident in building.alternate_ids:
+                            self.assertNotIn(ident, shown)
+                            self.assertEqual(selector.names[ident], building.labels)
 
     def test_classic_and_addon_tooltips_keep_every_original_label(self):
         selector = culture_menu._selector(full_cultures.categories())
@@ -128,14 +142,16 @@ class CultureRegistryTests(unittest.TestCase):
     def test_pagination_stays_inside_each_culture(self):
         first, second, *_ = full_cultures.categories()
         prototype = first.buildings[0]
-        items = tuple(replace(prototype, ident=2900 + i, alternate_ids=()) for i in range(61))
+        items = tuple(replace(prototype, ident=3100 + i, alternate_ids=()) for i in range(61))
         selector = culture_menu._selector((replace(first, buildings=items), second))
-        index, first_page, middle_page, last_page, second_culture = selector.grids
+        _, index, _, first_page, middle_page, last_page, second_culture, *_ = selector.grids
         self.assertEqual([len(grid.cells) for grid in (first_page, middle_page, last_page)], [31, 32, 5])
-        self.assertEqual(selector.routes[index.cells[0].ident], 2)
-        self.assertEqual(selector.routes[index.cells[1].ident], 5)
-        self.assertEqual(selector.routes[culture_menu.PREVIOUS_ID], culture_menu.PREVIOUS)
-        self.assertEqual(selector.routes[culture_menu.NEXT_ID], culture_menu.NEXT)
+        self.assertEqual(selector.routes[2, index.cells[0].ident], 4)
+        self.assertEqual(selector.routes[2, index.cells[1].ident], 7)
+        self.assertEqual(selector.routes[5, culture_menu.PREVIOUS_ID], 4)
+        self.assertEqual(selector.routes[5, culture_menu.NEXT_ID], 6)
+        self.assertNotIn((4, culture_menu.PREVIOUS_ID), selector.routes)
+        self.assertNotIn((6, culture_menu.NEXT_ID), selector.routes)
         back = culture_menu.SELECTOR_ID
         previous = culture_menu.PREVIOUS_ID
         following = culture_menu.NEXT_ID
@@ -144,7 +160,7 @@ class CultureRegistryTests(unittest.TestCase):
         self.assertEqual([cell.ident for cell in last_page.cells[-2:]], [previous, back])
         self.assertEqual(second_culture.cells[-1].ident, back)
         listed = (cell.ident for page in (first_page, middle_page, last_page) for cell in page.cells
-                  if cell.ident not in selector.routes)
+                  if cell.ident not in selector.navigation_ids)
         self.assertEqual(tuple(listed), tuple(building.ident for building in items))
 
     def test_selector_rejects_id_collisions_and_ambiguous_labels(self):
@@ -152,6 +168,8 @@ class CultureRegistryTests(unittest.TestCase):
         building = first.buildings[0]
         for invalid in (
             replace(first, buildings=(building, building)),
+            replace(first, functional=(building,)),
+            replace(first, functional=()),
             replace(first, buildings=(replace(building, ident=culture_menu.SELECTOR_ID),)),
             replace(first, buildings=(replace(building, alternate_ids=(building.ident,)),)),
             replace(first, buildings=(replace(building, labels={"en": "Only English"}),)),

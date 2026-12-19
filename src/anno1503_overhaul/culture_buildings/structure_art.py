@@ -73,7 +73,17 @@ class StructureArt:
             raise ValueError("Expected zoom 0–2 and rotation 0–3")
         fields = entry_fields(self._entries[source_id])
         models = fields[b"HAEUSER"]
-        tag, start, end = next(_chunks(models, 0, len(models)))
+        frames = _chunks(models, 0, len(models))
+        tag, start, end = next(frames)
+        if source_id == 3506:
+            # The first model animates splashes and starts transparent.
+            # Use the static ice hole underneath it for all three UI states.
+            if (tag != b"ENTRY" or models[start + 16:start + 20] != b"\0\0\x09\0"
+                    or b"Eskimo_Schneeloch01" not in models[start:end]):
+                raise ValueError("Unexpected Inuit fishing animation")
+            tag, start, end = next(frames, (None, 0, 0))
+            if models[start + 16:start + 20] != b"\x01\0\x02\0":
+                raise ValueError("Missing static Inuit ice hole")
         if tag != b"ENTRY" or end - start < 32:
             raise ValueError(f"Building {source_id} lacks its base model")
         palettes = [ident for (ident,) in iter_unpack("<I", fields[b"COLORS"])]

@@ -1,5 +1,9 @@
 # Culture Buildings
 
+> This branch adds two construction modes. The published v0.11.0-beta.3
+> installer still has the earlier single menu. Use the source build below
+> for the new version. Keep experimental saves separate.
+
 Select **Culture Buildings** in [Windows Setup](INSTALLER.md) and choose
 **Start Anno**. For LAN play, enable the same features on both computers.
 Keep your matching game copy for saves that contain these buildings.
@@ -18,24 +22,119 @@ overhaul. If you add or remove a pack, choose a new **Modded copy folder**.
 | Italian | Edifici culturali |
 | Spanish | Edificios culturales |
 
-**Ornaments → Cultural Buildings** opens ten submenus for Venetian, African,
-Moorish, Bedouin, Mongolian, Aztec, Inuit, Native American, Polynesian and Pirate
-architecture. The menu offers 157 build choices, including 20 residence
-options and 137 decorations. Both classic and Add-On worlds use the same
-culture pages. Classic worlds, including classic LAN matches, have an empty
-slot before Cathedral and Flower bed. The selector fills that slot and keeps
-all existing choices. The Add-On selector remains at the end of Ornaments.
+## Choose what to build
 
-Each culture has a working Pioneer residence that can advance through Settlers,
-Citizens and Merchants under the normal housing rules. A separate Aristocrat
-option uses the normal Aristocrat unlock. Some tiers share a façade. Other
-culture buildings, including markets and workshops, are decorative. Bridges,
-piers and culture pieces that require fishing or ice placement are outside the
-current selection.
+Open **Ornaments → Cultural Buildings** and pick one of the two buttons.
+Each opens ten culture pages with individual landmark emblems. You can use
+both modes in the same town. The last button always takes you back one
+level. On multi-page lists the page arrows appear just before it. These
+buttons use the same palace image, so look for the small arrow or hover
+to read the action.
 
-Every button has a thumbnail generated from the installed game’s corresponding
-sprite. A small gold diamond marks Aristocrat residences. The build generates
-the artwork locally from your own game files.
+- **Decorative** (flower) offers 196 designs for 5 coins each, with no
+  materials, upkeep, residents, workers, goods, or service. Every housing
+  façade can be placed directly. Fishing huts, bridges, piers and ice
+  features in this mode are land ornaments. They do not route traffic,
+  provide access to water, or produce fish.
+- **Functional** (hammer and gear) offers 20 residence choices and 49 other
+  buildings. The player building behind each model determines the footprint,
+  workers, materials, terrain, operating costs and unlocks. Ordinary population,
+  tier and research requirements still apply. A design without a supported
+  player role is available only in Decorative.
+
+In **Functional → Venetian**, choose the **Venetian fishing hut** and use a
+fish-bearing coast. The player fishery costs 180 coins, six wood and two
+tools. The Inuit hut uses the same recipe with its dock rotated to face
+the water. In Decorative, the Venetian hut is on the first page and a
+second page contains the remaining harbour pieces.
+
+Pioneer residences cost 25 coins plus the standard building materials and
+can advance through Settlers, Citizens and Merchants. These upgrades use
+ordinary costs. The gold diamond marks the separate Aristocrat option,
+which costs 250 coins plus materials and requires the normal unlock.
+
+### Population requirements
+
+The standard population thresholds in both reviewed profiles are listed
+below. Scenarios, available materials and suitable terrain can further
+restrict placement. Decorative designs have no population requirement.
+
+| Requirement | Functional choices |
+| --- | --- |
+| No population quota | Pioneer residence, market, food stall, sheep farm, small farm, fishing hut |
+| 80 Pioneers | Tavern |
+| 125 Pioneers | Chapel |
+| 50 Settlers | Cattle farm, stonemason, watchtower |
+| 80 Settlers | Spices, tobacco |
+| 240 Settlers | Church |
+| 120 Citizens | Cotton |
+| 200 Citizens | Sugar |
+| 400 Citizens | Silk |
+| 1,100 Citizens | Trapper, tailor |
+| 750 Merchants | Goldsmith |
+| 1,900 Merchants | Aristocrat residence |
+| 600 Aristocrats | Cathedral |
+| Research | Herbs, swordsmith |
+
+## Coverage by culture
+
+The functional count includes both residence buttons in every row. The
+additional roles below describe the player recipes used by that culture.
+
+| Culture | Decorative | Functional | Additional player roles |
+| --- | ---: | ---: | --- |
+| Venetian | 49 | 8 | Market, chapel, cathedral, fishing hut, tailor, food stall |
+| African | 15 | 7 | Market, chapel, food stall, cattle farm, herbs |
+| Moorish | 19 | 8 | Market, church, chapel, goldsmith, cattle farm, spices |
+| Bedouin | 11 | 5 | Market, spices, chapel |
+| Mongolian | 15 | 8 | Market, church, chapel, stonemason, sheep farm, swordsmith |
+| Aztec | 17 | 9 | Market, three temple designs with church service, tobacco, goldsmith, cattle farm |
+| Inuit | 18 | 5 | Market, fishing hut, chapel |
+| Native American | 15 | 7 | Market, chapel, trapper, sugar, cotton |
+| Polynesian | 14 | 6 | Market, cattle farm, chapel, silk |
+| Pirate | 23 | 6 | Market, tavern, watchtower, small farm |
+| **Total** | **196** | **69** | **265 choices across the two menus** |
+
+The ten original art sets have 197 records. The scenario resource at ID 3215
+duplicates the Mongolian monastery at 3202 and is absent from Classic. The
+separate cave-dweller set at 3800–3805 contains rocks or placeholders outside
+these ten cultures. Each distinct cultural model has one decorative choice.
+All previously published building IDs retain their roles. New functional
+variants have independent IDs, so switching pages leaves existing buildings
+alone.
+
+Both classic and Add-On worlds use the same menus. The classic selector
+fills the empty slot before Cathedral and Flower bed. The Add-On selector
+stays at the end of Ornaments. Artwork is generated locally from the game.
+
+## Limits of this branch
+
+Some art has no direct economic equivalent. The Aztec cocoa farm uses
+the player tobacco recipe, the Venetian shoemaker uses the tailor recipe,
+and several animal enclosures use the cattle farm recipe. Functional
+tooltips identify the player role. Buildings may extend outside the
+standard footprint, especially the Venetian and Moorish markets and the
+Mongolian armorer.
+
+Some native buildings have goods in their definitions but no matching
+player behavior or footprint. These remain decorative.
+
+- The six trading posts need separate testing for founding settlements,
+  ship access and warehouse upgrades.
+- Nine market stalls occupy two or three tiles on each side. The ordinary
+  player food stall occupies one tile. The African and Venetian stalls
+  match it and have working variants.
+- The Inuit ice hole has no player recipe. The blubber hut sits on land,
+  while the player whaler needs a coastline.
+- Three more animal facilities would exceed the five slots the game
+  provides for meat producers.
+
+Computer-controlled towns can also use the new designs. In the Hypatia
+test, two market sites in one computer-controlled town changed from
+standard level-three markets to Venetian markets. Another town added an
+African food stall. The effect on the computer players' economies over
+longer games is unknown. Keep a matching modded copy for these saves even
+if you only build ornaments yourself.
 
 In a [two-player LAN test for v0.11.0-beta.1](BETA_011_VALIDATION.md#live-game-checks),
 Venetian and African homes, two decorative markets and a standard house
@@ -80,13 +179,48 @@ copy. Use separate saves for each Food profile.
 
 ## Validation
 
+- In a Dutch Food Off test, a pre-existing Hypatia save loaded after a
+  palette correction. The two mode buttons, ten culture emblems and the
+  Venetian Functional page appeared in-game. The cathedral showed a question
+  mark while the fishing hut was available.
+- The Venetian fishing hut on the coast showed 20 coins in upkeep.
+  Productivity rose from 0% to 72% and the stock reached five units of
+  food. The inland decorative hut cost five coins with no materials or
+  upkeep. The separate save contained both IDs on the same island, with
+  a settlement production record only for the coastal hut. After reloading,
+  both huts were present and the coastal hut still held five units of food.
+  It had no road connection, so collection remains unverified with Food Off.
+- In a Dutch Food On single-player test, both Venetian fishing huts were
+  built from their respective menus. The island had no other fisheries.
+  After the starting 50 tons of fish were moved to a ship, the warehouse
+  showed zero tons while the coastal hut held one. Once a dirt road
+  connected the two buildings, a cart collected the catch. The hut showed
+  zero tons and the warehouse showed two tons of fish (`Vis`).
+  The save contained both huts, five tons of fish in the warehouse and
+  a production record only for the coastal hut. After reload, both huts
+  were in place and the warehouse still held five tons. The coastal hut
+  reached 94% productivity and the warehouse stock rose to six tons.
+  The inland ornament had no production panel.
+- Six working models previously referenced a fourth palette. Loading the
+  African goat shed stalled the game before the town appeared. The builder
+  now reuses empty slots within the three supported by the game. Tests
+  check all 12,984 texture references added to each archive.
+- With Food Off, five stock buildings already fill the food producer index.
+  The two additional fisheries and Pirate farm retain the existing recipes
+  but omit the player registration bit to keep the index within five slots.
+  Territory transfers for these three variants still need a live check.
+  Food 0.6 uses separate outputs and keeps the original player flags.
+- The branch checks both menus, forward and back navigation, separate IDs,
+  all construction records and their economic fields against stock and
+  Food 0.6 inputs. The menu instruction tests use the stock and Food View
+  images in both Classic and Add-On mode. These checks do not establish
+  sustained production, collection, research unlocks or LAN synchronization.
 - For v0.11.0-beta.2, only the complete Dutch retail pack was available.
   The Dutch stock and Food 0.6 builds reproduce their reviewed hashes. The
   palette, frame-size, localized tooltip and catalogue tests run without
   game files. Fixtures cover the file inventories for all 63 nonempty
   language pack combinations with Food enabled and disabled. The other
   five languages still need checks against their actual text files.
-  In-game menus and building placement remain untested on this build.
 - To check native menu paths, set `ANNO_CULTURE_STOCK` and `ANNO_CULTURE_FOOD`
   to the corresponding copy roots before Culture Buildings is applied. Run
   `python -B -m unittest discover -s tests -p "test_culture*.py"` with Unicorn
