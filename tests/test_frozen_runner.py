@@ -83,6 +83,23 @@ class FrozenRunner(unittest.TestCase):
         self.assertEqual(value, dict(args=['literal with spaces', '--game-dir', 'C:/Games/Anno'],
                                     path0=str(self.script.parent), name='__main__'))
 
+    def test_tavern_uses_manifest_sources_and_the_reviewed_sprite_sheet_in_frozen_setup(self):
+        package = ROOT / 'src/anno1503_overhaul'
+        self.assertEqual(runner.source_directory(), package)
+        paths = [*package.glob('native/alcohol_*.c'), *package.glob('native/alcohol_*.h'),
+                 package / 'assets/tavern_goods.json']
+        files = {path.relative_to(ROOT).as_posix(): sha(path.read_bytes()) for path in paths}
+        with patch.object(sys, 'frozen', True, create=True), \
+             patch.object(runner, '__file__', str(ROOT / '_internal/anno1503_overhaul/frozen_runner.py')):
+            self.assertEqual(runner.source_directory(), package)
+            self.assertEqual(runner._tavern_preflight(ROOT, files), sorted(files))
+            for name in files:
+                with self.subTest(changed=name), self.assertRaisesRegex(runner.RunnerError, 'Tavern input'):
+                    runner._tavern_preflight(ROOT, {**files, name: '0' * 64})
+            with patch.object(runner, 'source_directory', return_value=ROOT / '_internal/anno1503_overhaul'), \
+                 self.assertRaisesRegex(runner.RunnerError, 'outside'):
+                runner._tavern_preflight(ROOT, files)
+
     def test_frozen_dispatch_retains_the_bootstrap_zip_at_path_zero(self):
         bootstrap = self.base / 'base_library.zip'
         with zipfile.ZipFile(bootstrap, 'x') as zipped:

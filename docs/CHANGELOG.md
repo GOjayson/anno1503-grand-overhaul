@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Selecting **Food overhaul** now includes Vodka, Beer and Rum. Small farms
+  produce Potatoes and Vodka from potato fields. Taverns show each drink's
+  stock and houses show how much of their Tavern demand has been met.
+- New Food installations include the drinks with any combination of World
+  Settings, Culture Buildings, Bug Fixes and Local-host multiplayer. Existing
+  installations keep their original rules.
+
 ## 0.11.0-beta.3
 
 Changes since [0.11.0-beta.2](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.2).

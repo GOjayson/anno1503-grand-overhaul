@@ -60,15 +60,36 @@ def _native_host(stock_native, view, welt, *, city_statistics_guard=False):
     return images
 
 
+def _drink_host(images, compiler, *, culture_buildings, city_statistics_guard):
+    """Reproduce the installer's native overlays in memory before compiling World Settings."""
+    from . import alcohol_data, alcohol_display, alcohol_tavern
+    game, view = images['AnnoGame.dll'], images['View.dll']
+    if culture_buildings:
+        from . import alcohol_culture_native
+        from .culture_buildings.compose import derive_view
+        from .culture_buildings.waterfront import derive_game
+        game = alcohol_culture_native.transform_game(derive_game(game, food_overhaul=True))
+        view = alcohol_culture_native.transform_view(derive_view(view, food_overhaul=True), compiler_path=compiler)
+    else:
+        game = alcohol_data.transform('AnnoGame.dll', game)
+        view = alcohol_display.transform_view(view, compiler_path=compiler)
+    welt = alcohol_tavern.transform_welt(images['AnnoWelt.dll'], compiler_path=compiler,
+                                         city_statistics_guard=city_statistics_guard)
+    return {**images, 'AnnoGame.dll':game, 'View.dll':view, 'AnnoWelt.dll':welt}
+
+
 def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_statistics_guard=False,
-            culture_buildings=False):
+            culture_buildings=False, drink_welt=None):
     stock._bug_fix_manifest(bug_fixes_enabled)
     if type(city_statistics_guard) is not bool or (city_statistics_guard and not bug_fixes_enabled):
         raise common.PackageError('City statistics protection requires the selected Bug Fixes option.')
-    combined._policy(city_statistics_guard=city_statistics_guard, public=True, culture_buildings=culture_buildings)
+    alcohol = drink_welt is not None
+    combined._policy(city_statistics_guard=city_statistics_guard, public=True,
+                     culture_buildings=culture_buildings, alcohol=alcohol)
     host = native.expected_native_hashes(city_statistics_guard=True) if city_statistics_guard else native.HOST_SHA256
-    runtime_pin = native.runtime_hash(city_statistics_guard, culture_buildings=culture_buildings, public=True)
-    engine_pin = native.engine_plan_hash(city_statistics_guard)
+    runtime_pin = native.runtime_hash(city_statistics_guard, culture_buildings=culture_buildings,
+                                      public=True, alcohol=alcohol)
+    engine_pin = native.engine_plan_hash(city_statistics_guard, alcohol=alcohol)
     originals, source_proof = _originals(source)
     # Reconstruct the complete native host even during validation. This proves
     # the Food outputs belong to the reviewed coherent source, independently of
@@ -103,7 +124,8 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
                   'WorldSettingsAI/CompLogicClassic.dll':'native/CompLogicClassic.food06.dll', **introduced}
     files.update({'world/'+name:value for name,value in payloads.items()})
     engine_name = 'world/developer/huge_world/runtime_engine_edits.json'
-    files[engine_name] = native.derive_engine_plan(welt, files[engine_name])
+    files[engine_name] = (native.derive_engine_plan(drink_welt, files[engine_name], alcohol=True) if alcohol
+                          else native.derive_engine_plan(welt, files[engine_name]))
     common._require_sha(files[engine_name], engine_pin, 'public combined engine plan')
     spec = dict(profile=PROFILE, version=WORLD_VERSION, food_version=VERSION, status='BETA',
                 food_enabled=True, host_root=str(copy), input_source_root=str(source), original_game_root=str(copy),
@@ -123,6 +145,8 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
         spec['culture_files'] = file_policy(True, source=source)
         spec['native_sha256'] = {**host, **{name: spec['culture_files'][name]['after_sha256']
                                        for name in ('View.dll', 'AnnoGame.dll')}}
+    if alcohol:
+        combined._bind_drinks(files, spec, source, drink_welt, city_statistics_guard=city_statistics_guard)
     files['world/world_patch.json'] = common._encoded(spec)
     files['launcher/launcher_config.json'] = common._encoded(dict(
         version='1.0.0', profile=PROFILE, food_version=VERSION, food_enabled=True,
@@ -176,7 +200,8 @@ def validate_public_food_world_package(path, source_game=None):
     culture_options = {'culture_buildings': True} if culture else {}
     files = _recipe(source, copy, common._read(root, 'world/native/AnnoWorldSettings.dll'),
                     common._read(root, food.VIEW_PAYLOAD), common._read(root, food.WELT_PAYLOAD),
-                    bug_fixes_enabled=enabled, city_statistics_guard=city_statistics_guard, **culture_options)
+                    bug_fixes_enabled=enabled, city_statistics_guard=city_statistics_guard, **culture_options,
+                    **combined._drink_inputs(root, manifest))
     expected = _manifest(source, copy, files, bug_fixes_enabled=enabled,
                          city_statistics_guard=city_statistics_guard, **culture_options)
     if common._encoded(manifest) != common._encoded(expected):
@@ -202,20 +227,13 @@ def validate_public_food_world_package(path, source_game=None):
                 launcher_path=root/'launcher', verified=True)
 
 
-def prepare_public_food_world_package(output_dir, source_game, copy_game, *, compiler_path,
-                                      bug_fixes_enabled=False, culture_buildings=False):
-    """Build one fresh closed package without reading any private input store."""
-    stock._bug_fix_manifest(bug_fixes_enabled)
-    combined._policy(city_statistics_guard=bug_fixes_enabled, public=True, culture_buildings=culture_buildings)
-    culture_options = {'culture_buildings': True} if culture_buildings else {}
-    source, copy = stock._paths(str(common._checked_path(Path(source_game))),
-                               str(common._checked_path(Path(copy_game), exists=False)))
-    output = common._package_output(output_dir, source, copy, None)
-    compiler = common._checked_path(Path(compiler_path))
+def _compile_runtime(output, source, copy, compiler, view, welt, *, bug_fixes_enabled,
+                     culture_buildings=False, alcohol=False):
+    """Compile against the exact final host and return its engine-plan input."""
     originals, source_proof = _originals(source)
-    view, unused = food._build_view_from_source(source, compiler)
-    welt, unused = food._build_welt_from_source(source, city_statistics_guard=bug_fixes_enabled)
     host = _native_host(originals, view, welt, city_statistics_guard=bug_fixes_enabled)
+    if alcohol:
+        host = _drink_host(host, compiler, culture_buildings=culture_buildings, city_statistics_guard=bug_fixes_enabled)
     ai, ai_proof = _private_ai(originals)
     assets, unused = beta_inputs.derive_beta_assets(source)
     workspace = common._package_output(output.parent/('build-food-world-'+uuid.uuid4().hex[:16]), source, copy, None)
@@ -229,10 +247,29 @@ def prepare_public_food_world_package(output_dir, source_game, copy_game, *, com
     report = native.build_public_food_world_runtime(workspace/'native-host', source, workspace/'assets', compiler,
         (ai, ai_proof), output=workspace/'runtime', source_proof={name:source_proof[name]
             for name in ('source_native_profile','source_native_sha256')},
-        city_statistics_guard=bug_fixes_enabled, **culture_options)
+        city_statistics_guard=bug_fixes_enabled, culture_buildings=culture_buildings, alcohol=alcohol)
     runtime_file = common._checked_path(Path(report['runtime_path']))
-    files = _recipe(source, copy, common._read(runtime_file.parent, runtime_file.name), view, welt,
-                    bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=bug_fixes_enabled, **culture_options)
+    return common._read(runtime_file.parent, runtime_file.name), host['AnnoWelt.dll'] if alcohol else None
+
+
+def prepare_public_food_world_package(output_dir, source_game, copy_game, *, compiler_path,
+                                      bug_fixes_enabled=False, culture_buildings=False, alcohol=False):
+    """Build one fresh closed package without reading any private input store."""
+    stock._bug_fix_manifest(bug_fixes_enabled)
+    combined._policy(city_statistics_guard=bug_fixes_enabled, public=True,
+                     culture_buildings=culture_buildings, alcohol=alcohol)
+    source, copy = stock._paths(str(common._checked_path(Path(source_game))),
+                               str(common._checked_path(Path(copy_game), exists=False)))
+    output = common._package_output(output_dir, source, copy, None)
+    compiler = common._checked_path(Path(compiler_path))
+    view, unused = food._build_view_from_source(source, compiler)
+    welt, unused = food._build_welt_from_source(source, city_statistics_guard=bug_fixes_enabled)
+    runtime, drink_welt = _compile_runtime(output, source, copy, compiler, view, welt,
+        bug_fixes_enabled=bug_fixes_enabled, culture_buildings=culture_buildings, alcohol=alcohol)
+    files = _recipe(source, copy, runtime, view, welt, bug_fixes_enabled=bug_fixes_enabled,
+                    city_statistics_guard=bug_fixes_enabled, culture_buildings=culture_buildings,
+                    drink_welt=drink_welt)
     files['manifest.json'] = common._encoded(_manifest(source, copy, files, bug_fixes_enabled=bug_fixes_enabled,
-                                                     city_statistics_guard=bug_fixes_enabled, **culture_options))
+                                                     city_statistics_guard=bug_fixes_enabled,
+                                                     culture_buildings=culture_buildings))
     return common._publish(files, output, source)

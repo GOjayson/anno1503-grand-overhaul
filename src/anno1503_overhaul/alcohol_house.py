@@ -8,11 +8,12 @@ import struct
 from . import alcohol_tavern
 from .food_household import HOUSE_VTABLE
 from .food_supply import relocation_entries
+from .frozen_runner import source_directory
 from .world_native import _align, _pe, checksum
 from .world_runtime_build import PE
 
 
-SOURCE = Path(__file__).with_name("native") / "alcohol_house.c"
+SOURCE = source_directory() / "native/alcohol_house.c"
 _PANEL = SOURCE.with_name("alcohol_panel.c")
 _HOUSE_SHA256 = "773c3900921eeed880d92de786dea283aab2e70c401c9d77d2702701e5711d4e"
 _PANEL_SHA256 = "ce546d4b9287b6b9979823cb38da2d3ab78249a84e4319781a4ed1a7cac061fc"

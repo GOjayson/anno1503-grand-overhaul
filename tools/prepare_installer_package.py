@@ -35,7 +35,7 @@ def main() -> int:
                 parser.error('Food 0.6 + World Settings requires --copy-game')
             from anno1503_overhaul.food_world_package import prepare_food_world_package
             root = prepare_food_world_package(args.baselines, args.output, args.source_game, args.copy_game,
-                                               compiler_path=args.compiler,
+                                               compiler_path=args.compiler, alcohol=True,
                                                **({'bug_fixes_enabled': True} if args.bug_fixes else {}))
         elif args.food_only:
             from anno1503_overhaul.food06_package import prepare_food06_package

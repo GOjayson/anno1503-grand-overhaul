@@ -10,7 +10,7 @@ Restoration returns managed files to the verified vanilla baseline.
 | Module | Priority | Current status | Selection constraints |
 | --- | --- | --- | --- |
 | World Settings | Default | Generate custom worlds with independent climate and island size limits | Single-player and multiplayer use the same installation. Select Local-host multiplayer for LAN games. |
-| Food overhaul | Optional | Food 0.6 adds five foods. Household supply affects housing growth and advancement. | Start a new world. Retain the matching installation for older saves. |
+| Food overhaul | Optional | Five foods plus Vodka, Beer and Rum in the development build. Household supply affects housing growth and advancement. | Start a new world. Retain the matching installation for older saves. |
 | Bug Fixes | Optional | Quest and sound corrections plus a city statistics correction with Food 0.6 | Setup checks quest and sound files in each installed pack. |
 | Culture Buildings | Optional | [Ten styles](CULTURE_BUILDINGS.md), 196 decorations and 106 functional options in this branch | Keep this feature installed for worlds using these buildings. |
 | Local-host multiplayer | Experimental | LAN and direct IPv4 play, including two-player LAN save and resume with separate flags | Match releases and feature selections on all PCs. Generated maps require World Settings. |
@@ -274,6 +274,10 @@ diet proportions, a read-only combined Food row in houses and matching native
 consumer icon backgrounds. The original Food icon is reused for the summary.
 The summary reads actual household supplies, adds no traded good or extra
 consumption and leaves the existing Fish starvation path unchanged.
+
+New installations automatically include the [three Tavern drinks](FOOD_OVERHAUL.md#tavern-drinks).
+The house panel shows the combined Tavern percentage beside the Food summary
+and individual drink fulfilment in the goods section.
 
 Food 0.6 requires a new endless world because zero-share needs are removed from
 lower tiers' records. It does not migrate old saves. Its separate combined

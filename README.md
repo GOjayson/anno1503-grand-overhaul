@@ -104,7 +104,10 @@ installer still has the earlier 157 choices.
 With Food 0.6, each unlocked food contributes its share of a household's diet
 toward population growth, loss and promotion. For example, a Pioneer house
 supplied with Fish and Potatoes can meet about 90% of its food requirement.
-Leave Food unchecked to keep the original economy.
+In the current development build, **Food overhaul** also includes
+[Vodka, Beer and Rum](docs/FOOD_OVERHAUL.md#tavern-drinks). Plant potatoes
+at a small farm for both food and Vodka. Later, supply Beer or Rum to
+meet Citizen demand. Leave Food unchecked to keep the original economy.
 
 ## Restore or change features
 

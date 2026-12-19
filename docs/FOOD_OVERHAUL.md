@@ -1,8 +1,9 @@
 # Food overhaul
 
 Select **Food overhaul** and **start a new endless world**. Setup automatically
-installs the latest supported version, currently Food 0.6. Leaving Food
-unchecked keeps the standard food economy.
+installs the latest supported version, currently Food 0.6. The current
+development build includes five foods and [three Tavern drinks](#tavern-drinks).
+Leaving Food unchecked keeps the standard food and alcohol economy.
 Each household's food supply affects growth, population loss and promotion.
 You can combine Food with World Settings, Bug Fixes, Culture Buildings
 and Local-host multiplayer.
@@ -17,10 +18,8 @@ add or remove a language pack, choose a new **Modded copy folder**.
 
 The original game's producers contribute to one shared Food good. The Food
 overhaul separates their output into Fish, Potatoes, Game meat, Bread and
-Butcher's meat. Existing production chains, inputs, timings and building costs
-remain unchanged. The hunting lodge keeps its hides output, and the small farm
-keeps alcohol production. Developers can test the
-[three-drink experiment](#three-drink-experiment) from the command line.
+Butcher's meat. The hunting lodge keeps its hides output. Plant potato
+fields at the small farm to produce both Potatoes and Vodka.
 
 Food 0.6 uses these shares of each tier's original total food requirement:
 
@@ -101,26 +100,13 @@ consumption continue to use the individual goods.
 Original game artwork is reconstructed from the player's supported files at
 preparation time; it is not added to this public repository.
 
-## Three-drink experiment
+## Tavern drinks
 
-Standard Food installations keep the original single alcohol good. To test
-Vodka, Beer and Rum with both [Culture Buildings](CULTURE_BUILDINGS.md)
-menus, close Anno and open PowerShell in the source checkout. Replace the
-two paths with your original game folder and a new, separate copy folder.
-Use Python with Pillow installed for the Culture menu artwork.
-
-```powershell
-$env:PYTHONPATH = 'src'
-$source = 'PATH_TO_GAME'
-$copy = 'PATH_TO_NEW_COPY'
-python -B -m anno1503_overhaul.alcohol --source $source --copy $copy --culture-buildings --install
-python -B -m anno1503_overhaul.food_launch --copy $copy
-```
-
-Omit `--culture-buildings` to test just Food and the three drinks. To check
-the game files without installing, omit `--install` and skip the launch
-command. Start a **new endless world** and keep saves with the copy that
-created them.
+Select **Food overhaul** in Setup to include Vodka, Beer and Rum automatically.
+You can enable [Culture Buildings](CULTURE_BUILDINGS.md) separately for the
+Pirate farm and Tavern. The published v0.11.0-beta.3 still has one Alcohol
+good. Keep older saves with their original installation and start a **new
+endless world** with the three drinks.
 
 | Drink | Production chain | Availability |
 | --- | --- | --- |
@@ -170,7 +156,7 @@ household tier. Aristocrats still require Wine.
 
 ### Reading the house panel
 
-In dev.7.4, an occupied house shows **Tavern** in the same right-hand column
+An occupied house shows **Tavern** in the same right-hand column
 as **Food** once the Tavern unlocks. Its percentage stays visible under
 the icon. Hover over the number for advice on which drinks to supply.
 
@@ -233,10 +219,10 @@ earlier deliveries to wear off between trials.
 
 The source build uses the same compiler and supported History Edition
 files as Food 0.6. Run `python -B -m unittest discover -s tests -p "test_alcohol*.py"`
-to check the experiment. Native execution and installation checks require
+to check the three drinks. Native execution and installation checks require
 local copies of the game files. Set `ANNO_TEST_TAVERN_INSTALL=1` to include
-temporary installation and restoration checks with and without Culture
-Buildings. The combined build requires Pillow to prepare the menu artwork.
+temporary installation and restoration checks for Food alone, Food with
+Culture Buildings and Food with Bug Fixes. The Culture build requires Pillow.
 To check the artwork independently, set `ANNO_ALCOHOL_CULTURE_ART` to a
 Food 0.6 copy with both Culture menus and the original single alcohol good.
 

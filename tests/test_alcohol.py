@@ -71,7 +71,8 @@ class SelectionAndLabels(unittest.TestCase):
             for culture in (False, True):
                 chosen = selection()
                 chosen["features"]["culture_buildings"] = culture
-                inputs, current = alcohol._policy(root, culture_buildings=culture)
+                inputs = alcohol.file_policy(root, culture_buildings=culture)
+                current = {name: pin["after_sha256"] for name, pin in inputs.items()}
                 first = current | {name: pins[int(culture)] for name, pins in original.items()}
                 first["AnnoWelt.dll"] = "9135c8f97ea95652e578920bc31aeeaac72996347b25a75017d461d3cfdd983f"
                 first["View.dll"] = ("12d86ce33fdb738b28a1a2a4f7673f5da2c84fe71c923a6958d7da4704d11ca4" if culture
@@ -147,7 +148,7 @@ class SelectionAndLabels(unittest.TestCase):
         record["alcohol_version"] = alcohol.VERSION
         self.assertEqual(installer.installed_launch_kind(record), "food06")
 
-    def test_three_drink_experiment_has_its_own_source_entry_point(self):
+    def test_old_source_command_uses_the_same_default_food_selection(self):
         for command in ("check_install", "install"):
             for culture in (False, True):
                 argv = ["--source", "original", "--copy", "test"]
@@ -158,24 +159,30 @@ class SelectionAndLabels(unittest.TestCase):
                 with self.subTest(command=command, culture=culture), patch.object(installer, command) as build, \
                         patch("builtins.print"):
                     self.assertEqual(alcohol.main(argv), 0)
-                    self.assertEqual(build.call_args.kwargs["food_version"], food06_package.VERSION)
-                    self.assertTrue(build.call_args.kwargs["alcohol"])
+                    self.assertNotIn("alcohol", build.call_args.kwargs)
                     features = build.call_args.args[2]["features"]
                     self.assertEqual(features, dict(selection()["features"], culture_buildings=culture))
 
-    def test_requires_food_with_only_culture_buildings_optional(self):
-        features = selection()["features"]
-        alcohol.require_selection(features, food06_package.VERSION)
-        for enabled in (True, False):
-            selected = dict(features, culture_buildings=enabled)
-            alcohol.require_selection(selected, food06_package.VERSION)
-            for key in features.keys() - {"culture_buildings"}:
-                with self.subTest(key=key, culture=enabled), self.assertRaises(ValueError):
-                    alcohol.require_selection({**selected, key: not selected[key]}, food06_package.VERSION)
-        with self.assertRaises(ValueError):
-            alcohol.require_selection(features, installer.FOOD05_VERSION)
-        with patch.object(sys, "frozen", True, create=True), self.assertRaises(ValueError):
-            alcohol.require_selection(features, food06_package.VERSION)
+    def test_frozen_food_verifier_requires_the_selected_guard_and_exact_journal(self):
+        chosen = selection()
+        record = dict(profile=chosen, food_version=food06_package.VERSION, alcohol_version=alcohol.VERSION)
+        with patch.object(sys, "frozen", True, create=True), \
+                patch.object(alcohol.vanilla, "installed_locales", return_value=("Nl",)):
+            files = alcohol.file_policy(ROOT)
+            guarded = alcohol.file_policy(ROOT, city_statistics_guard=True)
+            self.assertEqual({name for name in files if files[name] != guarded[name]}, {"AnnoWelt.dll"})
+            journal = dict(edits=[dict(entry, existed=True, name=name) for name, entry in files.items()])
+            self.assertEqual(alcohol.verify_installation(ROOT, ROOT, record, journal)["AnnoWelt.dll"],
+                             alcohol.alcohol_tavern.WELT_SHA256)
+            for overrides in ({"food_version": installer.FOOD05_VERSION}, {"city_statistics_guard": True},
+                              {"alcohol_version": "unknown"}, {"profile": {"features": {"food_overhaul": False}}}):
+                with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                    alcohol.verify_installation(ROOT, ROOT, dict(record, **overrides), journal)
+            with patch.dict(journal["edits"][0], after_size=1), self.assertRaises(ValueError):
+                alcohol.verify_installation(ROOT, ROOT, record, journal)
+            journal["edits"].append({"name": "unexpected"})
+            with self.assertRaises(ValueError):
+                alcohol.verify_installation(ROOT, ROOT, record, journal)
 
     def test_six_locales_keep_all_other_labels(self):
         for language, words in resources._NAMES.items():
@@ -278,7 +285,10 @@ class AlcoholTransaction(unittest.TestCase):
             self.skipTest("The optional Culture Buildings installer needs Pillow.")
         self.install_round_trip(culture=True)
 
-    def install_round_trip(self, *, culture):
+    def test_stock_to_three_drinks_and_bug_fixes_and_back(self):
+        self.install_round_trip(culture=False, fixes=True)
+
+    def install_round_trip(self, *, culture, fixes=False):
         # Only the input files used by Food and the startup verifier are
         # copied. No live game or existing installation is touched.
         with tempfile.TemporaryDirectory(prefix="anno-alcohol-check-") as temp:
@@ -287,18 +297,26 @@ class AlcoholTransaction(unittest.TestCase):
             shutil.copytree(STOCK, source)
             for name in ("Anno1503.exe", "AnnoScene.dll"):
                 shutil.copyfile(FOOD / name, source / name)
-            options = dict(food_version=food06_package.VERSION, alcohol=True)
+            if fixes:
+                from anno1503_overhaul import ambient_sound, bug_fixes
+                quests = bug_fixes.king_of_ore_assets(FOOD)
+                sounds = ambient_sound.ambient_sound_assets(FOOD, (q.locale for q in quests))
+                for name in [*(q.quest_path for q in quests), *(q.scene_path for q in quests),
+                             *(s.path for s in sounds)]:
+                    (source/name).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(FOOD/name, source/name)
             chosen = selection()
             chosen["features"]["culture_buildings"] = culture
+            chosen["features"]["bug_fixes"] = fixes
             # The temporary stock fixture has no running processes. Never
             # interact with live sessions or use an existing copy as a target.
             with patch.object(installer, "_workspace", return_value=folder), \
                     patch.object(installer, "require_game_closed"):
-                plan = installer.check_install(source, copy, chosen, **options)
+                plan = installer.check_install(source, copy, chosen)
                 self.assertEqual(plan["alcohol_version"], alcohol.VERSION)
                 self.assertFalse(copy.exists())
-                record = installer.install(source, copy, chosen, package=Path(plan["package_root"]),
-                                           **options)
+                record = installer.install(source, copy, chosen, package=Path(plan["package_root"]))
+            self.assertEqual(record["alcohol_version"], alcohol.VERSION)
             journal = legacy_adapter.read_manifest(copy)
             policy = alcohol.verify_installation(source, copy, record, journal)
             self.assertEqual(len(policy), 21)
@@ -313,6 +331,7 @@ class AlcoholTransaction(unittest.TestCase):
             self.assertIs(record["profile"]["features"]["culture_buildings"], culture)
             other = selection()
             other["features"]["culture_buildings"] = not culture
+            other["features"]["bug_fixes"] = fixes
             with self.assertRaises(ValueError):
                 alcohol.verify_installation(source, copy, dict(record, profile=other), journal)
             if culture:
@@ -332,6 +351,8 @@ class AlcoholTransaction(unittest.TestCase):
             with patch.object(installer, "require_game_closed"):
                 installer.restore(copy)
             self.assertEqual(filesystem.read_copy_marker(copy)["phase"], "restored")
+            for entry in journal["edits"]:
+                self.assertEqual(filesystem.file_sha(copy/entry["name"]), entry["before_sha256"])
             for name, pin in food_world_policy.FOOD_FILES.items():
                 self.assertEqual(filesystem.file_sha(copy/name), pin["before_sha256"])
                 self.assertEqual(filesystem.file_sha(source/name), pin["before_sha256"])

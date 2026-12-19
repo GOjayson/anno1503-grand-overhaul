@@ -86,6 +86,15 @@ def application_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+def source_directory() -> Path:
+    """Locate package data in Python or the public tree verified by configure_worker."""
+    if getattr(sys, 'frozen', False):
+        # PyInstaller's module __file__ points into _internal. The release
+        # manifest covers the native sources and artwork in src instead.
+        return application_root() / 'src/anno1503_overhaul'
+    return Path(__file__).resolve().parent
+
+
 def _plain(path, *, exists=True):
     if '..' in Path(path).parts:
         raise RunnerError('Parent traversal is not supported in beta helper paths.')
@@ -502,6 +511,29 @@ def verify_retained_worker(record) -> Path:
     return worker
 
 
+def _tavern_preflight(root, files):
+    """Exercise the installer's actual paths without compiling or opening the game."""
+    from . import alcohol_house, alcohol_resources, alcohol_tavern
+    inputs = (alcohol_tavern._SOURCE, alcohol_house.SOURCE, alcohol_house._PANEL,
+              alcohol_tavern._SOURCE.with_name('alcohol_porter.h'),
+              alcohol_house.SOURCE.with_name('alcohol_nearby.h'),
+              alcohol_house.SOURCE.with_name('alcohol_fulfillment.h'),
+              source_directory() / 'assets/tavern_goods.json')
+    names = []
+    for path in inputs:
+        if not path.is_relative_to(root / 'src/anno1503_overhaul'):
+            raise RunnerError('A Tavern input is outside the verified source tree.')
+        name = path.relative_to(root).as_posix()
+        if name not in files or _hash(path) != files[name]:
+            raise RunnerError('Missing or changed Tavern input: ' + name)
+        names.append(name)
+    for size in (39, 50):
+        sheet = alcohol_resources._artwork(size)
+        if not {'vodka', 'beer', 'rum'} <= sheet.keys():
+            raise RunnerError('Incomplete Tavern artwork.')
+    return sorted(names)
+
+
 def main(arguments=None, *, trusted_release_sha256=None, expected_worker_sha256=None):
     sys.dont_write_bytecode = True
     try:
@@ -550,7 +582,7 @@ def main(arguments=None, *, trusted_release_sha256=None, expected_worker_sha256=
                 return exc.code if isinstance(exc.code, int) else 2
         if arguments == ['--runtime-info']:
             root = application_root()
-            _release(root)
+            unused, files = _release(root)
             from . import packages, world_options, world_runtime_build
             import pefile
             import capstone
@@ -567,6 +599,7 @@ def main(arguments=None, *, trusted_release_sha256=None, expected_worker_sha256=
                 compiler_present=(root / 'tools/compiler/zig.exe').is_file(),
                 compiler_license_present=(root / 'tools/compiler/LICENSE').is_file(),
                 bytecode_writes_disabled=sys.dont_write_bytecode,
+                tavern_inputs=_tavern_preflight(root, files),
                 production_dependency_preflight=dependency_check)
             print(json.dumps(value, sort_keys=True), flush=True)
             return 0

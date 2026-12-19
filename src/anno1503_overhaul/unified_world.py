@@ -35,6 +35,14 @@ _RUNTIMES = {
         "685beda72f3dd267ffc168555aa137be81e6a2e9c5ebd192dbbe9c13b2debb77",
         "63f0dc51511cde57d096c20a5520c6fe6ff20b3706fc5c74deae2169eed47429",
     ),
+    "food-drinks": (
+        "f7c42d470e11c1b0be27c71b8558a2c32d92c1b62ab6ca25f98352017c3d2fdc",
+        "0ee2f9a99f1907569d593675d9f137e5649437df72802f5c0f44b20dc16135bd",
+    ),
+    "food-drinks-city-statistics": (
+        "14dcc132e1ea20a3d6171fdf6d184cedec660c7720e2e9fd35682593c1498dae",
+        "c1b53511142c6417acee7c6255eb48b5ec27b6286b5647fe700dfaddc58ce7f4",
+    ),
 }
 
 # Digest of the sorted startup module manifest, including the adapter that
@@ -53,19 +61,32 @@ _HOSTS = {
         "7fae325cdcb4a95f71010f91d5545627e6fe81e8ab3b618f675a4cb592241499",
         "d18f12bd05260af76e94f902cee0c70916305f4e33b015cde67b9950e03bb83b",
     ),
+    "food-drinks": (
+        "05236636da81d4cb82ff695b236817301fcc763b2a41b1231e964d4af3b4c708",
+        "c203b036ab8ce566b6fb9cdb8f271c4b7a53e5194751433bcbe1c1f68f131a0a",
+    ),
+    "food-drinks-city-statistics": (
+        "ab9eb8690713faf5aeb541d4b5aab6e67094592a3fa81bf4f1f64b7cf8bd1320",
+        "4caee9df673383b8688ed96fec70a1a50a3898bba654c48f8b09d675988d70c9",
+    ),
 }
 
 
-def _profile(food, guard):
-    return ("food-city-statistics" if guard else "food") if food else "stock"
+def _profile(food, guard, alcohol):
+    if type(alcohol) is not bool or (alcohol and not food):
+        raise ValueError("The three-drink profile requires Food.")
+    if not food:
+        return "stock"
+    base = "food-drinks" if alcohol else "food"
+    return base + ("-city-statistics" if guard else "")
 
 
-def runtime_pin(food, guard, culture):
-    return _RUNTIMES[_profile(food, guard)][culture]
+def runtime_pin(food, guard, culture, *, alcohol=False):
+    return _RUNTIMES[_profile(food, guard, alcohol)][culture]
 
 
-def verify_startup(pins, flags):
-    profile = _profile(flags["food_overhaul"], flags["bug_fixes"])
+def verify_startup(pins, flags, *, alcohol=False):
+    profile = _profile(flags["food_overhaul"], flags["bug_fixes"], alcohol)
     if _sha(json.dumps(pins, sort_keys=True).encode()) != _HOSTS[profile][flags["culture_buildings"]]:
         raise ValueError("The installed game modules differ from the shared World Settings profile.")
 
@@ -140,7 +161,7 @@ def _stage_host(folder, images):
     return folder
 
 
-def build_payload(source, projected, multiplayer, compiler, scratch, features):
+def build_payload(source, projected, multiplayer, compiler, scratch, features, *, alcohol=False):
     """Use the selected public SP build as the base for the shared menu."""
     from .world_settings_multiplayer_faction_activity import derive_multiplayer_faction_ai
 
@@ -158,10 +179,10 @@ def build_payload(source, projected, multiplayer, compiler, scratch, features):
         from .food06_package import _build_game_from_source, _build_view_from_source
         from .food_world_public import _private_ai
 
-        # The SP recipe independently recomposes Culture Buildings and checks
-        # the View and Game images against the Food-only bases before binding LAN.
+        # Older Food builds recompose Culture in the SP recipe. Three-drink
+        # builds verify the final composed Game and View before binding LAN.
         base = {**projected, "Anno1503.exe": stock["Anno1503.exe"]}
-        if culture:
+        if culture and not alcohol:
             base["View.dll"], _ = _build_view_from_source(source, compiler)
             base["AnnoGame.dll"] = _build_game_from_source(source)
         game = _stage_host(scratch / "food-host", base)
@@ -178,7 +199,7 @@ def build_payload(source, projected, multiplayer, compiler, scratch, features):
     output = scratch / "world-compiler"
     result = options._build_options_runtime(
         public.get("profile", "world-only"), game, output=output, _public_inputs=public,
-        _food06_profile=food, city_statistics_guard=guard, _culture_buildings=culture,
+        _food06_profile=food, city_statistics_guard=guard, _culture_buildings=culture, _alcohol=alcohol,
         _unified_host=dict(root=root, host=pins, base={name: _sha(projected[name]) for name in AI_NAMES}),
         _multiplayer_preview=True, _multiplayer_visibility_pins=visibility,
         _multiplayer_huge_planning=True, _multiplayer_huge_engine_frame=root / FRAME,

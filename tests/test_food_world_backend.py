@@ -174,6 +174,52 @@ class FoodWorldBackendTests(unittest.TestCase):
     def write_installation(self):
         (self.copy / self.backend.INSTALL_RECORD).write_text(json.dumps(self.installation))
 
+    def test_three_drink_worker_checks_final_overlay_and_installed_selection(self):
+        from anno1503_overhaul import alcohol, food_world_runtime
+
+        self.enable_bug_fixes()
+        self.spec.update(food_version=food_world_package.VERSION, culture_files=deepcopy(self.food_policy))
+        final = deepcopy(self.food_policy)
+        name, residents = 'Data/BGruppen.dat', b'Food, Culture and three drinks'
+        final[name].update(after_size=len(residents), after_sha256=self.tx.sha(residents))
+        files = {'world/world_mod.py': (ROOT / 'src/anno1503_overhaul/food_world_backend.py').read_bytes(),
+                 'world/support/food_world_policy.py': b''}
+        with patch.object(alcohol, 'file_policy', return_value=final), patch.object(
+                food_world_runtime, 'expected_native_hashes', return_value=self.spec['native_sha256']):
+            food_world_package._bind_drinks(files, self.spec, self.source, self.native, city_statistics_guard=True)
+        (self.package / 'world_patch.json').write_text(json.dumps(self.spec))
+        local_policy = ModuleType('food_world_policy')
+        local_policy.PROFILE, local_policy.food_files = policy.PROFILE, policy.food_files
+        exec(files['world/support/food_world_policy.py'], local_policy.__dict__)
+        self.stack.enter_context(patch.dict(sys.modules, {'food_world_policy':local_policy}))
+        exec(files['world/world_mod.py'], self.backend.__dict__)
+        state, edits = self.backend.build_edits(self.copy, self.spec, progress=lambda _: None)
+        self.assertEqual(next(edit.after for edit in edits if edit.name == name), self.after[name])
+        edits = [edit if edit.name != name else self.tx.Edit(name, self.before[name], residents,
+                 len(self.before[name])) for edit in edits]
+        edits.extend(self.tx.Edit(key, value, self.bug_after[key], len(value))
+                     for key, value in self.bug_before.items())
+        self.tx.install(self.copy, edits, state)
+        self.installation = dict(schema=1, status='installed', copy_root=str(self.copy),
+            source_root=str(self.source), profile=dict(features=dict(food_overhaul=True, culture_buildings=True,
+                world_settings=True, bug_fixes=True, lan_multiplayer=False)), bug_fixes_version='1.2',
+            bug_fix_quests=self.bug_recipe['quests'], bug_fix_sounds=self.bug_recipe['sounds'],
+            food_version=food_world_package.VERSION, alcohol_version=alcohol.VERSION, city_statistics_guard=True)
+        self.write_installation()
+        self.backend.verify_activation(self.copy)
+        for field, wrong in [('alcohol_version', 'previous'), ('city_statistics_guard', False)]:
+            with self.subTest(field=field), patch.dict(self.installation, {field: wrong}):
+                self.write_installation()
+                with self.assertRaisesRegex(ValueError, 'three-drink World'):
+                    self.backend.verify_activation(self.copy)
+        self.write_installation()
+        self.spec['alcohol_files'][name]['after_sha256'] = self.tx.sha(self.after[name])
+        (self.package / 'world_patch.json').write_text(json.dumps(self.spec))
+        with self.assertRaisesRegex(ValueError, 'three-drink World'):
+            self.backend.verify_activation(self.copy)
+        self.assertEqual(self.tx.restore(self.copy), 'vanilla')
+        self.assertEqual((self.copy / name).read_bytes(), self.before[name])
+
     def test_one_composed_transaction_is_restorable_and_preserves_source_and_saves(self):
         state, edits = self.backend.build_edits(self.copy, self.spec, progress=lambda _: None)
         self.assertEqual(state, 'vanilla')

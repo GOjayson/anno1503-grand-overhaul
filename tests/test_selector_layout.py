@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from anno1503_overhaul import beta_paths, installer, selector
+from anno1503_overhaul import alcohol, beta_paths, installer, selector
 
 
 WORK_AREAS = ((1024, 768, 1), (960, 540, 2), (800, 520, 1.5), (800, 520, 2))
@@ -111,6 +111,7 @@ class SelectorLayout(unittest.TestCase):
     def test_source_and_packaged_setup_use_current_food_without_a_version_picker(self):
         def result(source, target, profile, **options):
             return dict(profile=profile, copy_root=str(target), package_root='prepared',
+                        alcohol_version=alcohol.VERSION if profile['features']['food_overhaul'] else None,
                         creates_copy=False, food_version=options.get('food_version'))
 
         for packaged in (False, True):
@@ -138,6 +139,8 @@ class SelectorLayout(unittest.TestCase):
                         self.assertFalse(buttons[ACTIONS[0]].instate(['disabled']), summary.get('1.0', 'end'))
                         api.assert_called_once()
                         self.assertEqual(api.call_args.args[2]['features']['food_overhaul'], enabled)
+                        self.assertNotIn('alcohol', api.call_args.kwargs)
+                        self.assertEqual('Vodka, Beer and Rum' in summary.get('1.0', 'end'), enabled)
                         self.assertEqual(api.call_args.kwargs['food_version'],
                                          installer.FOOD06_VERSION if enabled else None)
                         api.reset_mock()

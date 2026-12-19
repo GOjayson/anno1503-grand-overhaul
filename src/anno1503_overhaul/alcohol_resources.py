@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from hashlib import sha256
 import json
-from pathlib import Path
 import re
 import struct
 
 from . import food_artwork as art
+from .frozen_runner import source_directory
 
 
 _NAMES = {
@@ -63,7 +63,7 @@ _ART_SHA256 = "aae0ac07e9ea8b7a48ea07518b6689122fe282facd1897201eb181f86d55777d"
 
 
 def _artwork(size):
-    raw = Path(__file__).with_name("assets").joinpath("tavern_goods.json").read_text(encoding="ascii").strip()
+    raw = (source_directory() / "assets/tavern_goods.json").read_text(encoding="ascii").strip()
     if sha256(raw.encode("ascii")).hexdigest() != _ART_SHA256:
         raise ValueError("The Tavern artwork differs from the reviewed sprite sheet.")
     return json.loads(raw)[str(size)]

@@ -178,6 +178,47 @@ class PublicFoodWorldTests(unittest.TestCase):
             with self.subTest(flag=flag),self.assertRaises(common.PackageError):self.prepare(flag)
         self.runtime_builder.assert_not_called();self.view_builder.assert_not_called()
 
+    def test_three_drink_package_seals_native_host_plan_and_final_file_policy(self):
+        # Isolated backend fixtures restore sys.modules between tests.
+        from importlib import import_module
+        alcohol = import_module('anno1503_overhaul.alcohol')
+
+        drink_welt = self.welt + b'-tavern'
+        host = {**self.host, 'AnnoWelt.dll': common._sha(drink_welt)}
+        final = combined.food_files()
+        for name in host.keys() & final.keys():
+            final[name]['after_sha256'] = host[name]
+        self.stack.enter_context(patch.object(native, 'ALCOHOL_RUNTIME_SHA256', (self.runtime_pin, 'a'*64)))
+        self.stack.enter_context(patch.object(native, 'ALCOHOL_ENGINE_PLAN_SHA256', common._sha(self.engine)))
+        self.stack.enter_context(patch.object(native, 'expected_native_hashes', return_value=host))
+        self.stack.enter_context(patch.object(alcohol, 'file_policy', return_value=final))
+        self.stack.enter_context(patch.object(public, '_drink_host', return_value={
+            **self.originals, 'AnnoWelt.dll': drink_welt}))
+        public.prepare_public_food_world_package(self.output, self.source, self.copy,
+                                                 compiler_path=self.compiler, alcohol=True)
+        metadata = common.validate_package(self.output, self.source)
+        spec = json.loads((self.output/'world/world_patch.json').read_bytes())
+        self.assertEqual(metadata['alcohol_version'], alcohol.VERSION)
+        self.assertEqual(spec['alcohol_version'], alcohol.VERSION)
+        self.assertEqual(spec['native_sha256'], host)
+        self.assertEqual(spec['alcohol_files'], final)
+        self.assertEqual((self.output/public.food.WELT_PAYLOAD).read_bytes(), self.welt)
+        self.assertEqual(self.engine_builder.call_args.args[0], drink_welt)
+        self.assertTrue(self.engine_builder.call_args.kwargs['alcohol'])
+        self.assertTrue(self.runtime_builder.call_args.kwargs['alcohol'])
+        self.assertEqual((self.runtime_builder.call_args.args[0]/'AnnoWelt.dll').read_bytes(), drink_welt)
+        manifest_path = self.output/'manifest.json'
+        manifest = json.loads(manifest_path.read_bytes())
+        for version in (None, 'previous'):
+            manifest_path.write_bytes(common._encoded(dict(manifest, alcohol_version=version)))
+            with self.assertRaises(common.PackageError):
+                common.validate_package(self.output, self.source)
+        manifest_path.write_bytes(common._encoded(manifest))
+        (self.output/combined.DRINK_WELT).write_bytes(self.welt)
+        self.bless(combined.DRINK_WELT)
+        with self.assertRaises(common.PackageError):
+            common.validate_package(self.output, self.source)
+
     def test_unknown_files_or_directories_and_wrong_source_are_refused(self):
         self.prepare()
         with self.assertRaises(common.PackageError):public.validate_public_food_world_package(self.output,self.copy)

@@ -20,7 +20,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from anno1503_overhaul import __main__ as cli, beta_paths, food06_package, food_launch
+from anno1503_overhaul import __main__ as cli, alcohol, beta_paths, food06_package, food_launch
 from anno1503_overhaul import installer, packages, vanilla, world_options_package, frozen_runner
 from anno1503_overhaul import multiplayer_recipe, shortcuts
 from anno1503_overhaul.profile import default_profile
@@ -97,7 +97,9 @@ def resolve_copy(spec, root, package=None):
         self.addCleanup(public_patch.stop)
         self.constructor_public_world06 = public_module.prepare_public_food_world_package
         self.compiler = self.mock(beta_paths, 'compiler_path', return_value=self.root / 'compiler')
+        self.drinks = self.mock(alcohol, "compose", side_effect=lambda src, root, edits, **kw: tuple(edits))
         self.metadata = dict(kind=installer.FOOD06_PACKAGE_KIND, verified=True, copy_root=str(self.copy),
+                             alcohol_version=alcohol.VERSION,
                              feature_versions={"food_overhaul":installer.FOOD06_VERSION},
                              new_world_required=True, old_save_migration_supported=False, world_settings_supported=False)
         self.validator = self.mock(packages, "validate_package", side_effect=lambda *args, **kwargs: dict(self.metadata))
@@ -141,6 +143,8 @@ def resolve_copy(spec, root, package=None):
         def prepare(source, read, scratch, *, world_settings, features, **kwargs):
             self.assertTrue(world_settings)
             self.assertEqual(features, selected['features'])
+            self.drinks.assert_called_once()
+            self.assertIs(kwargs['alcohol'], True)
             self.assertEqual(read('Sample.dat'), b'food06 fixture')
             return {runtime: b'shared runtime'}, {'schema': 1, 'unified_world': True}
 
@@ -155,8 +159,11 @@ def resolve_copy(spec, root, package=None):
         self.assertEqual((self.copy / runtime).read_bytes(), b'shared runtime')
         self.assertEqual({edit['name'] for edit in installer._verify_journal(self.copy)['edits']},
                          {'Sample.dat', runtime})
-        with self.assertRaisesRegex(installer.InstallerError, 'packaged Windows Setup'):
+        self.assertEqual(record['alcohol_version'], alcohol.VERSION)
+        with (patch.object(multiplayer_recipe, 'verify_multiplayer_food') as verify,
+              self.assertRaisesRegex(installer.InstallerError, 'packaged Windows Setup')):
             installer.launch_installed_game(self.copy)
+        verify.assert_called_once_with(record, installer._verify_journal(self.copy))
         saved = self.copy / 'preserved-save.txt'
         saved.write_bytes(b'progress')
         self.assertTrue(installer.restore(self.copy)['restored'])
@@ -180,6 +187,8 @@ def resolve_copy(spec, root, package=None):
         def prepare(source, read, scratch, *, world_settings, features, **kwargs):
             self.assertTrue(world_settings)
             self.assertFalse(features['food_overhaul'])
+            self.drinks.assert_not_called()
+            self.assertIs(kwargs['alcohol'], False)
             self.assertEqual(read('AnnoFrame.dll'), b'stock')
             return {runtime: b'shared runtime', 'AnnoFrame.dll': b'combined'}, metadata
 
@@ -188,6 +197,7 @@ def resolve_copy(spec, root, package=None):
               patch.object(frozen_runner, 'retain_worker', return_value=retained) as retain,
               patch.object(multiplayer_recipe, 'prepare_multiplayer_payload', side_effect=prepare)):
             record = installer.install(self.source, self.copy, selected)
+        self.assertNotIn('alcohol_version', record)
         self.assertEqual(record['launch_mode'], 'unified')
         self.constructor06.assert_not_called()
         retain.assert_called_once()
@@ -287,7 +297,7 @@ def resolve_copy(spec, root, package=None):
             plan = installer.check_install(self.source, self.copy, profile(world=True), food_version=installer.FOOD06_VERSION)
         self.constructor_public_world06.assert_called_once()
         self.assertEqual(self.constructor_public_world06.call_args.args[1:], (self.source, self.copy))
-        self.assertEqual(self.constructor_public_world06.call_args.kwargs, {'compiler_path': self.root / 'compiler'})
+        self.assertEqual(self.constructor_public_world06.call_args.kwargs, {'compiler_path': self.root / 'compiler', 'alcohol': True})
         self.constructor_world06.assert_not_called()
         self.constructor06.assert_not_called()
         self.constructor05.assert_not_called()
@@ -313,7 +323,7 @@ def resolve_copy(spec, root, package=None):
         with patch.object(sys, 'frozen', True, create=True):
             installer.check_install(self.source, self.copy, selected, food_version=installer.FOOD06_VERSION)
         self.constructor_public_world06.assert_called_once()
-        self.assertEqual(self.constructor_public_world06.call_args.kwargs, {'compiler_path':self.root / 'compiler'})
+        self.assertEqual(self.constructor_public_world06.call_args.kwargs, {'compiler_path': self.root / 'compiler', 'alcohol': True})
         self.constructor_world06.assert_not_called()
         self.assertFalse(self.copy.exists())
 
@@ -387,6 +397,13 @@ def resolve_copy(spec, root, package=None):
                 self.assertEqual(result["food_version"], installer.FOOD06_VERSION)
                 self.assertTrue(result["new_world_required"])
 
+    def test_unversioned_combined_package_must_be_rebuilt_for_the_tavern_runtime(self):
+        self.metadata.update(kind=installer.FOOD_WORLD06_PACKAGE_KIND, food_enabled=True, world_settings_supported=True)
+        del self.metadata["alcohol_version"]
+        with self.assertRaisesRegex(installer.InstallerError, "Vodka, Beer and Rum"):
+            installer.check_install(self.source, self.copy, profile(world=True), package=self.prepared)
+        self.assertFalse(self.copy.exists())
+
     def test_default_combined_profile_uses_current_recipe_even_with_development_inputs(self):
         self.metadata.update(kind=installer.FOOD_WORLD06_PACKAGE_KIND, food_enabled=True, world_settings_supported=True)
         with patch.object(installer.adapter, "prepare_edits") as proof:
@@ -447,6 +464,8 @@ def resolve_copy(spec, root, package=None):
               patch.object(beta_paths, 'application_data', return_value=self.root / 'appdata')):
             record = installer.install(self.source, self.copy, profile(), package=self.prepared,
                                        food_version=installer.FOOD06_VERSION)
+            self.drinks.assert_called_once()
+            self.assertEqual(record['alcohol_version'], alcohol.VERSION)
             self.assertEqual(record['launcher_runtime'], retained)
             retain.assert_called_once_with(self.root / 'release', self.root / 'appdata/Launchers')
             (self.copy / 'preserved-save.txt').write_text('player progress')
@@ -528,7 +547,7 @@ class Food06CLITests(unittest.TestCase):
                 self.assertEqual(tool.main(), 0)
                 builder.prepare_food_world_package.assert_called_once_with(
                     Path('reviewed-inputs'), Path('prepared'), Path('original'), Path('managed'),
-                    compiler_path=Path('reviewed-zig'), bug_fixes_enabled=True)
+                    compiler_path=Path('reviewed-zig'), alcohol=True, bug_fixes_enabled=True)
                 self.assertIs(json.loads(output.getvalue())['bug_fixes_enabled'], True)
 
     def test_preparation_tool_rejects_an_ignored_bug_fixes_flag_for_other_profiles(self):

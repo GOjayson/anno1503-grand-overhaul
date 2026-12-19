@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from anno1503_overhaul import filesystem, installer, packages, vanilla
+from anno1503_overhaul import alcohol, beta_paths, filesystem, installer, packages, vanilla
 from anno1503_overhaul.profile import default_profile
 
 
@@ -58,6 +58,8 @@ class InstallerLifecycleTests(unittest.TestCase):
         self.profile["features"]["world_settings"] = False
         self.profile["features"]["food_overhaul"] = True
         self.closed = self.patch(installer, "require_game_closed")
+        self.patch(beta_paths, "compiler_path", return_value=self.repo / "zig")
+        self.drinks = self.patch(alcohol, "compose", side_effect=lambda src, root, edits, **kw: tuple(edits))
         self.patch(installer, "REPO", self.repo)
         self.validate_package = self.patch(packages, "validate_package", return_value={
             "verified": True, "copy_root": str(self.target), "kind": installer.FOOD06_PACKAGE_KIND,
@@ -173,6 +175,9 @@ def build_edits(root, spec, progress=print):
         self.assertEqual(record["status"], "installed")
         self.assertEqual(record["baseline"], "vanilla")
         self.assertEqual(record["food_version"], installer.FOOD06_VERSION)
+        self.assertEqual(record["alcohol_version"], alcohol.VERSION)
+        self.drinks.assert_called_once()
+        self.assertEqual([e.name for e in self.drinks.call_args.args[2]], ["Sample.dat"])
         self.assertTrue(record["new_world_required"])
         self.assertFalse(record["old_save_migration_supported"])
         self.assertEqual((self.target / "Sample.dat").read_bytes(), b"modded fixture")
@@ -197,6 +202,7 @@ def build_edits(root, spec, progress=print):
         # installation record around the real fixture backup and journal.
         record = self.install()
         record["food_version"] = installer.FOOD05_VERSION
+        del record["alcohol_version"]
         for field in ("new_world_required", "old_save_migration_supported", "world_settings_supported"):
             del record[field]
         filesystem.atomic_json(self.target / installer.INSTALL_RECORD, record)

@@ -185,8 +185,7 @@ def inspect_copy(copy_game: Path) -> dict:
 
 def check_install(source_game: Path, copy_game: Path, profile: dict,
                   baseline_dir: Path | None = None, package: Path | None = None,
-                  progress=lambda _: None, *, food_version: str | None = None,
-                  alcohol: bool = False) -> dict:
+                  progress=lambda _: None, *, food_version: str | None = None) -> dict:
     """Prepare a reviewable plan; writes only to the ignored package workspace."""
     from .packages import (
         BUG_FIXES_PACKAGE_KIND, ambient_sound_fingerprints, king_of_ore_fingerprints,
@@ -207,11 +206,6 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
     if food_version is not None and not features['food_overhaul']:
         raise InstallerError('A Food version requires Food overhaul to be enabled.')
     requested_food_version = FOOD06_VERSION if features['food_overhaul'] else None
-    if type(alcohol) is not bool:
-        raise InstallerError('Invalid Tavern selection.')
-    if alcohol:
-        from . import alcohol as drinks
-        drinks.require_selection(features, requested_food_version)
     if baseline_dir is not None and (culture or features['lan_multiplayer']):
         raise InstallerError('Culture Buildings and Multiplayer require the current public preparation recipes.')
     source, target = validate_roots(source_game, copy_game, REPO)
@@ -252,7 +246,9 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
                 raise InstallerError('This Windows installer prepares World Settings from your original game. Clear Advanced development files; preserved development profiles use the source installer.')
             if requested_food_version == FOOD06_VERSION:
                 progress('Building Food 0.6 with World Settings for a NEW world…')
-                combined_options = {'bug_fixes_enabled': True} if features['bug_fixes'] else {}
+                combined_options = {'alcohol': True}
+                if features['bug_fixes']:
+                    combined_options['bug_fixes_enabled'] = True
                 if baseline_dir is None:
                     from .food_world_public import prepare_public_food_world_package
                     from .beta_paths import compiler_path
@@ -324,6 +320,10 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
             raise InstallerError('The prepared World Settings package has a different Bug Fixes selection. Prepare it again for the selected features.')
     if features['food_overhaul'] and not is_food06:
         raise InstallerError('The prepared package has a different Food version. Check the installation again to prepare Food 0.6.')
+    if is_food06:
+        from .alcohol import VERSION as alcohol_version
+        if is_combined06 and metadata.get('alcohol_version') != alcohol_version:
+            raise InstallerError('Prepare Food and World Settings again to include Vodka, Beer and Rum.')
     if Path(metadata.get('copy_root') or '').resolve() != target:
         raise InstallerError('These prepared mod files belong to another modded copy. Prepare a package for this copy.')
     if single_world:
@@ -346,13 +346,11 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
                       bug_fixes_version=(metadata['feature_versions']['bug_fixes'] if bug_fixes_only else '1.2'),
                       localized_bug_fixes=localized_bug_fixes)
     if is_food06:
-        result.update(new_world_required=metadata['new_world_required'],
+        result.update(alcohol_version=alcohol_version, new_world_required=metadata['new_world_required'],
                       old_save_migration_supported=metadata['old_save_migration_supported'],
                       world_settings_supported=mode == 'unified' or metadata['world_settings_supported'])
     if city_statistics_guard is True:
         result['city_statistics_guard'] = True
-    if alcohol:
-        result['alcohol_version'] = drinks.VERSION
     if culture or features['lan_multiplayer']:
         result['launch_mode'] = mode
     return result
@@ -360,14 +358,13 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
 
 def install(source_game: Path, copy_game: Path, profile: dict, *,
             baseline_dir: Path | None = None, package: Path | None = None,
-            progress=lambda _: None, food_version: str | None = None,
-            alcohol: bool = False) -> dict:
+            progress=lambda _: None, food_version: str | None = None) -> dict:
     from .packages import ambient_sound_fingerprints, king_of_ore_fingerprints, validate_package
     from .vanilla import apply_vanilla_recovery, verify_vanilla
 
     require_game_closed()
     plan = check_install(source_game, copy_game, profile, baseline_dir, package, progress,
-                         food_version=food_version, alcohol=alcohol)
+                         food_version=food_version)
     mode = plan.get('launch_mode', 'singleplayer')
     source, root, package = (Path(plan[key]) for key in ('source_root', 'copy_root', 'package_root'))
     launcher_runtime = None
@@ -455,18 +452,13 @@ def install(source_game: Path, copy_game: Path, profile: dict, *,
             record['launcher_runtime'] = launcher_runtime
         if 'launch_mode' in plan:
             record['launch_mode'] = mode
-        if alcohol or features['culture_buildings'] or features['lan_multiplayer']:
+        if features['food_overhaul']:
+            record['alcohol_version'] = plan['alcohol_version']
+        if features['food_overhaul'] or features['culture_buildings'] or features['lan_multiplayer']:
             with TemporaryDirectory(prefix='overlays-', dir=_workspace()) as workspace:
                 additional, multiplayer = _prepare_overlays(
                     source, root, Path(workspace), prepared, bug_fix_edits, features, mode, progress,
                 )
-                if alcohol:
-                    from .alcohol import compose
-                    from .beta_paths import compiler_path
-                    progress('Preparing Vodka, Beer and Rum for a new Food world…')
-                    additional = compose(source, root, additional, compiler_path=compiler_path(),
-                                         culture_buildings=features['culture_buildings'])
-                    record['alcohol_version'] = plan['alcohol_version']
                 if features['lan_multiplayer']:
                     if (not isinstance(multiplayer, dict)
                             or multiplayer.get('unified_world', False) is not features['world_settings']):
@@ -489,6 +481,7 @@ def install(source_game: Path, copy_game: Path, profile: dict, *,
 
 
 def _prepare_overlays(source, root, workspace, prepared, bug_fix_edits, features, mode, progress):
+    from .beta_paths import compiler_path
     from .install_overlays import StagedGameEdits
 
     staging = workspace / 'effective'
@@ -504,16 +497,36 @@ def _prepare_overlays(source, root, workspace, prepared, bug_fix_edits, features
                (policy[name]['after_size'], policy[name]['after_sha256']) for name, data in payload.items()):
             raise InstallerError('The Culture Buildings derivative differs from the reviewed files.')
         changes.apply(payload, replaces=policy.keys())
+    if features['food_overhaul']:
+        from .alcohol import compose
+        progress('Preparing Vodka, Beer and Rum for the Tavern…')
+        # World creates new files. Bug Fixes adds separate quest and sound
+        # edits. Keep both outside the exact Food inventory and its backups.
+        fixes = {edit.name for edit in bug_fix_edits}
+        food, other = [], []
+        for edit in changes.edits():
+            if edit.before is None or edit.name in fixes:
+                other.append(edit)
+            else:
+                food.append(edit)
+        drinks = compose(source, root, food, compiler_path=compiler_path(),
+                         culture_buildings=features['culture_buildings'],
+                         city_statistics_guard=features['bug_fixes'])
+        combined = (*drinks, *other)
+        if not features['lan_multiplayer']:
+            return combined, None
+        staging = workspace / 'drinks'
+        staging.mkdir()
+        changes = StagedGameEdits(root, staging, None, combined)
     multiplayer = None
     if features['lan_multiplayer']:
-        from .beta_paths import compiler_path
         from .multiplayer_recipe import prepare_multiplayer_payload
         progress('Preparing World Settings for both game modes…' if mode == 'unified'
                  else 'Preparing the player-hosted multiplayer runtime…')
         payload, multiplayer = prepare_multiplayer_payload(
             source, changes.read, workspace / 'multiplayer',
             world_settings=features['world_settings'], compiler_path=compiler_path(), features=features,
-            candidate_path=changes.path,
+            candidate_path=changes.path, alcohol=features['food_overhaul'],
         )
         replaces = {name for name in payload if name in {
             'AnnoFrame.dll', 'AnnoScene.dll', 'AnnoDisplay.dll', 'AnnoWelt.dll',
@@ -671,7 +684,8 @@ def launch_installed_game(copy_game: Path, *, progress=None, multiplayer=False, 
     if route in ('world', 'food06-world'):
         return launch_world_settings(root)
     if route in ('multiplayer', 'unified'):
-        from .multiplayer_recipe import launch_multiplayer
+        from .multiplayer_recipe import launch_multiplayer, verify_multiplayer_food
+        verify_multiplayer_food(record, journal)
         worker = _menu_worker(record)
         if _unified_shortcut and checked_path(Path(sys.executable)) != worker:
             raise InstallerError('This shortcut belongs to a different launcher version. Use Start Anno in Setup.')
