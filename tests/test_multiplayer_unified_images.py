@@ -1,6 +1,7 @@
 """Offline proof of the native images for a shared World Settings factory."""
 
 from hashlib import sha256
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -48,48 +49,102 @@ class SharedFactorySelectionTests(unittest.TestCase):
                     for food in (False, True) for guard in (False, True) for culture in (False, True)}
         drinks = {unified_world.runtime_pin(True, guard, culture, alcohol=True)
                   for guard in (False, True) for culture in (False, True)}
+        previous = {unified_world.runtime_pin(True, guard, culture, alcohol=True, version=alcohol.PREVIOUS_VERSION)
+                    for guard in (False, True) for culture in (False, True)}
         self.assertEqual(len(drinks), 4)
-        self.assertTrue(drinks.isdisjoint(reviewed))
-        for pin in drinks:
+        self.assertEqual(len(previous), 4)
+        self.assertTrue(drinks.isdisjoint(previous))
+        self.assertTrue((drinks | previous).isdisjoint(reviewed))
+        for pin in drinks | previous:
             self.assertRegex(pin, "^[0-9a-f]{64}$")
         with self.assertRaisesRegex(ValueError, "requires Food"):
             unified_world.runtime_pin(False, False, False, alcohol=True)
+        with self.assertRaisesRegex(ValueError, "version"):
+            unified_world.runtime_pin(True, False, False, alcohol=True, version="unknown")
+        with self.assertRaisesRegex(ValueError, "version"):
+            unified_world.runtime_pin(True, False, False, version=alcohol.PREVIOUS_VERSION)
 
     def test_food_journal_binds_the_final_lan_modules_and_all_three_drink_assets(self):
         with TemporaryDirectory() as folder:
             root = Path(folder).resolve()
             (root / "Languages/Nl").mkdir(parents=True)
-            for guard in (False, True):
-                for culture in (False, True):
-                    with self.subTest(guard=guard, culture=culture):
+            for version, worlds, sizes in (
+                (alcohol.VERSION, recipe._DRINK_WORLDS, recipe._DRINK_SIZES),
+                (alcohol.PREVIOUS_VERSION, recipe._PREVIOUS_DRINK_WORLDS, recipe._PREVIOUS_DRINK_SIZES),
+            ):
+                for guard, culture in product((False, True), repeat=2):
+                    with self.subTest(guard=guard, culture=culture, version=version):
                         flags = dict(lan_multiplayer=True, world_settings=False, food_overhaul=True,
                                      culture_buildings=culture, bug_fixes=guard)
-                        entries = alcohol.file_policy(root, culture_buildings=culture, city_statistics_guard=guard)
+                        entries = alcohol.file_policy(root, culture_buildings=culture, city_statistics_guard=guard,
+                                                      version=version)
                         pins = {name: pin["after_sha256"] for name, pin in entries.items() if name.endswith(".dll")}
                         pins.update(recipe._LAN_FOOD)
-                        pins[multiplayer.WORLD] = recipe._DRINK_WORLDS[guard]
+                        pins[multiplayer.WORLD] = worlds[guard]
                         for name in (multiplayer.WORLD, multiplayer.FRAME):
-                            entries[name].update(after_sha256=pins[name], after_size=recipe._DRINK_SIZES[name])
+                            entries[name].update(after_sha256=pins[name], after_size=sizes[name])
                         metadata = dict(native_sha256=pins, unified_world=False)
-                        record = dict(food_version=food06_package.VERSION, alcohol_version=alcohol.VERSION,
+                        record = dict(food_version=food06_package.VERSION, alcohol_version=version,
                                       profile=dict(features=flags), multiplayer=metadata, city_statistics_guard=guard,
                                       copy_root=str(root), source_root=str(root))
                         edits = [dict(name=name, existed=True, **entry) for name, entry in entries.items()]
                         journal = dict(edits=edits)
                         recipe.verify_multiplayer_food(record, journal)
+                        other = alcohol.VERSION if version == alcohol.PREVIOUS_VERSION else alcohol.PREVIOUS_VERSION
+                        with self.assertRaisesRegex(ValueError, "LAN profile"):
+                            recipe.verify_multiplayer_food(dict(record, alcohol_version=other), journal)
                         with self.assertRaisesRegex(ValueError, "version"):
                             recipe.verify_multiplayer_food(dict(record, alcohol_version="unknown"), journal)
+                        if version == alcohol.VERSION:
+                            # The first priced panel belongs to a different Food profile.
+                            old = alcohol.file_policy(root, culture_buildings=culture,
+                                                      city_statistics_guard=guard, version="0.1.0-dev.8")
+                            stale = {**pins, "View.dll": old["View.dll"]["after_sha256"]}
+                            old_record = dict(record, multiplayer=dict(metadata, native_sha256=stale))
+                            with self.assertRaisesRegex(ValueError, "LAN profile"):
+                                recipe.verify_multiplayer_food(old_record, journal)
                         with self.assertRaisesRegex(ValueError, "missing"):
                             recipe.verify_multiplayer_food({k: v for k, v in record.items()
                                                             if k != "alcohol_version"}, journal)
-                        for name in ("Anlagen.dat", "Languages/Nl/Texte.dat", "AnnoWelt.dll", "View.dll"):
+                        for name in ("Anlagen.dat", "Data/BGruppen.dat", "Languages/Nl/Texte.dat",
+                                     "AnnoWelt.dll", "View.dll"):
                             damaged = [dict(edit, after_sha256="0" * 64) if edit["name"] == name else edit
                                        for edit in edits]
                             with self.assertRaisesRegex(ValueError, "Incompatible"):
                                 recipe.verify_multiplayer_food(record, dict(edits=damaged))
-                        pins[multiplayer.WORLD] = recipe._DRINK_WORLDS[not guard]
+                        pins[multiplayer.WORLD] = worlds[not guard]
                         with self.assertRaisesRegex(ValueError, "LAN profile"):
                             recipe.verify_multiplayer_food(record, journal)
+
+    def test_unified_tavern_profiles_require_their_matching_adapter_and_version(self):
+        from anno1503_overhaul.food_world_ai import OUTPUT_SHA256
+        from anno1503_overhaul.food_world_runtime import expected_native_hashes
+
+        flags = dict(lan_multiplayer=True, world_settings=True, food_overhaul=True,
+                     culture_buildings=False, bug_fixes=False)
+        # These adapters were compiled against the corresponding unguarded Food runtime.
+        versions = {
+            alcohol.PREVIOUS_VERSION: (recipe._PREVIOUS_DRINK_WORLDS[False],
+                                       "15ceeee281dd37fd4214c1314964c29a3e0c2418207adf42a5d8da68cd99a368"),
+            alcohol.VERSION: (recipe._DRINK_WORLDS[False],
+                              "71f58a67060df776580a29b0bbc2b9f01e9c085cd3daa1d259c43ef8f0594278"),
+        }
+        for version, (world, adapter) in versions.items():
+            with self.subTest(version=version):
+                pins = expected_native_hashes(city_statistics_guard=False, alcohol=True, version=version)
+                pins.pop("Anno1503.exe")
+                pins.update(recipe._LAN_FOOD)
+                pins.update(OUTPUT_SHA256)
+                pins[multiplayer.FRAME] = "4a195a45bfc671992197af23bec77a3a78aebc1cad5da677b4a25ce35a5d9a98"
+                pins[multiplayer.WORLD] = world
+                pins[recipe.ADAPTER_NAME] = adapter
+                unified_world.verify_startup(pins, flags, alcohol=True, version=version)
+                other = alcohol.VERSION if version == alcohol.PREVIOUS_VERSION else alcohol.PREVIOUS_VERSION
+                with self.assertRaisesRegex(ValueError, "shared World Settings profile"):
+                    unified_world.verify_startup(pins, flags, alcohol=True, version=other)
+                pins[recipe.ADAPTER_NAME] = versions[other][1]
+                with self.assertRaisesRegex(ValueError, "shared World Settings profile"):
+                    unified_world.verify_startup(pins, flags, alcohol=True, version=version)
 
 
 class SharedFactoryLicensedTests(unittest.TestCase):
@@ -134,8 +189,12 @@ class SharedFactoryLicensedTests(unittest.TestCase):
                         self.assertEqual(MENU_COOP_CALLS[0] in calls, not shared)
                         frame, world = images[multiplayer.FRAME], images[multiplayer.WORLD]
                         self.assertEqual(sha256(world).hexdigest(), recipe._DRINK_WORLDS[guard])
-                        self.assertEqual(runtime.PE(world).function_table(),
-                                         runtime.PE(inputs[multiplayer.WORLD]).function_table())
+                        self.assertEqual(len(world), recipe._DRINK_SIZES[multiplayer.WORLD])
+                        before, after = runtime.PE(inputs[multiplayer.WORLD]), runtime.PE(world)
+                        self.assertEqual(after.function_table(), before.function_table())
+                        # The income hook, daily reset and both city save hooks must survive LAN composition.
+                        for rva, size in ((0x1473C0, 5), (0xB8EEC, 6), (0xB70B0, 39), (0xB61AC, 22)):
+                            self.assertEqual(after.read(rva, size), before.read(rva, size))
                         digest = sha256(frame).hexdigest()
                         self.assertEqual(prove_huge_frame(frame, digest, plan, world=world, alcohol=True)
                                          ["engine_edits"], 173)

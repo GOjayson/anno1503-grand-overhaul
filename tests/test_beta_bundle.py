@@ -30,7 +30,7 @@ class BetaBundle(unittest.TestCase):
         for name in ('src/anno1503_overhaul/native/food_household.c',
                      'src/anno1503_overhaul/assets/tavern_goods.json',
                      *('src/anno1503_overhaul/native/alcohol_' + part for part in (
-                         'house.c', 'panel.c', 'tavern.c', 'fulfillment.h', 'nearby.h', 'porter.h')),
+                         'house.c', 'panel.c', 'tavern.c', 'fulfillment.h', 'nearby.h', 'porter.h', 'prices.h')),
                      *('src/anno1503_overhaul/' + module + '.py' for module in (
                          'alcohol', 'alcohol_data', 'alcohol_display', 'alcohol_house',
                          'alcohol_resources', 'alcohol_tavern', 'alcohol_culture_archives',
@@ -71,7 +71,7 @@ class BetaBundle(unittest.TestCase):
         package = ROOT / 'src/anno1503_overhaul'
         included = {path.relative_to(ROOT).as_posix() for pattern in patterns for path in package.glob(pattern)}
         required = {name for name in builder._REQUIRED_SOURCES if '/native/alcohol_' in name}
-        self.assertEqual(len(required), 6)
+        self.assertEqual(len(required), 7)
         self.assertTrue(required | {builder._TAVERN_ART} <= included)
 
     def test_release_index_records_independent_feature_versions_without_game_payloads(self):

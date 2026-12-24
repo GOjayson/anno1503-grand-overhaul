@@ -16,7 +16,7 @@ from .world_runtime_build import PE
 SOURCE = source_directory() / "native/alcohol_house.c"
 _PANEL = SOURCE.with_name("alcohol_panel.c")
 _HOUSE_SHA256 = "773c3900921eeed880d92de786dea283aab2e70c401c9d77d2702701e5711d4e"
-_PANEL_SHA256 = "ce546d4b9287b6b9979823cb38da2d3ab78249a84e4319781a4ed1a7cac061fc"
+_PANEL_SHA256 = "3c3650a15fca3dc680b7a345652db2d8d903d6db04f12ce52653ec8d82a7ea72"
 
 # Preserve Food's existing summary hooks as the immediate predecessors.
 # The house renderer calls them before adding its own read-only controls.

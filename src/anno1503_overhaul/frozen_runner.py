@@ -516,6 +516,7 @@ def _tavern_preflight(root, files):
     from . import alcohol_house, alcohol_resources, alcohol_tavern
     inputs = (alcohol_tavern._SOURCE, alcohol_house.SOURCE, alcohol_house._PANEL,
               alcohol_tavern._SOURCE.with_name('alcohol_porter.h'),
+              alcohol_tavern._SOURCE.with_name('alcohol_prices.h'),
               alcohol_house.SOURCE.with_name('alcohol_nearby.h'),
               alcohol_house.SOURCE.with_name('alcohol_fulfillment.h'),
               source_directory() / 'assets/tavern_goods.json')

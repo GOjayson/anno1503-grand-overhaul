@@ -15,7 +15,7 @@ from .food_household import FOOD06_VIEW_SHA256
 from .world_runtime_build import PE
 
 
-VIEW_SHA256 = "5ad335dc064d3662fd0bc9e98157158f530c146c6455926d32b04fb19d52ee04"
+VIEW_SHA256 = "0c00580b7f13380651e5c7adad5b789fb492f7cc0102067da0d3601e83c43fe2"
 CONSUMER_GOODS = (26, 24, 40, 25, 45, 27, 28, 29, 54, 55, *range(30, 40))
 
 # Reuse the two 80-byte Food category routines. Both remain stackless and

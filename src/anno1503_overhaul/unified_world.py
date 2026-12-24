@@ -36,10 +36,18 @@ _RUNTIMES = {
         "5c8c7195a962a2bb309cff07995d97b56f122221f72688de22c9bac6f2835a33",
     ),
     "food-drinks": (
+        "193dce4e50be710a100c09792b0286b0f9dc835524c423018f2e37aceec07255",
+        "57248773559444b5069368fb805098fcdd730b6f6d51041892dbcd213f1a2a68",
+    ),
+    "food-drinks-city-statistics": (
+        "52d5e8797c9f9bcc877078e2bdb8647c6e2fa5ab100b117d32072f2896ea0eea",
+        "79301bb6d12967384e9366829c3f103af164f63f0c55c7fe45b0137ca7279839",
+    ),
+    "food-drinks-legacy": (
         "f7c42d470e11c1b0be27c71b8558a2c32d92c1b62ab6ca25f98352017c3d2fdc",
         "150ee810f0466e0b9c44de175b0bd99a12265d92e3a94a71bdb51ccd214fdf07",
     ),
-    "food-drinks-city-statistics": (
+    "food-drinks-legacy-city-statistics": (
         "14dcc132e1ea20a3d6171fdf6d184cedec660c7720e2e9fd35682593c1498dae",
         "85b5627cb78288e76af28cb53c2a3455836e14ac34ce711fdeee03e20ac2e184",
     ),
@@ -62,31 +70,45 @@ _HOSTS = {
         "8369776dd7ae59519e125e6a5ad05cf43bf4319ae44c0a1af83684a243e03337",
     ),
     "food-drinks": (
+        "e2de9bcb2406fb924b51f72a01289509301027b417f8f94e412bea732dc361af",
+        "29be63f837b1ed591fe0d22a133e664d2080738a4f80d5b7f36edeeb88c9ddac",
+    ),
+    "food-drinks-city-statistics": (
+        "3c5c4a1a45859cf29de848c358670503f81b0d60f88c8ec0e52a4049461289a1",
+        "d95bd4e9328a241ce577bbc31d34035e87549976d500897059258c949121ad6c",
+    ),
+    "food-drinks-legacy": (
         "05236636da81d4cb82ff695b236817301fcc763b2a41b1231e964d4af3b4c708",
         "4d327b6394711ede12ed3e39598d94765f666cf7abdd31c775473aac85670724",
     ),
-    "food-drinks-city-statistics": (
+    "food-drinks-legacy-city-statistics": (
         "ab9eb8690713faf5aeb541d4b5aab6e67094592a3fa81bf4f1f64b7cf8bd1320",
         "8ca39119cdfceeffa98f1806f1d7dc6a0fdaeb8e32dd2ca7c1ee2e803cb5ad3b",
     ),
 }
 
 
-def _profile(food, guard, alcohol):
+def _profile(food, guard, alcohol, version=None):
     if type(alcohol) is not bool or (alcohol and not food):
         raise ValueError("The three-drink profile requires Food.")
+    if version is not None:
+        from .alcohol import PREVIOUS_VERSION, VERSION
+        if not alcohol or version not in (VERSION, PREVIOUS_VERSION):
+            raise ValueError("Unknown Tavern version for the shared World Settings profile.")
+        if version == PREVIOUS_VERSION:
+            return "food-drinks-legacy" + ("-city-statistics" if guard else "")
     if not food:
         return "stock"
     base = "food-drinks" if alcohol else "food"
     return base + ("-city-statistics" if guard else "")
 
 
-def runtime_pin(food, guard, culture, *, alcohol=False):
-    return _RUNTIMES[_profile(food, guard, alcohol)][culture]
+def runtime_pin(food, guard, culture, *, alcohol=False, version=None):
+    return _RUNTIMES[_profile(food, guard, alcohol, version)][culture]
 
 
-def verify_startup(pins, flags, *, alcohol=False):
-    profile = _profile(flags["food_overhaul"], flags["bug_fixes"], alcohol)
+def verify_startup(pins, flags, *, alcohol=False, version=None):
+    profile = _profile(flags["food_overhaul"], flags["bug_fixes"], alcohol, version)
     if _sha(json.dumps(pins, sort_keys=True).encode()) != _HOSTS[profile][flags["culture_buildings"]]:
         raise ValueError("The installed game modules differ from the shared World Settings profile.")
 

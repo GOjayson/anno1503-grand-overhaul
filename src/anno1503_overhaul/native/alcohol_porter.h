@@ -11,7 +11,8 @@ typedef u32 (*PorterWithdraw)(void *, u32, u32);
 
 static u32 porter_room(Tavern *t, u32 good) {
     u32 current = local_stock(t, good);
-    return current < TAVERN_CAPACITY ? TAVERN_CAPACITY - current : 0;
+    u32 limit = capacity(t);
+    return current < limit ? limit - current : 0;
 }
 
 static int porter_unlocked(u32 good, u32 mask) {
@@ -35,7 +36,7 @@ static u32 porter_order(Tavern *t) {
         u32 good = slot == 0 ? VODKA : slot == 1 ? BEER : RUM;
         if (!porter_unlocked(good, mask)) continue;
         u32 held = local_stock(t, good);
-        if (held >= TAVERN_CAPACITY || (held >= 256 && held >= (t->activity >> 1))) continue;
+        if (held >= capacity(t) || (held >= 256 && held >= (t->activity >> 1))) continue;
         if (record(t->city, good)->stock >= 256) return good;
     }
     return 0;

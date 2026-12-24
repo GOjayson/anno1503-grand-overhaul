@@ -253,6 +253,25 @@ class PorterTests(unittest.TestCase):
         self.assertEqual(self.tavern(0x180, VODKA), FULL)
         self.assertEqual(self.ledger(VODKA), (FULL + 1000, 0, FULL - 1000))
 
+    def test_large_tavern_brings_thirty_tonnes_per_drink_and_only_tops_up_free_space(self):
+        self.put(DEFINITION + 8, "H", 1336)
+        for good in (VODKA, BEER, RUM):
+            self.ledger(good, 40 * TON)
+        for good in (VODKA, BEER, RUM):
+            self.dispatch(good)
+            self.pickup()
+            self.assertEqual(self.cargo(), (good, 30 * TON))
+            self.home()
+            self.assertEqual(self.tavern(0x180, good), 30 * TON)
+            self.assertEqual(self.ledger(good), (10 * TON, 0, 30 * TON))
+        self.put(TAVERN + 0x2C, "H", 29 * TON - 17)
+        self.put(TAVERN + 0x2A, "H", 60 * TON)  # high enough demand for another trip
+        self.dispatch(BEER)
+        self.pickup()
+        self.assertEqual(self.cargo(), (BEER, TON + 17))
+        self.home()
+        self.assertEqual(self.tavern(0x180, BEER), 30 * TON)
+
     def test_warehouse_removal_statistics_do_not_cap_a_city_at_255_tons(self):
         self.ledger(VODKA, 16 * FULL)
         for i in range(1, 17):
@@ -267,6 +286,13 @@ class PorterTests(unittest.TestCase):
             self.assertEqual(self.ledger(VODKA), ((16 - i) * FULL, 0, (i * FULL) & 0xFFFF))
 
     def test_inbound_save_is_exact_without_early_or_double_credit(self):
+        self.check_inbound_save(1335, 4273)
+
+    def test_large_inbound_save_loads_thirty_tonnes_without_a_second_warehouse_charge(self):
+        self.check_inbound_save(1336, 30 * TON - 17)
+
+    def check_inbound_save(self, definition, shipment):
+        self.put(DEFINITION + 8, "H", definition)
         stream = STOP + 0xF000
         record = bytearray()
 
@@ -287,7 +313,7 @@ class PorterTests(unittest.TestCase):
             return 1
 
         self.fixture(stream, {0: write, 8: read})
-        self.ledger(BEER, 4273)
+        self.ledger(BEER, shipment)
         self.put(TAVERN + 0x2C, "H", 17)
         self.dispatch(BEER)
         self.assertEqual(self.tavern(0x108, stream, 0, written), 1)
@@ -296,17 +322,17 @@ class PorterTests(unittest.TestCase):
         self.put(written, "I", 0)
         self.assertEqual(self.tavern(0x108, stream, 0, written), 1)
         self.assertEqual(self.get(written, "I"), (10,))
-        self.assertEqual(struct.unpack_from("<3H", record, 2), (0, 4290, 0))
+        self.assertEqual(struct.unpack_from("<3H", record, 2), (0, shipment + 17, 0))
         inbound = bytes(record)
         self.assertEqual(self.tavern(0x180, BEER), 17)
-        self.assertEqual(self.cargo(), (BEER, 4273))
-        self.assertEqual(self.ledger(BEER), (0, 0, 4273))
+        self.assertEqual(self.cargo(), (BEER, shipment))
+        self.assertEqual(self.ledger(BEER), (0, 0, shipment))
         self.assertEqual(self.virtual(JOB + 0xA8, 0x20, WORKER), 1)
         self.assertEqual(self.cargo(), (0, 0))
-        self.assertEqual(self.tavern(0x180, BEER), 4290)
+        self.assertEqual(self.tavern(0x180, BEER), shipment + 17)
         # Save during teardown, while the porter is still linked.
         self.assertEqual(self.tavern(0x108, stream, 0, written), 1)
-        self.assertEqual(struct.unpack_from("<3H", record, 2), (0, 4290, 0))
+        self.assertEqual(struct.unpack_from("<3H", record, 2), (0, shipment + 17, 0))
         self.tavern(0x60, WORKER)
         self.put(TAVERN + 0x28, "4H", 0, 0, 0, 0)
         record[:] = inbound
@@ -314,9 +340,9 @@ class PorterTests(unittest.TestCase):
         self.put(STACK + 0x28, "Q", written)
         self.assertEqual(self.tavern(0x100, stream, 0, 10), 1)
         self.assertEqual(self.get(written, "I"), (10,))
-        self.assertEqual(self.tavern(0x180, BEER), 4290)
+        self.assertEqual(self.tavern(0x180, BEER), shipment + 17)
         self.assertEqual(self.get(TAVERN + 0x17, "B"), (2,))
-        self.assertEqual(self.ledger(BEER), (0, 0, 4273))
+        self.assertEqual(self.ledger(BEER), (0, 0, shipment))
 
     def test_shared_takeware_job_keeps_native_capacity_for_other_buildings(self):
         self.ledger(VODKA, FULL)

@@ -63,13 +63,15 @@ class ProductionTests(unittest.TestCase):
             self.assertEqual(alcohol.FOOD_FILES[name]["offset"], item["region_offset"])
             self.assertEqual(alcohol._FOOD_REGIONS[name], (item["region_size"], item["after_sha256"]))
 
-    def test_no_new_resident_needs_and_identical_price_rules(self):
+    def test_distinct_drink_prices_keep_modifiers_and_resident_needs(self):
         block = (b"  Id:       ALKOHOL\r\n  BauFirst: INFRA_STUFE_1C\r\n"
-                 b"  Preis: 50\r\n  Bonus: 5, STEPPE\r\n  PreisLevel: 0,5,10\r\n\r\n")
+                 b"  Preis:    50\r\n  Bonus: 5, STEPPE\r\n  PreisLevel: 0,5,10\r\n\r\n")
         tail = b"  Id:       WIRTSHAUS\r\n[BGRUPPE]\r\n  Ware: WIRTSHAUS\r\n[BAUSTUFEN]\r\n"
         source = block + tail
-        expected = (block + block.replace(b"ALKOHOL", b"BEER").replace(b"1C", b"2G")
-                    + block.replace(b"ALKOHOL", b"RUM").replace(b"1C", b"3B") + tail)
+        expected = (block + block.replace(b"ALKOHOL", b"BEER").replace(b"1C", b"2G").replace(b"50", b"55")
+                    + block.replace(b"ALKOHOL", b"RUM").replace(b"1C", b"3B").replace(b"50", b"60") + tail)
+        with self.assertRaisesRegex(ValueError, "base price"):
+            alcohol._prices(source.replace(b"50", b"51"))
         name = "Data/BGruppen.dat"
         pin = {"after_size": len(source), "after_sha256": sha256(source).hexdigest()}
         with patch.dict(alcohol.FOOD_FILES, {name: pin}):
@@ -268,8 +270,8 @@ class LocalDataTests(unittest.TestCase):
                     self.assertEqual(vm.mem_read(definition + 0x20E, 2), bytes([good, 0]))
 
             parse_drink_prices(vm, base, stack, frame, game, goods, names)
-            for good, stage in ((29, 3), (54, 10), (55, 12)):
-                expected = (good, 0, stage, 255, 50, 50, 50, 55, 55, 55, 50, 0, 5, 10, 0)
+            for good, stage, p in ((29, 3, 50), (54, 10, 55), (55, 12, 60)):
+                expected = (good, 0, stage, 255, p, p, p, p+5, p+5, p+5, p, 0, 5, 10, 0)
                 self.assertEqual(struct.unpack("<4B11H", vm.mem_read(goods + 26 * good, 26)), expected)
 
 

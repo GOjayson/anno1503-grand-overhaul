@@ -71,8 +71,18 @@ class SelectionAndLabels(unittest.TestCase):
             for culture in (False, True):
                 chosen = selection()
                 chosen["features"]["culture_buildings"] = culture
-                inputs = alcohol.file_policy(root, culture_buildings=culture)
+                inputs = alcohol.file_policy(root, culture_buildings=culture, version="0.1.0-dev.7.4")
                 current = {name: pin["after_sha256"] for name, pin in inputs.items()}
+                priced_inputs = alcohol.file_policy(root, culture_buildings=culture)
+                priced = {name: pin["after_sha256"] for name, pin in priced_inputs.items()}
+                earlier = alcohol.file_policy(root, culture_buildings=culture, version="0.1.0-dev.8")
+                prior_panel = {name: pin["after_sha256"] for name, pin in earlier.items()}
+                preview_changes = {"View.dll"}
+                if culture:
+                    preview_changes.update(alcohol._PREVIEW_CULTURE_FILES)
+                self.assertEqual({name for name in priced if priced[name] != prior_panel[name]}, preview_changes)
+                self.assertEqual({name for name in priced if priced[name] != current[name]},
+                                 {"Data/BGruppen.dat", "View.dll", "AnnoWelt.dll"})
                 first = current | {name: pins[int(culture)] for name, pins in original.items()}
                 first["AnnoWelt.dll"] = "9135c8f97ea95652e578920bc31aeeaac72996347b25a75017d461d3cfdd983f"
                 first["View.dll"] = ("12d86ce33fdb738b28a1a2a4f7673f5da2c84fe71c923a6958d7da4704d11ca4" if culture
@@ -118,8 +128,9 @@ class SelectionAndLabels(unittest.TestCase):
                           "0.1.0-dev.3": third, "0.1.0-dev.4": fourth,
                           "0.1.0-dev.5": fifth, "0.1.0-dev.6": sixth, "0.1.0-dev.7": seventh,
                           "0.1.0-dev.7.1": first_fix, "0.1.0-dev.7.2": second_fix,
-                          "0.1.0-dev.7.3": third_fix, "0.1.0-dev.7.4": current}
-                self.assertEqual(alcohol.VERSION, "0.1.0-dev.7.4")
+                          "0.1.0-dev.7.3": third_fix, "0.1.0-dev.7.4": current,
+                          "0.1.0-dev.8": prior_panel, "0.1.0-dev.8.1": priced}
+                self.assertEqual(alcohol.VERSION, "0.1.0-dev.8.1")
                 self.assertEqual({name for name in current if current[name] != third_fix[name]}, {"View.dll"})
                 self.assertEqual({name for name in current if current[name] != seventh[name]}, {"View.dll"})
                 self.assertEqual({name for name in current if current[name] != sixth[name]},
@@ -129,7 +140,8 @@ class SelectionAndLabels(unittest.TestCase):
                                  {"View.dll", "AnnoWelt.dll"})
                 for version, accepted in builds.items():
                     record = dict(profile=chosen, food_version=food06_package.VERSION, alcohol_version=version)
-                    edits = {name: dict(inputs[name], name=name, existed=True, after_sha256=digest)
+                    pins = {alcohol.VERSION: priced_inputs, "0.1.0-dev.8": earlier}.get(version, inputs)
+                    edits = {name: dict(pins[name], name=name, existed=True, after_sha256=digest)
                              for name, digest in accepted.items()}
                     journal = dict(edits=list(edits.values()))
                     self.assertEqual(alcohol.verify_installation(root, root, record, journal), accepted)
@@ -138,6 +150,24 @@ class SelectionAndLabels(unittest.TestCase):
                             with self.subTest(culture=culture, version=version, name=name), \
                                     patch.dict(edits[name], after_sha256=mismatch), self.assertRaises(ValueError):
                                 alcohol.verify_installation(root, root, record, journal)
+
+    def test_pre_housing_tavern_preview_cannot_mix_old_and_new_culture_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            (root / "Languages/Nl").mkdir(parents=True)
+            chosen = selection()
+            chosen["features"]["culture_buildings"] = True
+            record = dict(profile=chosen, food_version=food06_package.VERSION, alcohol_version=alcohol.VERSION)
+            latest = alcohol.file_policy(root, culture_buildings=True)
+            prior = alcohol.file_policy(root, culture_buildings=True, version="0.1.0-dev.8")
+            prior["View.dll"]["after_sha256"] = "3c79f5696f188ecf3e3ab21e2efa9d51d1c73710c5544feed2bc6757cb531952"
+            edits = {name: dict(pin, name=name, existed=True) for name, pin in prior.items()}
+            journal = dict(edits=list(edits.values()))
+            self.assertEqual(alcohol.verify_installation(root, root, record, journal),
+                             {name: pin["after_sha256"] for name, pin in prior.items()})
+            for name in ("View.dll", "Anlagen.dat", "Languages/Nl/Texte.dat"):
+                with self.subTest(name=name), patch.dict(edits[name], latest[name]), self.assertRaises(ValueError):
+                    alcohol.verify_installation(root, root, record, journal)
 
     def test_combined_copy_uses_the_launcher_that_checks_both_features(self):
         chosen = selection()

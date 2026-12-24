@@ -1,6 +1,6 @@
 # Food overhaul
 
-Select **Food overhaul** and **start a new endless world**. Setup automatically
+When switching to **Food overhaul** for the first time, **start a new endless world**. Setup automatically
 installs the latest supported version, currently Food 0.6. The v0.12.0-beta.1
 installer includes five foods and [three Tavern drinks](#tavern-drinks).
 Leaving Food unchecked keeps the standard food and alcohol economy.
@@ -106,7 +106,13 @@ Select **Food overhaul** in Setup to include Vodka, Beer and Rum automatically.
 You can enable [Culture Buildings](CULTURE_BUILDINGS.md) separately for the
 Pirate farm and Tavern. Food 0.6 in v0.11.0-beta.3 used one Alcohol
 good. Keep those saves with their original installation. Use a fresh
-modded copy and start a **new endless world** with the three drinks.
+modded copy and start a **new endless world** when switching from one drink to three.
+
+If your save already uses **Vodka, Beer and Rum**, you can continue it
+with the updated Food build and the same feature selection. Keep the old
+installation and a backup of the save. Existing Taverns retain their stock
+and use the new selling prices immediately. Large Taverns gain extra empty
+space. You do not need to rebuild them.
 
 | Drink | Production chain | Availability |
 | --- | --- | --- |
@@ -122,19 +128,30 @@ Each product keeps its own processing speed, storage and on/off switch.
 If the Vodka store fills up, the farm can keep making food and vice versa.
 The functional Pirate farm works the same way.
 
-Both Tavern sizes show **Vodka**, **Beer** and **Rum** separately. The
-number under each icon is the stock inside that Tavern in whole tonnes.
-A full warehouse alone cannot serve a house.
+The Tavern panel shows the service mug at the top. Below the building,
+each drink has a column with its **local stock and capacity** in whole
+tonnes and its **selling price per tonne**. These are the base prices in
+coins. The panel includes any climate and world price bonuses.
 
-The native porter has one cargo slot. He collects up to **20 t of one
-drink per trip**, rotating among unlocked drinks that need replenishing.
-Each Tavern can store **20 t per drink**. The warehouse or market loses
+| Tavern | Vodka | Beer | Rum | Capacity per drink |
+| --- | ---: | ---: | ---: | ---: |
+| Small or functional Pirate | 50 | 55 | 60 | 20 t |
+| Large | 55 | 60 | 65 | 30 t |
+
+Only drinks sold at a Large Tavern earn the extra five coins per tonne.
+If you save before the next income payment, those sales carry over to
+that payment when you reload.
+
+A full warehouse alone cannot serve a house. The porter collects one
+drink per trip, rotating among unlocked drinks that need replenishing.
+He brings up to the free space for that drink, at most **20 t** for a
+Small or Pirate Tavern and **30 t** for a Large Tavern. The warehouse or market loses
 stock at pickup. The Tavern gains it when the porter gets home. The game
 does not restore this worker on reload, so a save credits a collected
 load to its destination. Saving does not change the live stock.
 
 Houses still receive one Tavern service. The following purchases cover
-100 units of service, with the original prices and modifiers per unit.
+100 units of service. Only drinks actually supplied earn income.
 
 | Household | Vodka | Other drinks | What happens when a drink is missing |
 | --- | ---: | --- | --- |
@@ -197,8 +214,14 @@ service can still affect happiness and delay shopping while it wears off.
 Open **Ornaments → Cultural Buildings → Functional → Pirate**. Place the
 small farm on empty ground and confirm neither product accumulates. Plant
 potatoes and check for both goods after the first harvest. At 80 Pioneers, place
-the Pirate Tavern within reach of houses. It uses the same drink rules
-as the standard Tavern. The **Decorative** versions provide scenery only.
+the Pirate Tavern within reach of houses. It uses the same prices and
+capacity as the Small Tavern. The **Decorative** versions provide scenery only.
+
+On the same island, select a Small Tavern, a Large Tavern and then the
+Pirate Tavern. Check that the three prices rise by five coins each at
+the Large Tavern and drop back when you switch to the Pirate Tavern.
+Check the capacity under each drink. Save with more than 20 t in the
+Large Tavern and confirm the same quantities appear after reloading.
 
 Watch each Tavern count rise when a porter returns. Compare the changes
 to the city inventory. After 200 Citizens, try these checks and allow
@@ -219,12 +242,30 @@ earlier deliveries to wear off between trials.
 
 The source build uses the same compiler and supported History Edition
 files as Food 0.6. Run `python -B -m unittest discover -s tests -p "test_alcohol*.py"`
-to check the three drinks. Native execution and installation checks require
-local copies of the game files. Set `ANNO_TEST_TAVERN_INSTALL=1` to include
+to check the three drinks. The price and capacity fixture needs only a
+64-bit C11 compiler. Tests of the game modules and installer require local
+copies of the game files. Set `ANNO_TEST_TAVERN_INSTALL=1` to include
 temporary installation and restoration checks for Food alone, Food with
 Culture Buildings and Food with Bug Fixes. The Culture build requires Pillow.
 To check the artwork independently, set `ANNO_ALCOHOL_CULTURE_ART` to a
 Food 0.6 copy with both Culture menus and the original single alcohol good.
+
+Set `ANNO_TEST_TAVERN_SAVES` to a folder containing existing three-drink
+saves with Taverns to replay their stock records. The tests read the
+files and run the native loading and saving routines in private memory.
+They compare Tavern records byte for byte and check every city's stored
+goods. A separate test saves pending sales, reloads twice, then verifies
+the original treasury calculation credits the correct amount once.
+In a live dev.8 check with Culture Buildings, an earlier three-drink save
+loaded with its Small Tavern stock intact. A Large Tavern took in 30 t
+each of Vodka and Beer. Both panels showed the expected prices. The drink
+labels were right-aligned and the building extended below the stone
+frame. In a live dev.8.1 check with the Dutch interface and Culture
+Buildings, both portraits fit the original frame and all three names,
+stock counts and prices stayed visible when switching between Taverns.
+The Large Tavern still showed 29/30 t each of Vodka and Beer after
+reloading. Rum was out of stock, so its sale price was visible but no
+live Rum sale was observed.
 
 The farm tests run the game's field search, harvest, return, production
 and save routines in memory. They simulate available fields, worker hiring

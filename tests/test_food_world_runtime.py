@@ -75,18 +75,30 @@ def build_food_welt():
 class FoodWorldRuntimeTests(unittest.TestCase):
     def test_three_drinks_binds_only_the_new_active_table_and_header(self):
         table = ActiveTable()
-        table.rva = 0x165EFC
+        table.rva = 0x166EF0
         with self.assertRaises(base.RuntimeBuildError):
             food._active_unwind_edits(table, frozen_plan())
         with self.assertRaises(base.RuntimeBuildError):
             food._active_unwind_edits(ActiveTable(), frozen_plan(), alcohol=True)
         plan = frozen_plan()
         relocated = food._active_unwind_edits(table, plan, alcohol=True)
-        self.assertEqual([row["active_rva"] for row in relocated], [0x165F00, 0x165F08])
+        self.assertEqual([row["active_rva"] for row in relocated], [0x166EF4, 0x166EFC])
         header = food.derive_engine_header((SOURCE / base.ENGINE_HEADER).read_bytes(), alcohol=True)
         for row in relocated:
             self.assertIn(("0x%xu" % row["active_rva"]).encode(), header)
             self.assertNotIn(("0x%xu" % row["frozen_rva"]).encode(), header)
+
+    def test_only_the_previous_drinks_profile_accepts_its_old_active_table(self):
+        table = ActiveTable()
+        table.rva = 0x165EFC
+        with self.assertRaises(base.RuntimeBuildError):
+            food._active_unwind_edits(table, frozen_plan(), alcohol=True)
+        old = food._active_unwind_edits(table, frozen_plan(), alcohol=True, version=food.PREVIOUS_DRINKS_VERSION)
+        self.assertEqual([row["active_rva"] for row in old], [0x165F00, 0x165F08])
+        for enabled, version in ((False, food.PREVIOUS_DRINKS_VERSION), (True, "unknown")):
+            for lookup in (food.engine_plan_hash, food.runtime_hash, food.expected_native_hashes):
+                with self.subTest(lookup=lookup, version=version), self.assertRaises(base.RuntimeBuildError):
+                    lookup(alcohol=enabled, version=version)
 
     def test_each_three_drink_native_variant_has_its_own_exact_identity(self):
         from anno1503_overhaul import alcohol_culture_native, alcohol_data, alcohol_display, alcohol_tavern
@@ -105,12 +117,46 @@ class FoodWorldRuntimeTests(unittest.TestCase):
                                  {"View.dll", "AnnoGame.dll", "AnnoWelt.dll"})
                 pins.add(food.runtime_hash(**variant, public=True))
                 pins.add(food.runtime_hash(guard, culture_buildings=culture, public=True))
+                previous = dict(variant, version=food.PREVIOUS_DRINKS_VERSION)
+                old_host = food.expected_native_hashes(**previous)
+                self.assertEqual({name for name in host if host[name] != old_host[name]},
+                                 {"View.dll", "AnnoWelt.dll"})
+                pins.add(food.runtime_hash(**previous, public=True))
             pins.add(food.engine_plan_hash(guard))
             pins.add(food.engine_plan_hash(guard, alcohol=True))
-        self.assertEqual(len(pins), 12)
+            pins.add(food.engine_plan_hash(guard, alcohol=True, version=food.PREVIOUS_DRINKS_VERSION))
+        self.assertEqual(len(pins), 18)
         self.assertTrue(all(re.fullmatch(r"[a-f0-9]{64}", digest) for digest in pins))
         with self.assertRaises(base.RuntimeBuildError):
             options._build_options_runtime("world-only", HOST, _alcohol=True)
+
+    def _assert_known_tavern_changes(self, module, before, image):
+        # Every change to an existing section must participate in the overlap proof.
+        original, current = base.PE(before), base.PE(bytearray(image))
+        spans = list(food._drink_hooks())
+        spans.extend(("View.dll", food.VIEW_HOUSE_VTABLE + slot, 8) for slot in food.VIEW_HOOKS)
+        for name, rva, size in spans:
+            if name == module:
+                at = current.offset(rva, size)
+                current.data[at:at + size] = original.read(rva, size)
+        for section in original.sections:
+            rva, size = section["rva"], section["raw_size"]
+            self.assertTrue(current.read(rva, size) == original.read(rva, size), section["name"])
+
+    @unittest.skipUnless(local_host_available() and (ROOT / ".local/toolchain/ziglang/zig.exe").is_file(),
+                         "exact private Food 0.6 host or reviewed compiler unavailable")
+    def test_world_panel_pins_and_overlap_proof_cover_both_culture_variants(self):
+        from anno1503_overhaul import alcohol_display, alcohol_culture_native
+        from anno1503_overhaul.culture_buildings.compose import derive_view
+
+        view = (HOST / "View.dll").read_bytes()
+        for culture in (False, True):
+            with self.subTest(culture=culture):
+                before = derive_view(view, food_overhaul=True) if culture else view
+                image = (alcohol_culture_native if culture else alcohol_display).transform_view(before)
+                host = food.expected_native_hashes(alcohol=True, culture_buildings=culture)
+                self.assertEqual(hashlib.sha256(image).hexdigest(), host["View.dll"])
+                self._assert_known_tavern_changes("View.dll", before, image)
 
     @unittest.skipUnless(local_host_available() and (ROOT / ".local/toolchain/ziglang/zig.exe").is_file(),
                          "exact private Food 0.6 host or reviewed compiler unavailable")
@@ -121,17 +167,20 @@ class FoodWorldRuntimeTests(unittest.TestCase):
         for guard in (False, True):
             before = food06_package._guard_welt(plain) if guard else plain
             image = alcohol_tavern.transform_welt(before, city_statistics_guard=guard)
+            self._assert_known_tavern_changes("AnnoWelt.dll", before, image)
             with self.assertRaises(base.RuntimeBuildError):
                 food.derive_engine_plan(image, raw)
             with self.assertRaises(base.RuntimeBuildError):
                 food.derive_engine_plan(before, raw, alcohol=True)
+            with self.assertRaises(base.RuntimeBuildError):
+                food.derive_engine_plan(image, raw, alcohol=True, version=food.PREVIOUS_DRINKS_VERSION)
             plan = food.derive_engine_plan(image, raw, alcohol=True)
             self.assertEqual(hashlib.sha256(plan).hexdigest(), food.engine_plan_hash(guard, alcohol=True))
             edits = json.loads(plan)["edits"]
             self.assertEqual(len(edits), 173)
             rvas = {edit["rva"] for edit in edits}
-            self.assertTrue({0x165F00, 0x165F08} <= rvas)
-            self.assertFalse({0x157DF8, 0x157E00, 0x14BE8C, 0x14BE94} & rvas)
+            self.assertTrue({0x166EF4, 0x166EFC} <= rvas)
+            self.assertFalse({0x165F00, 0x165F08, 0x157DF8, 0x157E00, 0x14BE8C, 0x14BE94} & rvas)
 
     def test_active_directory_wins_over_retained_matching_old_table(self):
         plan = frozen_plan()
@@ -202,6 +251,14 @@ class FoodWorldRuntimeTests(unittest.TestCase):
         with mock.patch.object(food, "progression_edited_spans", return_value=((0xC714D, 14),)):
             with self.assertRaisesRegex(base.RuntimeBuildError, "overlaps"):
                 food._coexistence_proof({}, files[base.BLOBS], files[base.ENGINE_PLAN])
+
+    def test_world_writes_cannot_touch_tavern_income_or_sales_persistence(self):
+        header = imported_sources()[base.BLOBS]
+        for start, size in ((0x1473C0, 5), (0xB8EEC, 6), (0xB70B0, 39), (0xB61AC, 22)):
+            plan = frozen_plan()
+            plan["edits"].append(dict(module="AnnoWelt.dll", rva=start + size - 1, before="00"))
+            with self.subTest(start=start), self.assertRaisesRegex(base.RuntimeBuildError, "overlaps"):
+                food._coexistence_proof({}, header, json.dumps(plan).encode(), alcohol=True)
 
     def test_extension_cannot_silently_rebind_an_older_profile(self):
         pins = dict(options.PINNED_RUNTIMES)

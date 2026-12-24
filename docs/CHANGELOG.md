@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Food overhaul
+
+- Taverns show the stock, capacity and current selling price of each drink.
+  Vodka, Beer and Rum start at 50, 55 and 60 coins per tonne.
+- Large Taverns charge five more coins per tonne and hold 30 t of each
+  drink. Small and functional Pirate Taverns still hold 20 t per drink.
+- Existing three-drink saves keep their Tavern stock. Saving between a
+  purchase and the next income payment preserves unpaid drink sales.
+
 ## 0.12.0-beta.1
 
 Changes since [0.11.0-beta.3](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.11.0-beta.3).

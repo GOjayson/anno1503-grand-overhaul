@@ -22,9 +22,9 @@ from .world_runtime_build import PE, normalize_pe_metadata
 
 _SOURCE = source_directory() / "native/alcohol_tavern.c"
 _COMPILER = Path(__file__).resolve().parents[2] / ".local/toolchain/ziglang/zig.exe"
-_PAYLOAD_SHA256 = "dbcdbaf3ff352e1745f51e5879dd4efd56647a0df9e80f254f456c1928144121"
-WELT_SHA256 = "4931898b7a87f3fe1a8021a39202fbc14cd4aab61966fbe3e823d5d7eb34e8d2"
-GUARDED_WELT_SHA256 = "b6e889f4e467f5f41196d6b3d0b88ab0d1d7af73e45b5635217202cbd2d77505"
+_PAYLOAD_SHA256 = "87826039852c8bc1de978d90bb0ddce687d6466327671d8ee7d19803bde9f98e"
+WELT_SHA256 = "d35bb918ade309e54114804af8fdac36f43f276ab916e64acde8f4b23b0b5887"
+GUARDED_WELT_SHA256 = "6e43167fcc23081e75cba009aa6383ca19c925d18c07d34cbe7a89cae30d1c6f"
 _TAVERN = 0xF9A28
 _UNIVERSAL = 0xF8688
 _STOCK = 0x878A0
@@ -46,6 +46,9 @@ def _compile(compiler_path: Path, source_path: Path = _SOURCE) -> bytes:
             (folder / header.name).write_bytes(header.read_bytes())
         if source_path.name in ("alcohol_house.c", "alcohol_tavern.c"):
             header = source_path.with_name("alcohol_fulfillment.h")
+            (folder / header.name).write_bytes(header.read_bytes())
+        if source_path.name in ("alcohol_tavern.c", "alcohol_panel.c"):
+            header = source_path.with_name("alcohol_prices.h")
             (folder / header.name).write_bytes(header.read_bytes())
         output = source.with_suffix(".dll")
         command = [str(compiler), "cc", "-target", "x86_64-windows-gnu", "-std=c11",
@@ -85,7 +88,7 @@ def _adapter(start: int, generic: int, stock: int, *, chooser: bool) -> bytes:
 
 
 def _bind_helpers(helpers: PE, start: int, entries: set, *,
-                  export_count: int = 13) -> tuple[bytearray, dict[str, int]]:
+                  export_count: int = 16) -> tuple[bytearray, dict[str, int]]:
     """Embed the pinned import-free functions with their original RIP spacing."""
     text, rdata = helpers.sections[:2]
     if (text["name"], rdata["name"], text["rva"]) != (".text", ".rdata", 0x1000):
@@ -238,8 +241,7 @@ def _construct(data: bytes, authored: bytes) -> bytes:
     append(_rel(start + len(payload), b"\xe9", exports["porter_pickup"]))
     edit(0x8A5D5, bytes.fromhex("ff9358010000"), _rel(0x8A5D5, b"\xe8", pickup))
 
-    # Admit exactly 24..40, 45, 54..55. Retain the game's stock and sales
-    # accounting, and extend the Food income loop's immutable ID list once.
+    # Admit exactly 24..40, 45, 54..55. Retain native stock and sales.
     gate = 0x147390
     checks = bytearray()
     for compare, jump in (("8d42e8 83f810", 0x86), ("83fa2d", 0x84), ("8d42ca 83f801", 0x86)):
@@ -250,9 +252,30 @@ def _construct(data: bytes, authored: bytes) -> bytes:
                              "83fa2d 0f840ddcf6ff 8d42e6 83f80e 0f8601dcf6ff e933dcf6ff"), checks)
     if pe.read(0x14743E, len(_INCOME_GOODS)) != _INCOME_GOODS:
         raise ValueError("The Food income list differs.")
-    goods = append(_INCOME_GOODS + bytes((54, 55)))
-    edit(0x1473E6, bytes.fromhex("488d0551000000"), _rel(0x1473E6, b"\x48\x8d\x05", goods))
-    edit(0x147423, bytes.fromhex("83fe12"), bytes.fromhex("83fe14"))
+    # Enter the new sum/clear helper before the original function prologue.
+    # The caller continues to own rounding, treasury and maintenance.
+    edit(0x1473C0, bytes.fromhex("5356574154"), _rel(0x1473C0, b"\xe9", exports["tavern_income"]))
+
+    # tStadt allocation/free size, followed by its last four-byte member.
+    # Clear the four bytes of tail padding too when constructing a city.
+    if (pe.read(0x5CCEF, 5) != bytes.fromhex("b960320000")
+            or pe.read(0xB85E9, 5) != bytes.fromhex("ba60320000")
+            or pe.read(0xB567A, 7) != bytes.fromhex("83b9583200000a")):
+        raise ValueError("Unexpected city sales layout.")
+    clear_sales = append(bytes.fromhex("4889b758320000 c3"))
+    edit(0xB8EEC, bytes.fromhex("89b758320000"), _rel(0xB8EEC, b"\xe8", clear_sales))
+
+    # The stock writer uses R15 (city) and EDI (good). Prepare its eight
+    # bytes in place, then reconstruct the original stream arguments.
+    write = bytes.fromhex("4c89f9 89fa")
+    write += _rel(0xB70B0 + len(write), b"\xe8", exports["city_stock_save"])
+    write += bytes.fromhex("4889442450 4c8d4c2430 488d542450 41b808000000 488b03 31c9")
+    edit(0xB70B0, bytes.fromhex("8b064c8d4c2430c1e808488d54245048894c245041b8080000006689442452488b0366897c2450"), write)
+    # Read only after the game's ID translation has resolved the good
+    # into CX. Both the original and extended records have the same size.
+    read = bytes.fromhex("0fb7d1 4889f1 4c8b442478")
+    read += _rel(0xB61AC + len(read), b"\xe8", exports["city_stock_load"])
+    edit(0xB61AC, bytes.fromhex("0fb754247a0fb7c1c1e208488d0c4089948e78040000"), read)
 
     functions = sorted(entries)
     if any(a[1] > b[0] for a, b in zip(functions, functions[1:])):

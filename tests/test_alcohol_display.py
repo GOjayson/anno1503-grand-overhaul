@@ -238,7 +238,7 @@ class NativeConsumerMenus(unittest.TestCase):
         self.execute(0x20AAE, 0x20ABB)
         self.assertEqual(self.cpu.mem_read(definition, 8), struct.pack("<Q", self.base + 0xAD5E0))
 
-    def test_tavern_builds_and_refreshes_three_independent_local_stocks(self):
+    def test_tavern_refreshes_local_stocks_capacities_and_selling_prices(self):
         for base in (0x180000000, 0x245000000):
             with self.subTest(base=hex(base)):
                 self.start(base)
@@ -248,7 +248,12 @@ class NativeConsumerMenus(unittest.TestCase):
         base, vm = self.base, self.cpu
         view, tavern, definition = 0x41000000, 0x41001000, 0x41002000
         prod_vt, def_vt, tile_vt = 0x41003000, 0x41004000, 0x41005000
+        caption_vt, frame_vt = tile_vt + 0x200, tile_vt + 0x400
         controls, vector, callbacks = 0x41009000, 0x4100B000, 0x4100C000
+        vm.mem_map(0x42000000, 0x10000)
+        world, citymap, area, game, rules = (0x42000000 + 0x1000 * i for i in range(5))
+        prices = 0x42006000
+        sales_tooltip = 0x4100F000
         view_vt = base + 0xAD5E0
         created, sizes, positions, properties, reads = [], {}, {}, {}, []
         drinks = (29, 54, 55)
@@ -258,6 +263,13 @@ class NativeConsumerMenus(unittest.TestCase):
 
         def load(at):
             return struct.unpack("<Q", vm.mem_read(at, 8))[0]
+
+        def caption(index):
+            at = controls + index * 0x100 + 0xA8
+            start, end = load(at), load(at + 8)
+            self.assertLessEqual(end - start, 64)
+            self.assertEqual(vm.mem_read(end - 1, 1), b"\0")
+            return bytes(vm.mem_read(start, end - start - 1))
 
         def invoke(target, *args):
             stack = 0x41008008
@@ -277,34 +289,67 @@ class NativeConsumerMenus(unittest.TestCase):
         pointer(view + 0x750, vector)
         pointer(view + 0x758, vector + 20 * 8)
         pointer(view + 0x7F8, tavern)
+        pointer(view + 0x7E8, world)
+        pointer(view + 0x7C8, game)
         pointer(tavern, prod_vt)
         pointer(definition, def_vt)
-        for i in range(18):
-            pointer(controls + i * 0x100, tile_vt)
+        for obj in (world, citymap, area, game, rules):
+            pointer(obj, obj + 0x400)
+        for i in range(26):
+            control = controls + i * 0x100
+            if i in (12, 21, 22):
+                pointer(control, frame_vt)
+            elif i == 11 or i >= 15:
+                pointer(control, caption_vt)
+                # Model B1C's allocated text vector with room for all captions.
+                pointer(control + 0xA8, control + 0xC0)
+                pointer(control + 0xB0, control + 0xCA)
+                pointer(control + 0xB8, control + 0x100)
+            else:
+                pointer(control, tile_vt)
             if i < 13:
-                pointer(vector + 8 * i, controls + i * 0x100)
+                pointer(vector + 8 * i, control)
+        pointer(controls + 12 * 0x100 + 0xA0, 0x1234)
+        pointer(controls + 11 * 0x100 + 0x90, sales_tooltip)
+        vm.mem_write(sales_tooltip, b"Sales revenue\0")
         for i, good in enumerate(drinks):
             pointer(base + 0xCE010 + good * 8, 0x4100D000 + 32 * good)
             vm.mem_write(0x4100D000 + 32 * good, (b"Wodka", b"Bier", b"Rum")[i] + b"\0")
             vm.mem_write(base + 0xCE490 + 12 * (3 if i == 0 else 140 + i),
                          struct.pack("<III", good, 700 + i, 800 + i))
 
-        # The renderer and Welt are outside this module. Stub their method
-        # boundaries, the pre-existing 13-widget constructor and the cost
-        # calculation. Run View's real registration, positioning, good lookup,
-        # service formatting, and call from object selection into live update.
+        # Substitute the renderer, Welt, the pre-existing 13-widget constructor
+        # and the allocator. Keep View's registration, layout, service, price
+        # lookup, and call from object selection into live update.
         vm.mem_write(base + 0x5E870, b"\x31\xc0\xc3")
         vm.mem_write(base + 0x1F3C0, b"\xc3")
-        vm.hook_add(self.vm.UC_HOOK_CODE, lambda *_: self.write(RIP=base + 0x5E7BE),
-                    begin=base + 0x5E6DA, end=base + 0x5E6DA)
+        vm.mem_write(base + 0xDA20, b"\xc3")
+
+        def grow(cpu, address, size, data):
+            self.assertEqual(self.read("RCX"), view + 0x750)
+            old, end = load(view + 0x750), load(view + 0x758)
+            new = old + 512
+            vm.mem_write(new, bytes(vm.mem_read(old, end - old)))
+            vm.mem_write(old, bytes(end - old))
+            pointer(view + 0x750, new)
+            pointer(view + 0x758, new + self.read("RDX") * 8)
+
+        vm.hook_add(self.vm.UC_HOOK_CODE, grow, begin=base + 0xDA20, end=base + 0xDA20)
         slots = (view_vt + 0x178, tile_vt + 0x30, tile_vt + 0x80, tile_vt + 0x58,
                  tile_vt + 0xA8, tile_vt + 0xC0, tile_vt + 0xA0, tile_vt + 0xB0,
                  tile_vt + 0xD0, prod_vt + 0xF0, prod_vt + 0x180, prod_vt + 0x190,
                  def_vt + 0x98, def_vt + 0x160, def_vt + 0x168, def_vt + 0x198,
-                 base + 0xA1288)
+                 base + 0xA1288, prod_vt + 0xB0, prod_vt + 0xB8, world + 0x520,
+                 citymap + 0x520, area + 0x590, citymap + 0x4F0, game + 0x4E0,
+                 rules + 0x410, base + 0xA13E0, base + 0xA1238)
         vm.mem_write(callbacks, b"\xc3" * len(slots))
         for i, slot in enumerate(slots):
             pointer(slot, callbacks + i)
+        # Use the actual frame and caption property setters. In particular,
+        # each stock and price must survive reuse of the formatting buffer.
+        for vt, original in ((caption_vt, 0xA5360), (frame_vt, 0xA4C30)):
+            vm.mem_write(vt, bytes(vm.mem_read(tile_vt, 0x100)))
+            pointer(vt + 0xA0, load(base + original + 0xA0) + base - preferred)
 
         def dispatch(cpu, address, size, data):
             slot = slots[address - callbacks]
@@ -341,6 +386,31 @@ class NativeConsumerMenus(unittest.TestCase):
                 result = 76
             elif slot == def_vt + 0x168:
                 result = 29
+            elif slot in (prod_vt + 0xB0, prod_vt + 0xB8):
+                self.assertEqual(obj, tavern)
+                result = 17 if slot == prod_vt + 0xB0 else 9
+            elif slot == world + 0x520:
+                result = citymap
+            elif slot == citymap + 0x520:
+                self.assertEqual((key, arg), (17, 9))
+                result = area
+            elif slot == area + 0x590:
+                self.assertEqual(key, 7)
+                result = climate
+            elif slot == citymap + 0x4F0:
+                self.assertEqual(key, 10)
+                result = level
+            elif slot == game + 0x4E0:
+                result = rules
+            elif slot == rules + 0x410:
+                result = table
+            elif slot == base + 0xA13E0:  # strcpy_s
+                self.assertLessEqual(key, 64)
+                vm.mem_write(obj, bytes(vm.mem_read(arg, key)))
+            elif slot == base + 0xA1238:  # memset
+                self.assertLessEqual(arg, 64)
+                vm.mem_write(obj, bytes([key]) * arg)
+                result = obj
             elif slot == base + 0xA1288:
                 self.assertEqual(arg, 10)
                 vm.mem_write(key, str(obj).encode() + b"\0")
@@ -351,26 +421,76 @@ class NativeConsumerMenus(unittest.TestCase):
                     end=callbacks + len(slots) - 1)
         invoke(load(view_vt + 0x128))
         self.assertEqual(self.read("RAX"), 0)
-        self.assertEqual(created, [0xB1A] * 2 + [0xB1C] * 3)
+        self.assertEqual(created, [0xB1A] * 2 + [0xB1C] * 6 + [0xB17] * 2 + [0xB1C] * 3)
+        self.assertNotEqual(load(view + 0x750), vector)
         self.assertEqual(sizes, {13: (50, 50), 14: (50, 50), **dict.fromkeys(
-            (15, 16, 17), (76, 15))})
+            range(15, 21), (76, 15)), 21: (71, 34), 22: (71, 34),
+            **dict.fromkeys(range(23, 26), (40, 15))})
+        for i in (21, 22):
+            self.assertEqual(load(controls + i * 0x100 + 0xA0), 0x1234)
+        for i in range(21, 26):
+            self.assertEqual(load(controls + i * 0x100 + 0x90), sales_tooltip)
+        # B1C mode 1 right-aligns short strings like Rum at the edge.
+        # Mode 2 is the native centered Tavern title and price alignment.
+        for i in (*range(15, 21), *range(23, 26)):
+            self.assertEqual(load(controls + i * 0x100 + 0xA0) & 0xFFFFFFFF, 2)
         for x, y in ((0, 0), (1440, 209)):
             vm.mem_write(vector + 256, struct.pack("<6f", x, y, 0, 250, 512, 0))
             invoke(load(view_vt + 0xF0), vector + 256, vector + 268)
+            # The stone recess is part of the production backdrop and
+            # cannot follow the portrait. Preserve the native offsets.
+            self.assertEqual(positions[7], (x + 55, y + 143))
+            self.assertEqual(positions[6], (x + 60, y + 153))
+            self.assertEqual(positions[5], (x + 100, y + 54))
+            self.assertEqual(positions[2], (x + 115, y + 105))
+            self.assertEqual(positions[3], (x + 115, y + 283))
             for i, tile in enumerate((4, 13, 14)):
-                self.assertEqual(positions[tile], (x + 20 + i * 80, y + 58))
-                self.assertEqual(positions[15 + i], (x + 7 + i * 80, y + 109))
-            self.assertEqual(positions[11], (x + 108, y + 403))
+                center = x + 45 + i * 80
+                self.assertEqual(positions[tile], (center - 25, y + 331))
+                self.assertEqual(positions[15 + i], (center - 38, y + 382))
+                self.assertEqual(positions[18 + i], (center - 38, y + 398))
+                frame = (12, 21, 22)[i]
+                self.assertEqual(positions[frame], (center - 35, y + 414))
+                self.assertEqual(positions[23 + i], (center - 10, y + 424))
+                for slot in (15 + i, 18 + i):
+                    left, top = positions[slot]
+                    width, height = sizes[slot]
+                    self.assertEqual(left + width // 2, center)
+                    self.assertGreaterEqual(left, x)
+                    self.assertLessEqual(left + width, x + 245)
+                    self.assertLessEqual(top + height, positions[frame][1])
+                self.assertLess(positions[frame][1] + 34, y + 449)
+            self.assertEqual(tuple(n & 0xFFFFFFFF for n in positions[11]), (0xFFFFD8F0,) * 2)
 
-        for n, stock in enumerate(((256, 511, 5120), (0, 768, 1024), (5120, 0, 0))):
+        # Old saves may have identical tariffs for all three goods. Refresh
+        # between buildings without reconstructing the panel or writing rules.
+        raw = struct.pack("<11H", 50, 50, 50, 55, 55, 55, 50, 0, 5, 10, 0)
+        for good in drinks:
+            vm.mem_write(prices + good * 26 + 4, raw)
+        cases = (
+            # definition, climate, world setting, table, stock, capacity, prices
+            (1335, 0, 0, prices, (256, 511, 5120), 20, (50, 55, 60)),
+            (1336, 0, 0, prices, (0, 7680, 1024), 30, (55, 60, 65)),
+            (2957, 3, 2, prices, (5120, 0, 0), 20, (65, 70, 75)),
+            (1336, 6, 1, prices, (7680, 511, 0), 30, (60, 65, 70)),
+            (1335, 0, 0, 0, (0, 0, 0), 20, ("-", "-", "-")),
+            (1335, 7, 0, prices, (0, 0, 0), 20, ("-", "-", "-")),
+            (1335, 0, 4, prices, (0, 0, 0), 20, ("-", "-", "-")),
+            (1335, 0, 3, prices, (0, 0, 0), 20, (50, 55, 60)),
+        )
+        for n, (ident, climate, level, table, stock, capacity, expected) in enumerate(cases):
+            vm.mem_write(definition + 8, struct.pack("<H", ident))
             reads.clear()
             invoke(base + 0x56110 if not n else load(view_vt + 0x190))
-            self.assertEqual(reads, list(drinks))
+            self.assertEqual(reads, [29, *drinks])  # shared producer reads Vodka first
             for i, tile in enumerate((4, 13, 14)):
                 label = 0x4100D000 + drinks[i] * 32
                 self.assertEqual(properties[tile, 0x198, 0] & 0xFFFFFFFF, 800 + i)
-                self.assertEqual(properties[tile, 0x1C4, 0], str(stock[i] >> 8).encode())
-                self.assertEqual(properties[15 + i, 0x1C4, 0], label)
+                self.assertEqual(properties[tile, 0x1C4, 0], b"")
+                self.assertEqual(caption(15 + i), (b"Wodka", b"Bier", b"Rum")[i])
+                self.assertEqual(caption(18 + i), f"{stock[i] >> 8}/{capacity} t".encode())
+                self.assertEqual(caption(23 + i), str(expected[i]).encode())
+                self.assertEqual(vm.mem_read(prices + drinks[i] * 26 + 4, len(raw)), raw)
                 for state in (0, 1):
                     self.assertEqual(properties[tile, 0x1C9, state], label)
             self.assertEqual(properties[5, 0x1C4, 0], base + 0xA1E31)
@@ -380,8 +500,7 @@ class NativeConsumerMenus(unittest.TestCase):
             pointer(base + 0xCE010 + good * 8, 0)
         invoke(load(view_vt + 0x190))
         for i, fallback in enumerate((b"Vodka", b"Beer", b"Rum")):
-            addr = properties[15 + i, 0x1C4, 0]
-            self.assertEqual(vm.mem_read(addr, len(fallback) + 1), fallback + b"\0")
+            self.assertEqual(caption(15 + i), fallback)
 
     def test_native_labels_and_colour_and_grey_frames_follow_resource_bases(self):
         for base, colour, grey in ((0x180000000, 500, 517), (0x245000000, 8027, 8044)):
