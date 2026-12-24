@@ -157,6 +157,73 @@ class NativeOrnamentsTests(unittest.TestCase):
             image = PE(compose.derive_view(source, food_overhaul=food))
             self.replay_menu(food, source, image, self.selector)
 
+    def test_reload_and_submenu_changes_detach_each_old_button_once(self):
+        for food, _, source in hosts():
+            image = PE(compose.derive_view(source, food_overhaul=food))
+            vm, X = mapped_view(image)
+            from unicorn import UC_HOOK_CODE
+            state = BASE + next(section["rva"] for section in image.sections if section["name"] == ".venvars")
+            grid, layer, slots, buttons, table, reset, detach, release = (
+                VIEW + i * 0x1000 for i in range(1, 9))
+            vm.mem_write(BASE + 0xA1050, pack("<Q", BASE + 0x1600))  # Native trace callback.
+            vm.mem_write(VIEW + 0x750, pack("<QQ", grid, grid + 8))
+            vm.mem_write(VIEW + 0x6C8, pack("<Q", layer))
+            vm.mem_write(grid, pack("<Q", grid))
+            vm.mem_write(layer, pack("<Q", layer))
+            # Run native CLEAR_GRID, including child enumeration and removal.
+            # The UI and allocator callbacks only record their arguments.
+            for address, target in (
+                (grid + 0x48, BASE + 0xD530), (grid + 0x60, BASE + 0xD350),
+                (grid + 0x70, BASE + 0xD270), (grid + 0x160, BASE + 0xD4B0),
+                (table + 0x30, BASE + 0x3620), (table + 0x60, BASE + 0x1600),
+                (table + 0x100, BASE + 0x3640), (grid + 0x140, reset),
+                (layer + 0x108, detach), (table + 0x18, release),
+            ):
+                vm.mem_write(address, pack("<Q", target))
+            events = []
+            for callback, register in ((reset, X.UC_X86_REG_R8), (detach, X.UC_X86_REG_RDX),
+                                       (release, X.UC_X86_REG_RCX)):
+                vm.mem_write(callback, b"\xc3")
+                vm.hook_add(UC_HOOK_CODE, lambda cpu, addr, size, reg: events.append((addr, cpu.reg_read(reg))),
+                            register, begin=callback, end=callback)
+
+            def rebind(world, *, submenu=False):
+                # Direct calls enter with a return address. FLUSH starts in
+                # the dispatcher's already aligned frame and makes that call.
+                vm.reg_write(X.UC_X86_REG_RSP, STACK if submenu else STACK - 8)
+                if submenu:
+                    vm.mem_write(state, pack("<QQii", VIEW, world, 0, 1))
+                    vm.reg_write(X.UC_X86_REG_RBX, VIEW)
+                    start = cm.FLUSH[0]
+                else:
+                    vm.reg_write(X.UC_X86_REG_RCX, VIEW)
+                    vm.reg_write(X.UC_X86_REG_RDX, world)
+                    start = cm.REBUILD_GRID
+                # Stop before binding the new world, or on native teardown's return.
+                stop = BASE + 0x35D22
+                vm.mem_write(STACK - 8, pack("<Q", stop))
+                vm.emu_start(BASE + start, stop, count=20000)
+                self.assertEqual(vm.reg_read(X.UC_X86_REG_RIP), stop)
+
+            rebind(VIEW)  # First construction has no children.
+            self.assertEqual(events, [])
+            for count, world, submenu in ((32, VIEW, False), (24, VIEW, True), (32, 0, False)):
+                with self.subTest(food=food, count=count, world=world, submenu=submenu):
+                    children = [buttons + i * 16 for i in range(count)]
+                    vm.mem_write(grid + 0x98, pack("<QQ", slots, slots + count * 8))
+                    vm.mem_write(slots, b"".join(pack("<Q", child) for child in children))
+                    for child in children:
+                        vm.mem_write(child, pack("<QQ", table, child + 8))
+                    rebind(world, submenu=submenu)
+                    self.assertEqual(vm.mem_read(slots, count * 8), bytes(count * 8))
+                    expected = [(reset, 4)]
+                    for child in children:
+                        expected.extend(((detach, child + 8), (release, child)))
+                    self.assertEqual(events, expected)
+                    events.clear()
+                    rebind(VIEW)  # An empty retained vector must not be freed again.
+                    self.assertEqual(events, [])
+
     def test_native_well_cursor_substitution(self):
         # AnnoFrame adjusts the virtual base and stores the command word at
         # -0x1c20 - 0x2c. Research 52 replaces BRUNNEN clicks with ID 1342.
@@ -225,14 +292,8 @@ class NativeOrnamentsTests(unittest.TestCase):
         vm, X = mapped_view(image)
         state = BASE + next(section["rva"] for section in image.sections if section["name"] == ".venvars")
         vm.mem_write(VIEW, pack("<Q", BASE + cm.ORNAMENTS_VTABLE))
-        # Only the three UI callbacks are stubbed. Execute capture, click,
-        # deferred rebuild and mode selection in the same patched image.
-        widget = VIEW + 0x3000
-        vm.mem_write(VIEW + 0x750, pack("<Q", widget))
-        vm.mem_write(widget, pack("<Q", widget))
-        vm.mem_write(widget + 0x140, pack("<Q", widget + 0x200))
-        for callback in (widget + 0x200, BASE + cm.CLEAR_GRID, BASE + cm.REBUILD_GRID):
-            vm.mem_write(callback, b"\xc3")
+        # Exercise page routing independently of the native rebuild tested above.
+        vm.mem_write(BASE + cm.REBUILD_GRID, b"\xc3")
 
         def execute(site, end):
             vm.emu_start(BASE + site[0], BASE + end, count=200)
@@ -255,9 +316,13 @@ class NativeOrnamentsTests(unittest.TestCase):
             self.assertEqual(unpack("<ii", vm.mem_read(state + 16, 8)), (page, -1))
             if page:
                 grid = selector.grids[page - 1]
-                address = self.select(vm, X, flags, len(grid.cells), grid.art, grid.tooltip)
-                expected = b"".join(pack("<II", cell.ident, 0) for cell in grid.cells)
-                self.assertEqual(vm.mem_read(address, len(expected)), expected)
+                # A partial final row clips the Back button's hit area.
+                # Check all eight rows, including transitions back to Modes.
+                address = self.select(vm, X, flags, 32, grid.art, grid.tooltip)
+                slots = list(iter_unpack("<II", vm.mem_read(address, 32 * 8)))
+                active = [(cell.ident, 0) for cell in grid.cells]
+                self.assertEqual(slots[:len(active)], active)
+                self.assertEqual(slots[len(active):], [(1, 0)] * (32 - len(active)))
 
         for flags, table, count, slot, _ in GRIDS:
             with self.subTest(food=food, flags=flags):

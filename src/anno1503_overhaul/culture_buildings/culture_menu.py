@@ -13,6 +13,7 @@ from .residence import residence_ids
 
 
 # Each detour replaces complete stock instructions in both reviewed View.dll builds.
+PREPARE = 0x35CFA, "803d08830900007408488bcee855caffff"  # Conditional Ornaments cleanup.
 CAPTURE = 0x35D4A, "488b8ec8070000"  # Bind an ornament view to its current world.
 SELECT = 0x35DC1, "480f44d1488bce"  # Pick a grid, icon group, tooltip group and size.
 CLICK = 0x3398B, "488b8bb0070000"  # Native selected definition is at [rsp+0x38].
@@ -102,7 +103,8 @@ ORNAMENTS_ID = 544
 CULTURE_IDS = (521, 522, 540, 541, 542, 543, 503, 505, 507, 509)
 DECORATIVE_ID, FUNCTIONAL_ID = CULTURE_IDS[:2]
 PREVIOUS_ID, NEXT_ID = 545, 501
-MAX_BUILDINGS_PER_GRID = 29
+GRID_SLOTS = max(grid.cells for grid in menu.ORNAMENT_GRIDS)
+MAX_BUILDINGS_PER_GRID = GRID_SLOTS - 3  # Previous, Next and Back
 # The small African selector button uses a one-pixel taller stock frame.
 MARKER_ADDITIONAL_SIZES = ((39, 40),)
 
@@ -290,6 +292,12 @@ def _menu_data(base, pages, selector):
     for page in pages:
         first = base + len(data)
         ids = tuple(cell.ident for cell in page.cells)
+        if len(ids) > GRID_SLOTS:
+            raise ValueError(f"Too many entries for the {page.key} construction grid")
+        # View derives its hit rectangle from the physical slot count, clipping
+        # a partial last row. Always rebuild the full eight rows, including the
+        # previous page's tail. Native ID 1 uses neither an icon nor a tooltip.
+        ids += (1,) * (GRID_SLOTS - len(ids))
         for ident in ids:
             data.extend(struct.pack("<II", ident, 0))
         art = base + len(data)
@@ -303,6 +311,36 @@ def _menu_data(base, pages, selector):
         for ident in selector.navigation_ids:
             data.extend(struct.pack("<i", selector.routes.get((page, ident), -1)))
     return bytes(data), states, page_data
+
+
+def _stub_prepare(code):
+    # SetViewedObject can run twice on a solo reload. The stock conditional
+    # cleanup then leaves the first buttons on the draw layer when the builder
+    # overwrites the grid's child pointers. Clean up at this one common point
+    # for native rebinds and deferred submenu changes, before binding the world.
+    code.emit("48 8b 86 50 07 00 00")          # mov rax, [rsi + 0x750]
+    code.emit("48 3b 86 58 07 00 00")          # no controls yet
+    code.branch("84", "prepare_done")
+    code.emit("48 8b 08")                      # mov rcx, [rax] (grid)
+    code.emit("48 85 c9")
+    code.branch("84", "prepare_done")
+    code.emit("48 8b 81 98 00 00 00")          # first child slot
+    code.emit("48 3b 81 a0 00 00 00")          # end of child slots
+    code.branch("84", "prepare_done")          # first construction
+    code.emit("48 83 38 00")
+    code.branch("84", "prepare_done")          # already cleared, vector retained
+    # Clear both active row indices before releasing widgets. Otherwise the
+    # next mouse event may dereference a slot from the previous page.
+    code.emit("48 8b 01")
+    code.emit("33 d2 41 b8 04 00 00 00 45 33 c9")
+    code.emit("48 c7 44 24 20 00 00 00 00")
+    code.emit("ff 90 40 01 00 00")             # native grid command 4
+    code.emit("48 85 db")                      # test rbx, rbx (world)
+    code.branch("84", "prepare_done")          # native null-world teardown clears it
+    code.emit("48 8b ce")
+    code.call(CLEAR_GRID)
+    code.label("prepare_done")
+    code.jump(PREPARE[0] + len(bytes.fromhex(PREPARE[1])))
 
 
 def _stub_capture(code, state):
@@ -385,17 +423,7 @@ def _stub_flush(code, state):
     code.branch("84", "flush_original")
     code.reference("89 05", state["current"])
     code.reference("c7 05", state["pending"], struct.pack("<i", -1))
-    # The view reuses its grid container. Native child removal leaves the
-    # active row indices intact, and the next input dereferences that old
-    # slot before hit testing. Send the native reset (the same command as
-    # View's teardown path) while all old widgets are still present.
-    code.emit("48 8b 83 50 07 00 00")          # mov rax, [rbx + 0x750]
-    code.emit("48 8b 08 48 8b 01")             # get the menu and its vtable
-    code.emit("33 d2 41 b8 04 00 00 00 45 33 c9")
-    code.emit("48 c7 44 24 20 00 00 00 00")
-    code.emit("ff 90 40 01 00 00")             # menu command 4 clears both row indices
-    code.emit("48 8b cb")                       # mov rcx, rbx
-    code.call(CLEAR_GRID)
+    # REBUILD_GRID runs the same cleanup as a native world rebind.
     code.reference("48 8b 15", state["world"])  # mov rdx, [world]
     code.emit("48 8b cb")
     code.call(REBUILD_GRID)
@@ -447,6 +475,7 @@ def _build_view(view, pages, *, selector):
     state_rva = code_rva + section_align
     state_bytes, state, page_data = _menu_data(state_rva, pages, selector)
     stubs = (
+        (PREPARE, _stub_prepare, ()),
         (CAPTURE, _stub_capture, (state,)),
         (SELECT, _stub_select, (state, page_data)),
         (CLICK, _selector_click, (state, selector)),

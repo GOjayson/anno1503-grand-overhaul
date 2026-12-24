@@ -23,7 +23,7 @@ _OUTPUTS = {False: {'Anlagen.addon': (206663850, '39adaf17be52f6184942a03a46cd9b
          'ToolGfx/fenster.tex': (14846009, '66dd8596280c93531a04b733c446569d1efc24bc2d10a4abc66e8cedcb185352'),
          'ToolGfx/fenster8.inc': (5655, '22327321da3614b76fb5d5d7e576264f476a49d9e1cb6d996310cef80de921cb'),
          'ToolGfx/fenster8.tex': (9085460, 'c5c5bf146de95140e1f57f2f6446294e632f0c3fdd753c5e0d05e836dfd757ed'),
-         'View.dll': (923136, 'a02d2d92af512b33a0124d76297761e780f764b8103310bb56133d60a89184dc')},
+         'View.dll': (926208, '1f8bc342de6aaba2bc88d3e59a5925b515926d97ee162bcfddbb60f85c888367')},
  True: {'Anlagen.addon': (206663850, 'f161ad1dc67e99f6bfdb87ca56685b2cf238f95ebc90d03719f401ed7832c5e2'),
         'Anlagen.classic': (193342188, '839adc71ebffc60917b4c0f2f328aeea86f566f6bfcd0934db398e9717df1166'),
         'Anlagen.dat': (199291062, '499f5ce16b7d7ae11c0bf8b56c21ce3fd1ca407fe4e67a22d47fe82efc2788be'),
@@ -38,7 +38,7 @@ _OUTPUTS = {False: {'Anlagen.addon': (206663850, '39adaf17be52f6184942a03a46cd9b
         'ToolGfx/fenster.tex': (14873429, '6aa867c8629f822ecb75b34f9cd495e8f36ca1d23579293848353e557869c6ef'),
         'ToolGfx/fenster8.inc': (5715, '47054703d4ce3c3dbcffb6ca07a06b1defd82206043fbe746fbda6aea7d8fd07'),
         'ToolGfx/fenster8.tex': (9102760, '12f93ab038cf334ad6557e5ebc406aaf555da4eb6c82c187c86e56f00199d6b5'),
-        'View.dll': (1014784, '786ed4a07bf9652f893f29613e1673844bb79b4718443995376be1a1749b0f6c')}}
+        'View.dll': (1018368, '34019fef0b956bc4a406023f76d811f25f893094a3b88eaff21df7aa4873d336')}}
 
 
 def locale_texts(source: Path, locales: tuple[str, ...], food_overhaul: bool):

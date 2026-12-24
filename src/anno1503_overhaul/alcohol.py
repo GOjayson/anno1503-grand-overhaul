@@ -160,7 +160,7 @@ def _policy(source: Path, *, culture_buildings=False, city_statistics_guard=Fals
     welt = alcohol_tavern.GUARDED_WELT_SHA256 if city_statistics_guard else alcohol_tavern.WELT_SHA256
     outputs = {**_RESOURCES, **alcohol_data.OUTPUT_SHA256,
                "AnnoWelt.dll": welt, "View.dll": alcohol_display.VIEW_SHA256}
-    sizes = {"AnnoWelt.dll": 1461248, "View.dll": 1066496 if culture_buildings else 1029120,
+    sizes = {"AnnoWelt.dll": 1461248, "View.dll": 1070080 if culture_buildings else 1029120,
              "Data/BGruppen.dat": 14566}
     localized = food06_package._locale_policy(source)
     if localized:

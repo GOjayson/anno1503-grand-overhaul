@@ -120,6 +120,23 @@ class CultureRegistryTests(unittest.TestCase):
                             self.assertNotIn(ident, shown)
                             self.assertEqual(selector.names[ident], building.labels)
 
+    def test_native_pages_clear_the_entire_ornaments_grid_without_extra_choices(self):
+        selector = culture_menu._selector(full_cultures.categories())
+        payload, _, pages = culture_menu._menu_data(0, selector.grids, selector)
+        for grid, (start, art, tooltip, count) in zip(selector.grids, pages, strict=True):
+            with self.subTest(page=grid.key):
+                self.assertEqual(count, 32)
+                self.assertEqual(art, start + count * 8)
+                self.assertEqual(payload[art:tooltip], grid.art.encode("ascii") + b"\0")
+                entries = list(struct.iter_unpack("<II", payload[start:art]))
+                active = [(cell.ident, 0) for cell in grid.cells]
+                self.assertEqual(entries, active + [(1, 0)] * (count - len(active)))
+                self.assertNotIn((1, 0), active)
+        modes = selector.grids[0]
+        oversized = replace(modes, cells=modes.cells * 11)
+        with self.assertRaisesRegex(ValueError, "Too many entries"):
+            culture_menu._menu_data(0, (oversized,), selector)
+
     def test_classic_and_addon_tooltips_keep_every_original_label(self):
         selector = culture_menu._selector(full_cultures.categories())
         classic = b"[TOOLTIP:BAUMENU_WIGWAMS]"

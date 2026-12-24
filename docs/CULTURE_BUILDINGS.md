@@ -55,8 +55,10 @@ which costs 250 coins plus materials and requires the normal unlock.
 ### House variations
 
 Use the usual **Functional** residence buttons. Each of the ten cultures has
-two appearances per population tier. Anno selects a design when you build
-a home and can pick again when its tier changes. Neighbours can match.
+two appearances per population tier. To see the variety, select a residence
+once and place several homes in a row. Reselecting the button can restart
+with the first design. Anno can pick again when the tier changes. Neighbours
+can match.
 For a specific façade without residents, choose it under **Decorative**.
 
 The 100 working house records use 39 original designs. Venetian Pioneers
@@ -281,6 +283,32 @@ Keep saves that contain culture buildings with a compatible Culture Buildings
 copy. Use separate saves for each Food profile.
 
 ## Validation
+
+### House variations
+
+The Dutch single-player checks used separate test towns with Food Overhaul
+on and off. Each started with 100 occupied houses, covering both appearances
+at all five tiers in every culture. The towns had supplies and population
+unlocks in place.
+
+- With automatic upgrades blocked, 20 more homes were built from the
+  Functional menu in each town. All 120 homes were occupied after a quicksave
+  and quickload. Each kept its building ID, location and rotation.
+- With upgrades enabled, the game promoted all 60 eligible houses in each
+  town. Twenty advanced at each step from Pioneer through Merchant. Both
+  starting appearances worked in all ten cultures. The 20 Merchants and
+  20 Aristocrat homes stayed at their original tiers.
+  Saving and reloading again preserved all 100 homes, including the designs
+  selected during promotion.
+- The menu checks covered all ten culture pages in each mode and both
+  Venetian decoration pages. After a quickload, the last-row Back buttons
+  still worked. Returning to the mode selector showed just Decorative,
+  Functional and Back.
+
+For future upgrade checks, leave the separately built Aristocrat homes in
+the placement test. A test town with 500 or more Aristocrats before it
+reaches 1,500 Merchants can trigger repeated theatre announcements in the
+original game.
 
 ### Functional buildings and trade upgrades
 
