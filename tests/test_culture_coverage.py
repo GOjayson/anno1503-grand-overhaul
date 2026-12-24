@@ -47,6 +47,54 @@ def ornament_fields():
 
 
 class WorkingRecipeTests(unittest.TestCase):
+    def test_house_variants_keep_one_footprint_through_merchant(self):
+        sizes = {}
+        for style in catalogue.STYLES:
+            for tier, base in enumerate(style.houses):
+                large = style.key == "POLYNESIAN" or (style.key == "MONGOLIAN" and tier == 4)
+                expected = (4, 4) if large else (3, 3)
+                for ident in (base, base + 1):
+                    with self.subTest(style=style.key, tier=tier, ident=ident):
+                        sizes[ident] = catalogue.residence_footprint(ident)
+                        self.assertEqual(sizes[ident], expected)
+                        if tier < 4:
+                            self.assertEqual(sizes[ident], sizes[style.first])
+        self.assertEqual(len(sizes), 100)
+        self.assertEqual(sum(size == (3, 3) for size in sizes.values()), 88)
+
+    def test_compact_residence_rejects_missing_connections_or_wrong_plot_size(self):
+        source = record(1620, HEAD=bytes((4, 4)) + bytes(54), OBJECTPOS=b"FIRE\0\0CONPO2old")
+        compact = {b"HEAD": bytes((3, 3)) + bytes(54), b"OBJECTPOS": b"CONPO2new"}
+        missing = record(1620, HEAD=bytes((4, 4)) + bytes(54), OBJECTPOS=b"FIRE\0\0")
+        for house, plot in ((missing, compact), (source, {**compact, b"OBJECTPOS": b"CONPO2"}),
+                            (source, {**compact, b"HEAD": bytes((3, 4)) + bytes(54)})):
+            with self.assertRaisesRegex(ValueError, "compact residence geometry"):
+                catalogue._residence_plot(house, plot)
+
+    def test_two_distinct_local_designs_at_every_residential_tier(self):
+        used = set()
+        for style in catalogue.STYLES:
+            for primary, other in zip(style.housing, style.alternate_housing, strict=True):
+                self.assertNotEqual(primary, other)
+                self.assertIn(primary, style.source_ids)
+                self.assertIn(other, style.source_ids)
+                used.update((primary, other))
+        existing = {art for style in catalogue.STYLES for art in style.housing}
+        self.assertEqual(used - existing, {3951, 3972})
+        self.assertEqual(len(used), 39)
+
+    def test_residential_selector_rejects_repeated_or_mismatched_art(self):
+        head = b"\x04\x04" + bytes(54)
+        settings = dict(HEAD=head, PRODTYPE=b"PIONIER\0", HAEUSER=b"house", COLORS=b"a", VERSION2=b"b")
+        base = record(1620, **settings)
+        with self.assertRaisesRegex(ValueError, "Repeated residence"):
+            catalogue._residence_pair(base, record(3952, **settings), b"PIONIER")
+        with self.assertRaisesRegex(ValueError, "façade"):
+            wrong = record(3971, **dict(settings, PRODTYPE=b"BRUNNEN\0", HAEUSER=b"fountain"))
+            catalogue._residence_pair(base, wrong, b"PIONIER")
+        with self.assertRaisesRegex(ValueError, "residence settings"):
+            catalogue._residence_pair(base, record(3951, **settings), b"SIEDLER")
+
     def test_keep_recipe_tooltips_when_shortening_native_panel_titles(self):
         from anno1503_overhaul.culture_buildings import culture_menu
 
@@ -250,11 +298,40 @@ class DecorativeRecipeTests(unittest.TestCase):
                             self.assertEqual(work.get(tag), player.get(tag))
                         self.assertEqual(work[b"HEAD"][2:11], player[b"HEAD"][2:11])
                         self.assertGreater(unpack_from("<H", work[b"HEAD"], 8)[0], 5)
+                    compact = entry_fields(entries[1350])
+                    self.assertEqual(compact[b"HEAD"][:2], bytes((3, 3)))
+                    # Check all four road approaches independently, in thirds of a tile.
+                    _, access = compact[b"OBJECTPOS"].split(b"CONPO2")
+                    self.assertEqual(unpack_from("<H", access)[0], len(access) - 2)
+                    connections = list(iter_unpack("<BBB", access[2:]))
+                    self.assertCountEqual(connections, [(0, 4, 0), (4, 8, 1), (8, 4, 2), (4, 0, 3)])
+                    rows = [row for row, in iter_unpack("<I", compact[b"WALKMASK"])]
+                    self.assertEqual(len(rows), 9)
+                    for x, y, _ in connections:
+                        self.assertEqual(rows[y] & (1 << x), 0)
                     for style in catalogue.STYLES:
-                        for ident, (_, stock, _), gold in zip(style.houses, catalogue.TIER_SOURCES,
-                                                               (25, 0, 0, 0, 250), strict=True):
-                            house = additions[ident]
+                        for base, (_, stock, _), gold, first, second in zip(
+                                style.houses, catalogue.TIER_SOURCES, (25, 0, 0, 0, 250),
+                                style.housing, style.alternate_housing, strict=True):
                             player = entry_fields(entries[stock])
-                            self.assertEqual(house[b"HEAD"][2:8], player[b"HEAD"][2:8])
-                            self.assertEqual(unpack_from("<H", house[b"HEAD"], 8)[0], gold)
-                            self.assertEqual(house[b"INFRAMIN"], player[b"INFRAMIN"])
+                            for ident, source, selector in ((base, first, 0x42), (base + 1, second, 0)):
+                                # Keep player rules, scale and fire positions. Both appearances
+                                # use the same lot, but only the base ID can select a variant.
+                                expected = player.copy()
+                                art = entry_fields(entries[source])
+                                for tag in (b"HAEUSER", b"COLORS", b"VERSION2"):
+                                    expected[tag] = art[tag]
+                                head = bytearray(player[b"HEAD"])
+                                if catalogue.residence_footprint(ident) == (3, 3):
+                                    head[:2] = compact[b"HEAD"][:2]
+                                    head[32:36] = compact[b"HEAD"][32:36]
+                                    for tag in (b"WALKMASK", b"SHOTMASK", b"OWNMASK", b"ENTRANCE"):
+                                        expected[tag] = compact[tag]
+                                    fire, _ = player[b"OBJECTPOS"].split(b"CONPO2")
+                                    expected[b"OBJECTPOS"] = fire + b"CONPO2" + access
+                                head[8:10] = pack("<H", gold)
+                                head[11] = selector
+                                expected[b"HEAD"] = bytes(head)
+                                self.assertEqual(additions[ident], expected, ident)
+                            self.assertNotEqual(facade_frames(additions[base][b"HAEUSER"]),
+                                                facade_frames(additions[base + 1][b"HAEUSER"]))

@@ -129,12 +129,12 @@ def _culture_policy(source: Path, sizes: dict) -> tuple[dict, dict]:
     outputs = {
         **alcohol_culture_native.OUTPUT_SHA256,
         **alcohol_culture_archives.OUTPUT_SHA256,
-        "Texte.dat": "ed40ed801198a5d6b2cfb4f8f598e0183c9b4f5e88b655a7ce45708822639a9b",
-        "Languages/Texte.dat": "c22e7f5cad0cb03284e01295b284e39efad002a900f02923ed43b9edc5dccd5e",
+        "Texte.dat": "b1f492948dfd6359443cf6bc0448240fd1331201d26bacaa9d75ca92912ce6b8",
+        "Languages/Texte.dat": "7c84aa781bd3f794a14f6d938c0857cfc91eb6a05e2e6ecf3be7851d7e8f08fc",
     }
     locales = vanilla.installed_locales(source)
     if "Nl" in locales:
-        outputs["Languages/Nl/Texte.dat"] = "02925013fecae8a908b32c51ea024f433505991bdfe7025e366bd1d0d6930ab1"
+        outputs["Languages/Nl/Texte.dat"] = "9ab1fa9e7c01350ef41ea9bd66e4cab120b450f49c3175ed3bad390d97d1a59e"
     for path, template in menu.atlas_paths(locales):
         for suffix in (".inc", ".tex"):
             outputs[path.with_suffix(suffix).as_posix()] = (
@@ -160,7 +160,7 @@ def _policy(source: Path, *, culture_buildings=False, city_statistics_guard=Fals
     welt = alcohol_tavern.GUARDED_WELT_SHA256 if city_statistics_guard else alcohol_tavern.WELT_SHA256
     outputs = {**_RESOURCES, **alcohol_data.OUTPUT_SHA256,
                "AnnoWelt.dll": welt, "View.dll": alcohol_display.VIEW_SHA256}
-    sizes = {"AnnoWelt.dll": 1461248, "View.dll": 1066496 if culture_buildings else 1029120,
+    sizes = {"AnnoWelt.dll": 1461248, "View.dll": 1070080 if culture_buildings else 1029120,
              "Data/BGruppen.dat": 14566}
     localized = food06_package._locale_policy(source)
     if localized:

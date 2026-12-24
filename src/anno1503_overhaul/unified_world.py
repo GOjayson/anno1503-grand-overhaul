@@ -25,23 +25,23 @@ _VISIBILITY = "developer/source/engine_resume/ai_loader/visibility_native_pins.h
 _RUNTIMES = {
     "stock": (
         "ee6a4872bb891e6fbea6600402d555b34f3ad7b0650625381068cd4c6088f3ac",
-        "142ab93a6d7ed23b55360e6784f9a982a0be4285418c6068978f5b2afce2879b",
+        "d4af9fd909d1cdfb8c66ade0c19cee14a748bf453c0049951ed8119d474d42ab",
     ),
     "food": (
         "ae7168dda1341f6377cefab041d9798ff49598c14e23f0a8175728c2a20a0496",
-        "721b78ac9731dc7206d8fed80773237e43a047359d5dd3264e0baa1530eaee68",
+        "3f17258ad6e039a05182735a8e55a8b4541af245a0426b38ea22ed8885139a37",
     ),
     "food-city-statistics": (
         "685beda72f3dd267ffc168555aa137be81e6a2e9c5ebd192dbbe9c13b2debb77",
-        "62213a23e24f762fe3b8f2c8c7b43476db641f962edb4d63b3a7e0bc5352957d",
+        "5c8c7195a962a2bb309cff07995d97b56f122221f72688de22c9bac6f2835a33",
     ),
     "food-drinks": (
         "f7c42d470e11c1b0be27c71b8558a2c32d92c1b62ab6ca25f98352017c3d2fdc",
-        "79cced76b274509ceb482d7846f5d25fd34d0dd01f5203932b60476f36a7059f",
+        "150ee810f0466e0b9c44de175b0bd99a12265d92e3a94a71bdb51ccd214fdf07",
     ),
     "food-drinks-city-statistics": (
         "14dcc132e1ea20a3d6171fdf6d184cedec660c7720e2e9fd35682593c1498dae",
-        "b11ef68789f7962e81dc8f99a0774dba2fb542513266c6af5320436edccfbc56",
+        "85b5627cb78288e76af28cb53c2a3455836e14ac34ce711fdeee03e20ac2e184",
     ),
 }
 
@@ -51,23 +51,23 @@ _RUNTIMES = {
 _HOSTS = {
     "stock": (
         "d817cbf4ad54e727a253fa75c9a0521da948d00a05f68fabfe68e1741b7b28c9",
-        "6ba296f64ea61ada3760952ba1da889cadbb3086e7b1ce75375a6d84fb466ee9",
+        "161eb9f4bb3629ef365089ce207e8b90e020207ee3809d1c8833599c3de3ed0b",
     ),
     "food": (
         "b756b3d5c3b91d57757c30eb0b2f7c557b89ad5f1e6232986d20080e60525d23",
-        "eeeecfe76d33e92be928d87f02083d809c2cf31ad450482dd162ab7d86dcf1f9",
+        "3c1588c717109afbedbf23dbf5ffb27327649c52bbf174bd7911c57aed91321e",
     ),
     "food-city-statistics": (
         "7fae325cdcb4a95f71010f91d5545627e6fe81e8ab3b618f675a4cb592241499",
-        "902a7184b49301bdb20b422fd12302289426e9e791bba027da0a03e6fde7fff8",
+        "8369776dd7ae59519e125e6a5ad05cf43bf4319ae44c0a1af83684a243e03337",
     ),
     "food-drinks": (
         "05236636da81d4cb82ff695b236817301fcc763b2a41b1231e964d4af3b4c708",
-        "8fda53e404cc881a7d6860fe9854e27f2b61a6b9fd13a9e6bfcad0856aa8659d",
+        "4d327b6394711ede12ed3e39598d94765f666cf7abdd31c775473aac85670724",
     ),
     "food-drinks-city-statistics": (
         "ab9eb8690713faf5aeb541d4b5aab6e67094592a3fa81bf4f1f64b7cf8bd1320",
-        "4c404112212eac9691fc2f509a3b04421f189a3376009e5a635060fa7e968cf0",
+        "8ca39119cdfceeffa98f1806f1d7dc6a0fdaeb8e32dd2ca7c1ee2e803cb5ad3b",
     ),
 }
 

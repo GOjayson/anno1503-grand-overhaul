@@ -10,7 +10,7 @@ from struct import pack, unpack_from
 from .african import AFRICAN_ORNAMENT, AFRICAN_RESIDENCE, AFRICAN_TIER_ART, AFRICAN_TIER_SOURCES
 from .fountain import FOUNTAIN_ID, _entry_id, entry_fields, make_entry, read_entries
 from .functional import CHAPEL_IDS, EXTRA_JOBS, FUNCTIONAL, HIDDEN_LEVELS, functional_entry
-from .residence import APPEARANCE_FIELDS, RESIDENCE_ID, TIER_SOURCES, TIER_STEP, make_residences
+from .residence import APPEARANCE_FIELDS, RESIDENCE_ID, TIER_SOURCES, TIER_STEP, make_residences, residence_ids
 
 
 @dataclass(frozen=True)
@@ -20,6 +20,7 @@ class Style:
     residence_labels: str
     first: int
     housing: tuple[int, ...]
+    alternate_housing: tuple[int, ...]
     source_ids: range
 
     @property
@@ -29,37 +30,49 @@ class Style:
 
 # Column order for the style names, residences and decorative entries below.
 LABEL_LANGUAGES = ("en", "de", "nl", "fr", "it", "es")
+# Both art rows follow Pioneer, Settler, Citizen, Merchant, Aristocrat. Keep the
+# original first row at its published IDs. Adjacent tiers can share a design.
 STYLES = (
     Style("VENETIAN", "Venetian Buildings|Venezianische Gebäude|Venetiaanse gebouwen|Bâtiments vénitiens|Edifici veneziani|Edificios venecianos",
           "Venetian Residence|Venezianisches Wohnhaus|Venetiaans woonhuis|Maison vénitienne|Casa veneziana|Casa veneciana", RESIDENCE_ID,
-          tuple(art for _, _, art in TIER_SOURCES), range(3950, 3999)),
+          tuple(art for _, _, art in TIER_SOURCES),
+          (3951, 3972, 3969, 3960, 3969), range(3950, 3999)),
     Style("AFRICAN", "African Buildings|Afrikanische Gebäude|Afrikaanse gebouwen|Bâtiments africains|Edifici africani|Edificios africanos",
           "African Residence|Afrikanisches Wohnhaus|Afrikaans woonhuis|Maison africaine|Casa africana|Casa africana", AFRICAN_RESIDENCE,
-          AFRICAN_TIER_ART, range(3301, 3316)),
+          AFRICAN_TIER_ART,
+          (3303, 3304, 3303, 3309, 3306), range(3301, 3316)),
     Style("MOORISH", "Moorish Buildings|Maurische Gebäude|Moorse gebouwen|Bâtiments mauresques|Edifici moreschi|Edificios moriscos",
           "Moorish Residence|Maurisches Wohnhaus|Moors woonhuis|Maison mauresque|Casa moresca|Casa morisca", 840,
-          (3017, 3001, 3003, 3008, 3008), range(3000, 3019)),
+          (3017, 3001, 3003, 3008, 3008),
+          (3001, 3003, 3001, 3003, 3003), range(3000, 3019)),
     Style("BEDOUIN", "Bedouin Buildings|Beduinische Gebäude|Bedoeïense gebouwen|Bâtiments bédouins|Edifici beduini|Edificios beduinos",
           "Bedouin Residence|Beduinisches Wohnzelt|Bedoeïenentent|Tente bédouine|Tenda beduina|Tienda beduina", 1040,
-          (3107, 3103, 3102, 3101, 3101), range(3100, 3111)),
+          (3107, 3103, 3102, 3101, 3101),
+          (3103, 3107, 3103, 3102, 3102), range(3100, 3111)),
     Style("MONGOLIAN", "Mongolian Buildings|Mongolische Gebäude|Mongoolse gebouwen|Bâtiments mongols|Edifici mongoli|Edificios mongoles",
           "Mongolian Residence|Mongolische Jurte|Mongoolse joert|Yourte mongole|Iurta mongola|Yurta mongola", 1880,
-          (3205, 3208, 3205, 3208, 3203), range(3200, 3216)),
+          (3205, 3208, 3205, 3208, 3203),
+          (3208, 3205, 3208, 3205, 3208), range(3200, 3216)),
     Style("AZTEC", "Aztec Buildings|Aztekische Gebäude|Azteekse gebouwen|Bâtiments aztèques|Edifici aztechi|Edificios aztecas",
           "Aztec Residence|Aztekisches Wohnhaus|Azteeks woonhuis|Maison aztèque|Casa azteca|Casa azteca", 1980,
-          (3401, 3407, 3415, 3407, 3415), range(3400, 3417)),
+          (3401, 3407, 3415, 3407, 3415),
+          (3407, 3401, 3407, 3415, 3407), range(3400, 3417)),
     Style("INUIT", "Inuit Buildings|Inuit-Gebäude|Inuitgebouwen|Bâtiments inuits|Edifici inuit|Edificios inuit",
           "Inuit Residence|Inuit-Wohnhaus|Inuitwoning|Maison inuite|Casa inuit|Casa inuit", 2080,
-          (3501, 3501, 3508, 3505, 3505), range(3500, 3518)),
+          (3501, 3501, 3508, 3505, 3505),
+          (3508, 3508, 3505, 3508, 3508), range(3500, 3518)),
     Style("NATIVEAM", "Native American Buildings|Nordamerikanische Gebäude|Inheems-Amerikaanse gebouwen|Bâtiments amérindiens|Edifici dei nativi americani|Edificios indígenas americanos",
           "Native American Residence|Nordamerikanisches Wohnzelt|Inheems-Amerikaanse tent|Tente amérindienne|Tenda dei nativi americani|Tienda indígena americana", 2300,
-          (3601, 3608, 3609, 3604, 3604), range(3600, 3615)),
+          (3601, 3608, 3609, 3604, 3604),
+          (3608, 3601, 3608, 3609, 3609), range(3600, 3615)),
     Style("POLYNESIAN", "Polynesian Buildings|Polynesische Gebäude|Polynesische gebouwen|Bâtiments polynésiens|Edifici polinesiani|Edificios polinesios",
           "Polynesian Residence|Polynesisches Wohnhaus|Polynesisch woonhuis|Maison polynésienne|Casa polinesiana|Casa polinesia", 2400,
-          (3707, 3704, 3707, 3704, 3704), range(3700, 3714)),
+          (3707, 3704, 3707, 3704, 3704),
+          (3704, 3707, 3704, 3707, 3707), range(3700, 3714)),
     Style("PIRATE", "Pirate Buildings|Piratengebäude|Piratengebouwen|Bâtiments pirates|Edifici dei pirati|Edificios piratas",
           "Pirate Residence|Piratenwohnhaus|Piratenwoning|Maison de pirate|Casa dei pirati|Casa pirata", 2580,
-          (3854, 3851, 3852, 3853, 3853), range(3850, 3873)),
+          (3854, 3851, 3852, 3853, 3853),
+          (3851, 3854, 3851, 3852, 3852), range(3850, 3873)),
 )
 
 
@@ -272,8 +285,15 @@ ASSETS = {int(line.partition("|")[0]): line.partition("|")[2] for line in LABEL_
 # Reserve a persistent ID for every source in the ordered catalogue, including exclusions.
 # None of these object IDs may touch any housing variant slot.
 _SOURCE_ORDER = tuple(source for style in STYLES for source in style.source_ids)
-_RESIDENCE_SLOTS = {base + offset for style in STYLES for base in style.houses for offset in (0, 1)}
-_OBJECT_BANK = tuple(ident for ident in (*range(2284, 2500), *range(2711, 2740)) if ident not in _RESIDENCE_SLOTS)
+# Promotions replace the definition in place. Reserve the largest plot needed
+# by either appearance through Merchant. Aristocrats are built independently.
+_RESIDENCE_PLOTS = {
+    ident: (4, 4) if style.key == "POLYNESIAN" or (style.key == "MONGOLIAN" and base == style.houses[-1])
+    else (3, 3)
+    for style in STYLES for base in style.houses for ident in residence_ids(base)
+}
+_COMPACT_GEOMETRY = 1350  # Player fire brigade, with a central connection on every side.
+_OBJECT_BANK = tuple(ident for ident in (*range(2284, 2500), *range(2711, 2740)) if ident not in _RESIDENCE_PLOTS)
 OBJECT_IDS = dict(zip(_SOURCE_ORDER, _OBJECT_BANK[:len(_SOURCE_ORDER)], strict=True))
 # Keep the two original prototype ornaments at their published save IDs.
 OBJECT_IDS.update({3971: FOUNTAIN_ID, 3310: AFRICAN_ORNAMENT})
@@ -300,6 +320,11 @@ WATERFRONT_EXTRAS = frozenset({3959, 3984, 3706, 3701})  # lighthouse, bollard, 
 
 def _labels(value: str) -> dict[str, str]:
     return dict(zip(LABEL_LANGUAGES, value.split("|"), strict=True))
+
+
+def residence_footprint(ident: int) -> tuple[int, int]:
+    """Return the working plot for a cultural residence ID, including alternate appearances."""
+    return _RESIDENCE_PLOTS[ident]
 
 
 def categories():
@@ -355,11 +380,11 @@ def save_targets() -> dict[int, tuple[str, str, bool]]:
     for category in categories():
         style = category.labels["en"].removesuffix(" Buildings")
         for building in (*category.buildings, *category.functional):
-            if building.icon == "residence":
-                for ident, tier in zip((building.ident, *building.alternate_ids), tiers[:4], strict=True):
-                    targets[ident] = (style, tier, True)
-            elif building.icon == "aristocrat":
-                targets[building.ident] = (style, tiers[-1], True)
+            if building.icon in ("residence", "aristocrat"):
+                levels = tiers[:4] if building.icon == "residence" else tiers[4:]
+                for base, tier in zip((building.ident, *building.alternate_ids), levels, strict=True):
+                    for ident in residence_ids(base):
+                        targets[ident] = (style, tier, True)
             else:
                 targets[building.ident] = (style, building.labels["en"], False)
                 for level, ident in enumerate(building.alternate_ids, 2):
@@ -387,8 +412,49 @@ def _residence(entry: bytes, art: bytes, ident: int, expected_tier: bytes) -> by
     if donor[b"PRODTYPE"] not in {b"PIONIER\0", b"STEINMETZ\0"}:
         raise ValueError(f"Unexpected residence façade for {ident}")
     head = bytearray(house[b"HEAD"])
-    head[11] = 0  # No lookups into unidentified random-variant slots.
+    head[11] = 0  # A single appearance never selects another ID on its own.
     return make_entry(entry, ident, {b"HEAD": bytes(head), **{tag: donor[tag] for tag in APPEARANCE_FIELDS}})
+
+
+def _residence_pair(original: bytes, alternate_art: bytes, tier: bytes) -> tuple[bytes, bytes]:
+    """Select one of two same-tier façades before applying the shared plot."""
+    base, alternate = residence_ids(_entry_id(original))
+    fields = entry_fields(original)
+    head = bytearray(fields[b"HEAD"])
+    if (len(head) != HEAD_BYTES or head[8:10] != b"\0\0" or head[11]
+            or fields[b"PRODTYPE"] != tier + b"\0"):
+        raise ValueError(f"Unexpected player residence settings for {base}")
+    # Charge the existing premium only for directly built homes. Both
+    # appearances inherit the same requirements, geometry and household rules.
+    head[8:10] = pack("<H", {b"PIONIER": 25, b"ARISTOKRATEN": 250}.get(tier, 0))
+    # HEAD[11] stores (stride << 6) | count. Only the base selects a variant.
+    head[11] = (1 << 6) | 2
+    primary = make_entry(original, base, {b"HEAD": bytes(head)})
+    secondary = _residence(primary, alternate_art, alternate, tier)
+    if entry_fields(secondary)[b"HAEUSER"] == fields[b"HAEUSER"]:
+        raise ValueError(f"Repeated residence appearance for {base}")
+    return primary, secondary
+
+
+def _residence_plot(entry: bytes, compact: dict[bytes, bytes]) -> bytes:
+    """Give every compact appearance the same walkable exits in all rotations."""
+    ident = _entry_id(entry)
+    if residence_footprint(ident) == (4, 4):
+        return entry
+    fields = entry_fields(entry)
+    head = bytearray(fields[b"HEAD"])
+    # NPC façades can lack road connections entirely. Keep the four access
+    # masks, subcell masks, entrances and connection points together from one
+    # player plot. Retain the house's own fire effects and gameplay settings.
+    head[:2] = compact[b"HEAD"][:2]
+    head[32:36] = compact[b"HEAD"][32:36]
+    effects, marker, _ = fields[b"OBJECTPOS"].partition(b"CONPO2")
+    connections = compact[b"OBJECTPOS"].partition(b"CONPO2")[2]
+    if tuple(head[:2]) != residence_footprint(ident) or not marker or not connections:
+        raise ValueError(f"Unexpected compact residence geometry for {ident}")
+    geometry = {tag: compact[tag] for tag in (b"WALKMASK", b"SHOTMASK", b"OWNMASK", b"ENTRANCE")}
+    return make_entry(entry, ident, {b"HEAD": bytes(head), b"OBJECTPOS": effects + marker + connections,
+                                     **geometry})
 
 
 def _ornament(template: bytes, art: bytes, ident: int) -> bytes:
@@ -428,7 +494,8 @@ def _ornament(template: bytes, art: bytes, ident: int) -> bytes:
 
 def _faction_digest(entries: dict[int, bytes]) -> str:
     digest = sha256()
-    for ident in (*_SOURCE_ORDER, *ORNAMENT_TEMPLATES, *(template for _, template, _ in TIER_SOURCES)):
+    for ident in (*_SOURCE_ORDER, *ORNAMENT_TEMPLATES, *(template for _, template, _ in TIER_SOURCES),
+                  _COMPACT_GEOMETRY):
         if ident not in entries and ident == 3215:
             continue
         digest.update(pack("<I", ident))
@@ -437,16 +504,17 @@ def _faction_digest(entries: dict[int, bytes]) -> str:
 
 
 PINNED_INPUTS = {
-    "anlagen.dat": "8e06856c7d1543dbeb2a9cd5522088c897e9448b83245be0333a11154269f561",
-    "anlagen.addon": "8d3fb4478f7d43a9c7d383db679c880e5f1ad586aaf4efbcf4ac63fb41cc1ef3",
-    "anlagen.classic": "77c4bc557a3d5ae2b3de1a0c303087306580740acc243c1aacbcef8472c8c559",
+    "anlagen.dat": "fe7fad6219c1a9faf2f0a020586ba6d399e1efa1d54ddb7bc01e3e09fe413af7",
+    "anlagen.addon": "473a206b7d476473d4e4cc9c47ef8ad776f682809aaef57f8d1f2d16faf27e5d",
+    "anlagen.classic": "088a9ce466da13b056993df9bd957b9b9a2fa9ae19b9a3f69538d8d94f2e5846",
 }
 
 
 def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[bytes, ...]:
     """Return new archive chunks for all ten styles. Existing NPC IDs stay intact.
 
-    Passing include_prototype=False extends an already-patched Venetian/African archive.
+    The legacy include_prototype=False path leaves the already installed
+    Venetian/African prototypes unchanged, including their single appearances.
     The caller must verify the stock Pioneer/Aristocrat endpoint gates before applying
     the packed housing chain allocation to a playtest profile.
     """
@@ -455,30 +523,30 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
     if _faction_digest(entries) != PINNED_INPUTS.get(path.name.lower()):
         raise ValueError(f"Unrecognized faction definition preimages in {path.name}")
     original_pairs = (FOUNTAIN_ID, *STYLES[0].houses, AFRICAN_ORNAMENT, *STYLES[1].houses)
-    new_entries = []
-    if include_prototype:
-        new_entries.extend(make_residences(entries, RESIDENCE_ID, TIER_SOURCES, b"Venez"))
-        new_entries.extend(make_residences(entries, AFRICAN_RESIDENCE, AFRICAN_TIER_SOURCES, b"AfLehm"))
-    elif not all(ident in entries for ident in original_pairs):
+    if not include_prototype and not all(ident in entries for ident in original_pairs):
         raise ValueError("Expected the complete existing Venetian and African prototypes")
 
-    for style in STYLES[2:]:
-        occupied = tuple(ident for base in style.houses for ident in (base, base + 1) if ident in entries)
+    new_entries = []
+    compact = entry_fields(entries[_COMPACT_GEOMETRY])
+    for style in (STYLES if include_prototype else STYLES[2:]):
+        occupied = tuple(ident for base in style.houses for ident in residence_ids(base) if ident in entries)
         if occupied:
             raise ValueError(f"Reserved home IDs are occupied by existing definitions: {occupied}")
-        new_entries.extend(_residence(entries[player], entries[art], ident, tier)
-                           for ident, art, (tier, player, _) in zip(style.houses, style.housing, TIER_SOURCES, strict=True))
-    # Ordinary houses charge materials but no gold. Add a one-time cost to
-    # directly built cultural residences only. Upgrades keep the native costs.
-    for index, residence in enumerate(new_entries):
-        fields = entry_fields(residence)
-        premium = {b"PIONIER\0": 25, b"ARISTOKRATEN\0": 250}.get(fields[b"PRODTYPE"])
-        if premium:
-            head = fields[b"HEAD"]
-            if len(head) != HEAD_BYTES or head[8:10] != b"\0\0":
-                raise ValueError("Unexpected player residence construction cost")
-            new_entries[index] = make_entry(residence, _entry_id(residence),
-                                             {b"HEAD": head[:8] + pack("<H", premium) + head[10:]})
+        if style.key == "VENETIAN":
+            originals = make_residences(entries, style.first, TIER_SOURCES, b"Venez")
+        elif style.key == "AFRICAN":
+            originals = make_residences(entries, style.first, AFRICAN_TIER_SOURCES, b"AfLehm")
+        else:
+            originals = tuple(_residence(entries[player], entries[art], ident, tier)
+                              for ident, art, (tier, player, _) in zip(
+                                  style.houses, style.housing, TIER_SOURCES, strict=True))
+        # _faction_digest pins every source record, including Venetian Town
+        # house 3951, whose original sprite name starts with VeWohnen01.
+        for original, art, (tier, _, _) in zip(originals, style.alternate_housing, TIER_SOURCES, strict=True):
+            if art not in style.source_ids or art in EXCLUDED:
+                raise ValueError(f"Invalid alternate residence art {art} for {style.key}")
+            pair = _residence_pair(original, entries[art], tier)
+            new_entries.extend(_residence_plot(entry, compact) for entry in pair)
 
     if ASSETS.keys() != set(_SOURCE_ORDER) - EXCLUDED.keys() or not FUNCTIONAL.keys() <= ASSETS.keys():
         raise ValueError("The menu does not cover the reviewed culture source catalogue")
