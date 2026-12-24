@@ -242,6 +242,8 @@ class PublicFoodWorldTests(unittest.TestCase):
         files = public._recipe(self.source, self.copy, self.runtime.read_bytes(), self.view, self.welt,
                                drink_welt=drink_welt, drink_version=previous)
         name = 'world/world_mod.py'
+        files[name] = b'# Original reviewed backend fixture'
+        self.stack.enter_context(patch.object(combined, '_PREVIOUS_DRINK_BACKEND', common._sha(files[name])))
         manifest = public._manifest(self.source, self.copy, files)
         files['manifest.json'] = common._encoded(manifest)
         common._publish(files, self.output, self.source)

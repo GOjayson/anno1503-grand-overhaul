@@ -23,6 +23,7 @@ FINAL_STATE = 'world-only-0.3.0'
 MARKER = '.anno1503-worldsettings-test-copy.json'
 MANAGED = '.anno1503-grand-overhaul-copy.json'
 INSTALL_RECORD = '.anno1503-grand-overhaul-install.json'
+HELP_SELECTION, HELP_FILES = {'ingame_help': False}, {}
 
 
 def sha(data):
@@ -179,6 +180,8 @@ def build_edits(root, spec, progress=print):
     islands.validate_required_copy(root)
     outputs = _payloads(spec)
     bug_fixes = _bug_fix_files(root, spec, installed=installed)
+    if spec.get('help_files', {}) != HELP_FILES:
+        raise ValueError('The World-only in-game Help recipe differs.')
     if {name.casefold() for name in bug_fixes} & {name.casefold() for name in set(outputs) | set(culture)}:
         raise ValueError('World-only Bug Fixes overlaps another selected feature.')
     if installed:
@@ -186,19 +189,25 @@ def build_edits(root, spec, progress=print):
         record_path = tx._path(root, INSTALL_RECORD, target=False)
         installation = _json(record_path) if record_path.is_file() else {}
         features = installation.get('profile', {}).get('features', {})
+        if (any(features.get(name, False) is not value for name, value in HELP_SELECTION.items())
+                or HELP_FILES and (installation.get('schema') != 1 or installation.get('status') != 'installed'
+                                   or installation.get('help_pages') != len(HELP_FILES)
+                                   or installation.get('copy_root') != str(root)
+                                   or installation.get('source_root') != spec['input_source_root'])):
+            raise ValueError('The World-only in-game Help installation binding differs.')
         if (record['source_state'] != 'vanilla' or len(entries) != len(record['edits'])
-                or set(entries) != set(outputs) | set(bug_fixes) | set(culture)
+                or set(entries) != set(outputs) | set(bug_fixes) | set(culture) | set(HELP_FILES)
                 or (features.get('culture_buildings') is True) != bool(culture)):
             raise ValueError('World-only installation has an unexpected restoration journal.')
-        for name, expected in {**bug_fixes, **culture}.items():
+        for name, expected in {**bug_fixes, **culture, **HELP_FILES}.items():
             entry = entries[name]
             if (entry.get('existed') is not True
                     or any(entry.get(key) != value for key, value in expected.items())):
-                raise ValueError('A World-only Bug Fixes restoration record differs: ' + name)
+                raise ValueError('A World-only selected-feature restoration record differs: ' + name)
             tx._require(root, entry, [tx._after(entry)])
             original = tx._path(backup, 'before/' + name, target=False)
             if tx._state(original) != tx._before(entry):
-                raise ValueError('A World-only Bug Fixes backup is missing or changed: ' + name)
+                raise ValueError('A World-only selected-feature backup is missing or changed: ' + name)
         for name, value in outputs.items():
             entry = entries[name]
             if entry['existed'] or tx._after(entry) != (len(value), sha(value)):
@@ -208,9 +217,9 @@ def build_edits(root, spec, progress=print):
         return FINAL_STATE, []
     if record and record['status'] not in {'restored', 'rolled_back'}:
         raise ValueError('Restore the interrupted installation before installing World Settings.')
-    for name, expected in bug_fixes.items():
+    for name, expected in {**bug_fixes, **HELP_FILES}.items():
         if _file_state(root, name) != (expected['before_size'], expected['before_sha256']):
-            raise ValueError('World-only Bug Fixes requires its exact original file: ' + name)
+            raise ValueError('World-only installation requires its exact original file: ' + name)
     edits = []
     for name, value in outputs.items():
         if os.path.lexists(tx._path(root, name)):

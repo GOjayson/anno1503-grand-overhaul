@@ -34,6 +34,9 @@ def verify_bug_fixes_installation(copy_game: Path) -> dict:
     journal = installer._verify_journal(root)
     quests = metadata['quests']
     expected = {asset['path']: asset for asset in [*quests, *metadata['sounds']]}
+    if record['profile']['features'].get('ingame_help'):
+        from .ingame_help import file_policy
+        expected.update(file_policy(source, record['profile']['features']))
     if {entry['name'] for entry in journal['edits']} != expected.keys():
         raise installer.InstallerError('The installed Bug Fixes files differ from their package.')
     for entry in journal['edits']:

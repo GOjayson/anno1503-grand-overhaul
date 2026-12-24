@@ -113,6 +113,7 @@ def _installed_profile(
     game: Path, marker: dict, config_digest: str, config_features: Mapping[str, bool], world_pin: str | None,
 ):
     from .installer import _read_install, _verify_journal, installed_launch_kind
+    from .ingame_help import is_help_path
     from .multiplayer_recipe import verify_multiplayer_food
 
     record = _read_install(game)
@@ -121,7 +122,7 @@ def _installed_profile(
     if (installed_launch_kind(record) not in ("multiplayer", "unified")
             or record.get("source_root") != marker["source_root"]
             or not isinstance(flags, dict) or flags.get("lan_multiplayer") is not True
-            or any(type(value) is not bool or (value and name not in _FEATURES)
+            or any(type(value) is not bool or (value and name not in _FEATURES and name != "ingame_help")
                    for name, value in flags.items())):
         raise LanRoomError("Install Multiplayer on this selected Grand Overhaul copy.")
     selection = {name: flags.get(name, False) for name in _FEATURES}
@@ -156,7 +157,7 @@ def _installed_profile(
     gameplay_inputs = {
         entry["name"]: entry["after_sha256"]
         for name, entry in edits.items()
-        if name not in _LOCALIZED_DISPLAY and not (name.startswith("languages/") and (
+        if name not in _LOCALIZED_DISPLAY and not is_help_path(name) and not (name.startswith("languages/") and (
             "/samples/" in name or name.endswith("/scenes/0200single/singleplayer14.htm")
         ))
     }

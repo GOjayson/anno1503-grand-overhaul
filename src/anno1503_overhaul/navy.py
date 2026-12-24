@@ -108,7 +108,7 @@ def _source_inputs(source):
     return verified_ubisoft_native(source, _spec(BASELINE))[1]
 
 
-def build(stock, destination, compiler=COMPILER):
+def build(stock, destination, compiler=COMPILER, *, ingame_help=False):
     """Only prepare a never-before-used directory. A failed stage cannot launch."""
     from .vanilla import verify_vanilla
 
@@ -127,10 +127,10 @@ def build(stock, destination, compiler=COMPILER):
               if os.path.lexists(stock / COPY_MARKER) else stock)
     _source_inputs(source)
     clone_game(source, destination, repo=ROOT)
-    return _install_clone(checked_path(destination), source, images)
+    return _install_clone(checked_path(destination), source, images, ingame_help=ingame_help)
 
 
-def _install_clone(folder, source, images):
+def _install_clone(folder, source, images, *, ingame_help=False):
     from .vanilla import apply_vanilla_recovery
 
     marker = read_copy_marker(folder)
@@ -159,6 +159,8 @@ def _install_clone(folder, source, images):
             with safe_child(folder, name).open('xb') as stream:
                 stream.write(data)
         _check(folder, EXPECTED | atlas)
+        if ingame_help:
+            _stage_help(folder)
         atomic_json(folder / RECORD, dict(version=VERSION, outputs=EXPECTED, atlas=atlas))
         update_copy_marker(folder, phase='installed', navy=VERSION)
         verify(folder)
@@ -166,6 +168,47 @@ def _install_clone(folder, source, images):
         update_copy_marker(folder, phase='failed')
         raise
     return folder
+
+
+def _help_features(marker):
+    return dict(navy_overhaul=True, ingame_help=True, world_settings=marker.get('navy_world') == VERSION)
+
+
+def _stage_help(folder):
+    """Add local articles only to a freshly staged Navy or Navy + World copy."""
+    from .ingame_help import articles
+    from .vanilla import installed_locales
+
+    marker = read_copy_marker(folder)
+    if marker['phase'] not in ('copied', 'vanilla', 'copying'):
+        raise ValueError('Navy Help requires a fresh development build.')
+    pages = articles(folder, _help_features(marker))
+    backup = safe_child(folder, '.navy-original/help')
+    backup.mkdir()
+    for page in pages:
+        path = safe_child(folder, page.name, exists=True)
+        if path.stat().st_nlink != 1 or path.read_bytes() != page.before:
+            raise ValueError('Unexpected original Navy Help article: ' + page.name)
+        saved = safe_child(backup, page.name)
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        path.rename(saved)
+        with path.open('xb') as stream:
+            stream.write(page.after)
+    update_copy_marker(folder, navy_help=list(installed_locales(folder)))
+
+
+def _verify_help(folder, marker):
+    from .ingame_help import articles
+    from .vanilla import installed_locales
+
+    backup = safe_child(folder, '.navy-original/help')
+    if 'navy_help' not in marker and not os.path.lexists(backup):
+        return
+    if (marker.get('navy_help') != list(installed_locales(folder)) or not backup.is_dir()
+            or installed_locales(backup) != installed_locales(folder)):
+        raise ValueError('The Navy Help language packs differ from the original build.')
+    pages = articles(backup, _help_features(marker))
+    _check(folder, {page.name: _digest(page.after) for page in pages})
 
 
 def verify(folder):
@@ -187,6 +230,7 @@ def verify(folder):
     if json.loads(record.read_bytes()) != dict(version=VERSION, outputs=EXPECTED, atlas=atlas):
         raise ValueError('This is not the selected version of the standalone Navy build.')
     _check(folder, {**STOCK_SHA256, **ASSETS, **EXPECTED, **atlas})
+    _verify_help(folder, marker)
     for name in IMPORTS:
         if _digest(transform(name, backups[name].read_bytes())) != EXPECTED[name]:
             raise ValueError('The Navy copy differs from its reviewed patch plan.')
@@ -239,11 +283,14 @@ def main(argv=None):
     parser.add_argument('--stock', type=Path, default=DEFAULT.with_name('Grand Overhaul'))
     parser.add_argument('--copy', type=Path, default=DEFAULT)
     parser.add_argument('--compiler', type=Path, default=COMPILER)
+    parser.add_argument('--ingame-help', action='store_true', help='Build localized Navy Help in a new copy')
     parser.add_argument('--source', type=Path, help='Registered Ubisoft game directory for startup')
     args = parser.parse_args(argv)
+    if args.ingame_help and args.action != 'build':
+        parser.error('--ingame-help is a build option. Choose a fresh copy folder.')
     try:
         if args.action == 'build':
-            print('Prepared Navy Overhaul', build(args.stock, args.copy, args.compiler))
+            print('Prepared Navy Overhaul', build(args.stock, args.copy, args.compiler, ingame_help=args.ingame_help))
         elif args.action == 'verify':
             print('Verified Navy Overhaul', verify(args.copy))
         else:

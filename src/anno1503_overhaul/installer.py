@@ -46,6 +46,8 @@ def _selection(profile: dict) -> dict:
     profile = resolve_selection(profile, auto_enable_dependencies=True)
     if not any(profile['features'].values()):
         raise InstallerError('Select a feature to install. Use Restore original game to remove installed features.')
+    if profile['features']['ingame_help'] and sum(profile['features'].values()) == 1:
+        raise InstallerError('Choose at least one other feature for In-game help to describe.')
     return profile
 
 
@@ -107,6 +109,12 @@ def _verify_journal(root: Path, *, installed: bool = True) -> dict:
                     raise InstallerError('A restoration backup is missing or changed: ' + entry['name'])
     except tx.TransactionError as exc:
         raise InstallerError(str(exc)) from exc
+    if installed:
+        from .ingame_help import verify_journal
+        try:
+            verify_journal(root, backup, _read_install(root) or {}, record)
+        except ValueError as exc:
+            raise InstallerError(str(exc)) from exc
     return record
 
 
@@ -222,6 +230,13 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
         if installed_locales(target) != languages:
             raise InstallerError('The installed languages differ between the original game and this copy. '
                                  'Choose a new Modded copy folder to include the current language packs.')
+    help_files = {}
+    if features['ingame_help']:
+        from .ingame_help import file_policy
+        progress('Checking in-game help for the selected features and languages…')
+        help_files = file_policy(source, features)
+        if target.exists() and file_policy(target, features) != help_files:
+            raise InstallerError('The copy and source have different in-game help articles.')
     quests = []
     sounds = []
     if features['bug_fixes']:
@@ -242,11 +257,12 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
             output = _workspace() / ('package-' + uuid.uuid4().hex)
         if single_world:
             culture_options = {'culture_buildings': True} if culture else {}
+            help_options = {'ingame_help': True} if help_files else {}
             if baseline_dir is not None and getattr(sys, 'frozen', False):
                 raise InstallerError('This Windows installer prepares World Settings from your original game. Clear Advanced development files; preserved development profiles use the source installer.')
             if requested_food_version == FOOD06_VERSION:
                 progress('Building Food 0.6 with World Settings for a NEW world…')
-                combined_options = {'alcohol': True}
+                combined_options = {'alcohol': True, **help_options}
                 if features['bug_fixes']:
                     combined_options['bug_fixes_enabled'] = True
                 if baseline_dir is None:
@@ -265,12 +281,13 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
                 progress('Building World Settings from your verified game files. This can take a few minutes…')
                 package = prepare_beta_package(output, source, target, compiler_path=compiler_path(),
                                                **({'bug_fixes_enabled': True} if features['bug_fixes'] else {}),
-                                               **culture_options)
+                                               **culture_options, **help_options)
             else:
                 from .world_options_package import prepare_options_package
                 package = prepare_options_package(baseline_dir, output, source, target,
                                                    food_enabled=profile['features']['food_overhaul'],
-                                                   **({'bug_fixes_enabled': True} if features['bug_fixes'] else {}))
+                                                   **({'bug_fixes_enabled': True} if features['bug_fixes'] else {}),
+                                                   **help_options)
         elif requested_food_version == FOOD06_VERSION:
             from .food06_package import prepare_food06_package
             progress('Building Food 0.6 for a NEW world. Food 0.5 saves are not migrated…')
@@ -313,6 +330,8 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
     if is_combined06 and not (single_world and features['food_overhaul']):
         raise InstallerError('This Food 0.6 + World Settings package requires both features. Prepare the separate Food-only or World-only package for that selection.')
     if single_world:
+        if metadata.get('ingame_help', False) is not features['ingame_help']:
+            raise InstallerError('The prepared World Settings package has a different In-game help selection.')
         if metadata.get('culture_buildings', False) is not culture:
             raise InstallerError('The prepared World Settings package has a different Culture Buildings selection.')
         bound_bug_fixes = metadata.get('bug_fixes_enabled', False)
@@ -341,6 +360,8 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
                 copy_files=len(inventory), copy_bytes=sum(item['size'] for item in inventory),
                 creates_copy=not target.exists(), checked_at=_now(), game_files_changed=False,
                 food_version=requested_food_version)
+    if help_files:
+        result.update(help_pages=len(help_files), help_files=help_files)
     if quests:
         result.update(bug_fix_quests=quests, bug_fix_sounds=sounds,
                       bug_fixes_version=(metadata['feature_versions']['bug_fixes'] if bug_fixes_only else '1.2'),
@@ -454,6 +475,16 @@ def install(source_game: Path, copy_game: Path, profile: dict, *,
             record['launch_mode'] = mode
         if features['food_overhaul']:
             record['alcohol_version'] = plan['alcohol_version']
+        help_edits = ()
+        if features['ingame_help']:
+            from .ingame_help import articles
+            progress('Updating the in-game help index, articles and tips…')
+            pages = articles(root, features)
+            if {page.name: page.fingerprint() for page in pages} != plan['help_files']:
+                raise InstallerError('The in-game help files changed after preparation.')
+            edit = adapter._transactions().Edit
+            help_edits = tuple(edit(page.name, page.before, page.after, len(page.before)) for page in pages)
+            record['help_pages'] = len(help_edits)
         if features['food_overhaul'] or features['culture_buildings'] or features['lan_multiplayer']:
             with TemporaryDirectory(prefix='overlays-', dir=_workspace()) as workspace:
                 additional, multiplayer = _prepare_overlays(
@@ -468,10 +499,12 @@ def install(source_game: Path, copy_game: Path, profile: dict, *,
                         raise InstallerError('The installed multiplayer profile requires a retained Windows worker.')
                 require_game_closed()
                 atomic_json(root / INSTALL_RECORD, record)
-                journal = adapter.install_prepared(root, None, 'vanilla', progress, additional_edits=additional)
+                journal = adapter.install_prepared(root, None, 'vanilla', progress,
+                                                   additional_edits=(*additional, *help_edits))
         else:
             atomic_json(root / INSTALL_RECORD, record)
-            additional = {'additional_edits': bug_fix_edits} if bug_fix_edits else {}
+            edits = (*bug_fix_edits, *help_edits)
+            additional = {'additional_edits': edits} if edits else {}
             journal = adapter.install_prepared(root, prepared, 'vanilla', progress, **additional)
         record.update(status='installed', installed_at=_now(), changed_files=len(journal['edits']))
         atomic_json(root / INSTALL_RECORD, record)

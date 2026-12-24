@@ -235,6 +235,30 @@ The [save wrapper](../src/anno1503_overhaul/native/navy/save.c) inserts a 76-byt
 
 The reader also accepts the 48-byte version 1 payload. It rejects invalid lengths, checksums, duplicate officer IDs in a world, impossible skill combinations and invalid timer or volley state. The career is independent of the ship’s name and numeric ID. Temporary Chain Shot slowdowns clear on load. The game regenerates reports during simulation. Recovery of a lost officer, imports from unrelated modded installations and in-game autosave behavior remain unverified.
 
+### Optional in-game help
+
+When building either Navy development copy from source, add `--ingame-help`
+to the **build** command. Use a fresh destination. If you specify `--copy`,
+use that same folder for **verify** and **start**. For example, from the
+repository root in PowerShell, with the build prerequisites below installed, run
+
+```powershell
+$env:PYTHONPATH = 'src'
+python -B -m anno1503_overhaul.navy build --ingame-help --copy ".local/game-copies/Navy with Help"
+python -B -m anno1503_overhaul.navy verify --copy ".local/game-copies/Navy with Help"
+python -B -m anno1503_overhaul.navy start --copy ".local/game-copies/Navy with Help"
+```
+
+For **Navy + World Settings**, use `anno1503_overhaul.navy_world_launch`
+in all three commands and choose a different folder.
+
+Open Help in Anno and look up **Grand Overhaul**. Follow the Navy link to
+find recruitment, XP, transfers, fleet pursuit, cannon accuracy and surveying
+from sea. The combined build also describes the effect of captain skills on
+Terra Incognita. Help follows each installed game language. The Captain
+panel keeps its English button names. Original pages remain inside the new
+copy under `.navy-original/help`.
+
 ## Build and verification
 
 Use a source checkout with Python 3.10 or later, the project’s pinned Windows Zig 0.16.0 toolchain and a reviewed stock HE copy. The build refuses an existing output folder and writes only to a new clone. Original DLLs are retained inside that clone in `.navy-original`. No original or modified game binary belongs in the repository.

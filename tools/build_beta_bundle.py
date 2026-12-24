@@ -31,7 +31,8 @@ FORBIDDEN = {'.dll', '.exe', '.scp', '.sze', '.sav', '.dmp', '.dat', '.zip', '.7
 RELEASE_KIND = 'anno1503-public-beta-release-files'
 RELEASE_VERSION = '0.12.0-beta.1'
 # Only the separately versioned recipes have independent numbers.
-BUNDLED_FEATURES = ('world_settings', 'food_overhaul', 'bug_fixes', 'culture_buildings', 'lan_multiplayer')
+BUNDLED_FEATURES = ('world_settings', 'food_overhaul', 'bug_fixes', 'culture_buildings', 'lan_multiplayer',
+                    'ingame_help')
 FEATURE_VERSIONS = {'world_settings': '0.9.0-beta.1', 'food_overhaul': '0.6.0-dev.1',
                     'bug_fixes': '1.2'}
 _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in (
@@ -46,6 +47,7 @@ _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in
     'food_world_policy', 'food_world_runtime', 'food_world_public', 'food_world_public_ai',
     'food_launch', 'ambient_sound', 'city_statistics',
     'ambient_sound_baselines', 'bug_fixes', 'bug_fixes_launch',
+    'ingame_help', 'help_baselines', 'help_food', 'help_navy', 'help_topics',
     'install_overlays', 'multiplayer_recipe', 'multiplayer_menu_entry',
     'multiplayer_native_images', 'multiplayer_save_paths', 'multiplayer_saved_game',
     'unified_world', 'unified_scene', 'unified_visibility', 'unified_launch',

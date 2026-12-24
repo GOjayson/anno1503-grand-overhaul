@@ -244,7 +244,7 @@ def _build_interface(root):
     bug_check.pack(anchor='w', pady=(2, 0))
     mutable.append(bug_check)
     _wrapped(group, text=bug_fixes.description, foreground='#555555').pack(fill='x', padx=24, pady=(3, 2))
-    for key in ('culture_buildings', 'lan_multiplayer'):
+    for key in ('culture_buildings', 'lan_multiplayer', 'ingame_help'):
         feature = catalog[key]
         check = ttk.Checkbutton(group, text=feature.name, variable=flags[key], command=refresh)
         check.pack(anchor='w', pady=(2, 0))
@@ -438,6 +438,8 @@ def _build_interface(root):
                             action += '\nDetected game languages: ' + ', '.join(names[code] for code in result['languages'])
                         if result.get('launch_mode') == 'unified':
                             action += '\nThis copy includes World Settings for both single-player and multiplayer.'
+                        if result.get('help_pages'):
+                            action += f"\nIn-game help will update {result['help_pages']} files across the detected languages."
                         show_summary(f"Ready to install: {features}\n{action}\nDestination: {result['copy_root']}\n"
                                      'Restoration baseline: verified original game. Original installation unchanged.' +
                                      _food_summary(result) +

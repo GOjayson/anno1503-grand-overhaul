@@ -59,11 +59,15 @@ def main(argv=None):
     parser.add_argument('--stock', type=Path, default=navy.DEFAULT.with_name('Grand Overhaul'))
     parser.add_argument('--copy', type=Path, default=navy_world.DEFAULT)
     parser.add_argument('--compiler', type=Path, default=navy.COMPILER)
+    parser.add_argument('--ingame-help', action='store_true', help='Build localized Navy and World Help in a new copy')
     parser.add_argument('--source', type=Path, help='Registered Ubisoft game directory for startup')
     args = parser.parse_args(argv)
+    if args.ingame_help and args.action != 'build':
+        parser.error('--ingame-help is a build option. Choose a fresh copy folder.')
     try:
         if args.action == 'build':
-            print('Prepared Navy + World Settings', navy_world.build(args.stock, args.copy, args.compiler))
+            print('Prepared Navy + World Settings', navy_world.build(args.stock, args.copy, args.compiler,
+                                                                     ingame_help=args.ingame_help))
         elif args.action == 'verify':
             inputs = navy_world.verify_activation(args.copy)
             prepare_activation(inputs)

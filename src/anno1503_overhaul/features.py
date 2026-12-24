@@ -189,6 +189,14 @@ def default_catalog() -> FeatureCatalog:
             notes=("Single-player development builds use separate launchers for Navy alone and Navy with World Settings.",),
         ),
         Feature(
+            id="ingame_help",
+            name="In-game help",
+            description="Update the help index, articles and tips for your selected features. Search for Grand Overhaul in Anno’s help window.",
+            status="experimental",
+            priority="planned",
+            notes=("Choose at least one other feature. Restore and reinstall to change the selection.",),
+        ),
+        Feature(
             id="knowledge_overhaul",
             name="Knowledge overhaul",
             description="Explore expanded uses for schools, universities and knowledge progression.",
