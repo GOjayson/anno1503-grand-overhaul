@@ -89,7 +89,11 @@ def prepare_activation(game, metadata):
                        managed_specification=dict(expanded_engine_plan_sha256=engine_pin,
                                                   expanded_engine_patch_count=173))
     transaction["exported_rvas"]()
+    return _bind_transaction(transaction, inputs)
 
+
+def _bind_transaction(transaction, inputs):
+    """Apply the validated profile to its own fresh game menu exactly once."""
     def activate(child, probe):
         if child.poll() is not None or probe.processes() != [child.pid]:
             raise RuntimeError("The selected game process changed before World Settings activation.")

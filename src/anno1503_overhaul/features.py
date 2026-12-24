@@ -181,6 +181,14 @@ def default_catalog() -> FeatureCatalog:
             notes=("Culture Buildings saves need a compatible installation.",),
         ),
         Feature(
+            id="navy_overhaul",
+            name="Navy Overhaul",
+            description="Train captains, transfer them at a shipyard and pursue moving targets with warships.",
+            status="research",
+            priority="planned",
+            notes=("Single-player development builds use separate launchers for Navy alone and Navy with World Settings.",),
+        ),
+        Feature(
             id="knowledge_overhaul",
             name="Knowledge overhaul",
             description="Explore expanded uses for schools, universities and knowledge progression.",
