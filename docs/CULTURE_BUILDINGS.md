@@ -52,6 +52,24 @@ can advance through Settlers, Citizens and Merchants. These upgrades use
 ordinary costs. The gold diamond marks the separate Aristocrat option,
 which costs 250 coins plus materials and requires the normal unlock.
 
+### House variations
+
+Use the usual **Functional** residence buttons. Each of the ten cultures has
+two appearances per population tier. Anno selects a design when you build
+a home and can pick again when its tier changes. Neighbours can match.
+For a specific façade without residents, choose it under **Decorative**.
+
+The 100 working house records use 39 original designs. Venetian Pioneers
+can now live in the Town house and Settlers in the Tower house. Some
+cultures share designs across tiers, so check the household panel to see
+the current population tier. Both appearances use the same 4×4 plot,
+prices, capacity and requirements. Decorative versions keep their original
+plot sizes.
+
+Build a fresh copy for this version and keep it with any saves you make.
+Earlier versions lack the extra house IDs. For LAN games, everyone needs
+the same build and feature settings.
+
 ### Chapels and churches
 
 All eight functional chapel designs provide church service when there is
@@ -360,7 +378,7 @@ did not cover progression through every population milestone.
 - Six working models previously referenced a fourth palette. Loading the
   African goat shed stalled the game before the town appeared. The builder
   now reuses empty slots within the three supported by the game. Tests
-  check all 18,054 texture references added to each archive.
+  check all 20,166 texture references added to each archive.
 - With Food Off, five stock buildings already fill the food producer index.
   Both coastal fisheries, the ice fishers' twin huts and the Pirate farm
   skip duplicate registration. Food 0.6 splits the food outputs and keeps
@@ -383,9 +401,11 @@ did not cover progression through every population milestone.
   `python -B -m unittest discover -s tests -p "test_culture*.py"` with Unicorn
   available. The instruction tests exercise the classic and Add-On grids,
   ten culture pages, native construction dispatch and return navigation in
-  one image per profile. The menu tests stub the three UI callbacks. Separate
-  terrain tests exercise the engine's height rules. Neither simulates a LAN
-  session.
+  one image per profile. The menu tests stub the three UI callbacks.
+  The house tests replay the game's choice of design, upgrade material
+  lookup and tier changes for both appearances. They skip the simulation
+  of household needs and spending. Separate terrain tests exercise the
+  engine's height rules. None of these checks simulates a LAN session.
 
 ### Earlier single-player tests
 

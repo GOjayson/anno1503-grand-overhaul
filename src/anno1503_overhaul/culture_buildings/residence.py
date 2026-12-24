@@ -17,6 +17,13 @@ TIER_SOURCES = (
 APPEARANCE_FIELDS = (b"HAEUSER", b"COLORS", b"VERSION2")
 
 
+def residence_ids(base: int) -> tuple[int, int]:
+    """Return both appearance IDs in the same cultural housing tier."""
+    if type(base) is not int or not 1 < base < DEFINITION_LIMIT - 1 or base % TIER_STEP:
+        raise ValueError(f"Invalid cultural residence tier {base!r}")
+    return base, base + 1
+
+
 def residence_entries(path: Path, first_id: int = RESIDENCE_ID) -> tuple[bytes, ...]:
     """Build the Venetian five-tier residence chain from this archive's art."""
     return make_residences(read_entries(path), first_id, TIER_SOURCES, b"Venez")

@@ -45,6 +45,8 @@ class CultureRegistryTests(unittest.TestCase):
                 self.assertEqual([targets[ident][1] for ident in tiers],
                                  ["Pioneer", "Settler", "Citizen", "Merchant", "Aristocrat"])
                 self.assertTrue(all(targets[ident][2] for ident in tiers))
+                for base in tiers:
+                    self.assertEqual(targets[base + 1], targets[base])
                 self.assertTrue(businesses)
                 self.assertEqual({entry.art_source for entry in businesses}, set(style.source_ids) & FUNCTIONAL.keys())
                 for entry in businesses:
@@ -65,11 +67,11 @@ class CultureRegistryTests(unittest.TestCase):
                                         for label in building.labels.values()))
                     self.assertIsInstance(building.art_source, int)
                     self.assertTrue(3000 <= building.art_source < 4000)
-                    for ident in (building.ident, *building.alternate_ids):
+                    for ident in building.named_ids:
                         self.assertNotIn(ident, seen)
                         seen.add(ident)
         self.assertEqual(set(targets), seen)
-        self.assertEqual(len(seen), 196 + 50 + len(FUNCTIONAL) + 32 + 8 + len(EXTRA_JOBS))
+        self.assertEqual(len(seen), 196 + 2 * 50 + len(FUNCTIONAL) + 32 + 8 + len(EXTRA_JOBS))
 
     def test_separate_save_ids_for_each_mode_and_legacy_ornaments(self):
         from anno1503_overhaul.culture_buildings.functional import FUNCTIONAL
@@ -114,7 +116,7 @@ class CultureRegistryTests(unittest.TestCase):
                         page = selector.routes[page, culture_menu.NEXT_ID]
                     self.assertEqual(shown, [building.ident for building in getattr(category, field)])
                     for building in getattr(category, field):
-                        for ident in building.alternate_ids:
+                        for ident in building.named_ids[1:]:
                             self.assertNotIn(ident, shown)
                             self.assertEqual(selector.names[ident], building.labels)
 
@@ -139,6 +141,13 @@ class CultureRegistryTests(unittest.TestCase):
                     self.assertEqual(output[start:end], tag + b"\r\n" + b"".join(expected))
                 for page in selector.grids:
                     self.assertEqual(output.count(f"[{page.tooltip}]\r\n".encode()), 1)
+                start, end = menu._section(output, b"[ANLAGEN]")
+                names = output[start:end].splitlines()
+                for style in full_cultures.STYLES:
+                    for tier in style.houses:
+                        label = selector.names[tier][language]
+                        for ident in (tier, tier + 1):
+                            self.assertEqual(names.count(f"{ident}:{label}".encode("cp1252")), 1)
                 for changed in (data.replace(b"Cathedral", b"Other"), data.replace(b"Choice 29", b"Other")):
                     with self.assertRaisesRegex(ValueError, "ornament tooltips"):
                         culture_menu._localized_selector(changed, path, selector)
@@ -174,6 +183,8 @@ class CultureRegistryTests(unittest.TestCase):
             replace(first, buildings=(building, building)),
             replace(first, functional=(building,)),
             replace(first, functional=()),
+            replace(first, buildings=(replace(building, ident=first.functional[0].ident + 1),)),
+            replace(first, functional=(replace(first.functional[0], ident=first.functional[0].ident + 1),)),
             replace(first, buildings=(replace(building, ident=culture_menu.SELECTOR_ID),)),
             replace(first, buildings=(replace(building, alternate_ids=(building.ident,)),)),
             replace(first, buildings=(replace(building, labels={"en": "Only English"}),)),
@@ -254,6 +265,12 @@ class CultureLocaleTests(unittest.TestCase):
         patcher = patch.dict(vanilla.TEXT_BASELINES, pins)
         patcher.start()
         self.addCleanup(patcher.stop)
+
+    def test_existing_name_for_an_alternate_house_is_not_overwritten(self):
+        path = Path("Languages/Eng/Texte.dat")
+        text = self.texts["Eng"].replace(b"[END]", b"1621:Existing name\r\n[END]")
+        with self.assertRaisesRegex(ValueError, "name already exists"):
+            culture_menu._localized_selector(text, path, self.selector, expected_text=text)
 
     def test_journal_inventory_matches_every_pack_subset_with_both_diets(self):
         for food in (False, True):

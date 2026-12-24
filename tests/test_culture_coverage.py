@@ -47,6 +47,30 @@ def ornament_fields():
 
 
 class WorkingRecipeTests(unittest.TestCase):
+    def test_two_distinct_local_designs_at_every_residential_tier(self):
+        used = set()
+        for style in catalogue.STYLES:
+            for primary, other in zip(style.housing, style.alternate_housing, strict=True):
+                self.assertNotEqual(primary, other)
+                self.assertIn(primary, style.source_ids)
+                self.assertIn(other, style.source_ids)
+                used.update((primary, other))
+        existing = {art for style in catalogue.STYLES for art in style.housing}
+        self.assertEqual(used - existing, {3951, 3972})
+        self.assertEqual(len(used), 39)
+
+    def test_residential_selector_rejects_repeated_or_mismatched_art(self):
+        head = b"\x04\x04" + bytes(54)
+        settings = dict(HEAD=head, PRODTYPE=b"PIONIER\0", HAEUSER=b"house", COLORS=b"a", VERSION2=b"b")
+        base = record(1620, **settings)
+        with self.assertRaisesRegex(ValueError, "Repeated residence"):
+            catalogue._residence_pair(base, record(3952, **settings), b"PIONIER")
+        with self.assertRaisesRegex(ValueError, "façade"):
+            wrong = record(3971, **dict(settings, PRODTYPE=b"BRUNNEN\0", HAEUSER=b"fountain"))
+            catalogue._residence_pair(base, wrong, b"PIONIER")
+        with self.assertRaisesRegex(ValueError, "residence settings"):
+            catalogue._residence_pair(base, record(3951, **settings), b"SIEDLER")
+
     def test_keep_recipe_tooltips_when_shortening_native_panel_titles(self):
         from anno1503_overhaul.culture_buildings import culture_menu
 
@@ -251,10 +275,21 @@ class DecorativeRecipeTests(unittest.TestCase):
                         self.assertEqual(work[b"HEAD"][2:11], player[b"HEAD"][2:11])
                         self.assertGreater(unpack_from("<H", work[b"HEAD"], 8)[0], 5)
                     for style in catalogue.STYLES:
-                        for ident, (_, stock, _), gold in zip(style.houses, catalogue.TIER_SOURCES,
-                                                               (25, 0, 0, 0, 250), strict=True):
-                            house = additions[ident]
+                        for base, (_, stock, _), gold, first, second in zip(
+                                style.houses, catalogue.TIER_SOURCES, (25, 0, 0, 0, 250),
+                                style.housing, style.alternate_housing, strict=True):
                             player = entry_fields(entries[stock])
-                            self.assertEqual(house[b"HEAD"][2:8], player[b"HEAD"][2:8])
-                            self.assertEqual(unpack_from("<H", house[b"HEAD"], 8)[0], gold)
-                            self.assertEqual(house[b"INFRAMIN"], player[b"INFRAMIN"])
+                            for ident, source, selector in ((base, first, 0x42), (base + 1, second, 0)):
+                                # All player rules, masks, entrances and costs must survive a
+                                # variation. Only the base ID may initiate a two-way choice.
+                                expected = player.copy()
+                                art = entry_fields(entries[source])
+                                for tag in (b"HAEUSER", b"COLORS", b"VERSION2"):
+                                    expected[tag] = art[tag]
+                                head = bytearray(player[b"HEAD"])
+                                head[8:10] = pack("<H", gold)
+                                head[11] = selector
+                                expected[b"HEAD"] = bytes(head)
+                                self.assertEqual(additions[ident], expected, ident)
+                            self.assertNotEqual(facade_frames(additions[base][b"HAEUSER"]),
+                                                facade_frames(additions[base + 1][b"HAEUSER"]))

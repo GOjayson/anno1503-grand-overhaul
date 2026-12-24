@@ -9,6 +9,7 @@ from ..world_native import _align, checksum
 from ..world_runtime_build import PE
 from . import menu
 from .full_cultures import LABEL_LANGUAGES
+from .residence import residence_ids
 
 
 # Each detour replaces complete stock instructions in both reviewed View.dll builds.
@@ -31,6 +32,14 @@ class CultureBuilding:
     alternate_ids: tuple[int, ...] = ()
     art_source: int | None = None
     tooltips: dict[str, str] | None = None
+
+    @property
+    def named_ids(self) -> tuple[int, ...]:
+        """Include hidden tiers and their appearances without adding menu buttons."""
+        tiers = (self.ident, *self.alternate_ids)
+        if self.icon in ("residence", "aristocrat"):
+            return tuple(ident for base in tiers for ident in residence_ids(base))
+        return tiers
 
 
 @dataclass(frozen=True)
@@ -204,7 +213,7 @@ def _selector(categories):
                 _labelset(building.labels)
                 if building.tooltips is not None:
                     _labelset(building.tooltips)
-                for ident in (building.ident, *building.alternate_ids):
+                for ident in building.named_ids:
                     if type(ident) is not int or not 1 < ident < 4000 or ident in names or ident in reserved_ids:
                         raise ValueError(f"Invalid or repeated culture building ID {ident}")
                     names[ident] = building.labels
