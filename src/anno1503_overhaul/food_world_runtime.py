@@ -15,6 +15,7 @@ import struct
 from . import city_statistics
 from . import world_options_build as options
 from . import world_runtime_build as base
+from .alcohol import PREVIOUS_VERSION as PREVIOUS_DRINKS_VERSION, PREVIOUS_VIEW_PINS, PREVIOUS_WELT_PINS
 from .filesystem import checked_path
 from .food_household import FOOD06_VIEW_SHA256, HOUSE_VTABLE as VIEW_HOUSE_VTABLE, HOOKS as VIEW_HOOKS
 from .food_supply import (FOOD_PROGRESSION_WELT_SHA256, HOUSE_VTABLE, GETTERS,
@@ -32,36 +33,62 @@ PUBLIC_RUNTIME_SHA256 = "a871dac8df5f91026f8e13de97e678e45516bcb48c73135b2e5feb8
 PUBLIC_GUARDED_RUNTIME_SHA256 = "ecf748d72c52d43be79f1f0cc92c5aafdd07fd0544ce31cf6789167c3ede0788"
 CULTURE_RUNTIME_SHA256 = "a2488241bc1304085ed861a7f833ff842653a0d76c14e7681d210c6b75a882bb"
 CULTURE_GUARDED_RUNTIME_SHA256 = "a9c3f3327f3ca7598e3d359cd8789d74c52a40df9bbfb1ddd837fcc6d337a949"
-# Three drinks relocates the active exception table once more. Runtime pairs
-# are ordered by Culture Buildings off, then on.
-ALCOHOL_RUNTIME_SHA256 = (
+# Retain the exact pre-price-update recipes for previously installed games.
+# All new builds use the current profile. Runtime and View pairs are ordered
+# by Culture Buildings off, then on.
+_PREVIOUS_RUNTIME = (
     "a3df794625807e5ff6c272b0daa1077ae276ad15d1c1e48896950025a223a2c1",
     "22a4d1ef454db55ef2470ee506c6c4f11034efa43527a329cb60efd0db446ae8",
 )
-ALCOHOL_GUARDED_RUNTIME_SHA256 = (
+_PREVIOUS_GUARDED_RUNTIME = (
     "c4be10964738d6968b43e06d2c80a212456a2a3e3503a99a225125fa233e8838",
     "79f8e0be624ff40b6b0352f2513033e7472f201be7f80bff4feff8d6000c0dca",
 )
-ALCOHOL_ENGINE_PLAN_SHA256 = "a649217a1a614646ce50af4712837cba04e41a02cda679f214b6f2b7bfa916cc"
-ALCOHOL_GUARDED_ENGINE_PLAN_SHA256 = "5ae104c1fc1a07df0eee76284e0edee09064e432f3bf95c6be6b0611ca577238"
+_PREVIOUS_ENGINE_PLANS = (
+    "a649217a1a614646ce50af4712837cba04e41a02cda679f214b6f2b7bfa916cc",
+    "5ae104c1fc1a07df0eee76284e0edee09064e432f3bf95c6be6b0611ca577238",
+)
+ALCOHOL_RUNTIME_SHA256 = (
+    "de1b304ff17860a520c700a97a321fbf6c20461b35f7a6647af0ba18f7ff88e0",
+    "9183c0c6103999593aee1fc406e5a7824e1f840fa6a33fc3f34a8086b1535b82",
+)
+ALCOHOL_GUARDED_RUNTIME_SHA256 = (
+    "12ab9726591af92413684d6e183b31426b160ad305ad88c8474ff54da5f45463",
+    "ed97740772536519c6eb7007d222420dae0d8d4325f93eac828d0809e984a9a0",
+)
+ALCOHOL_ENGINE_PLAN_SHA256 = "0d952bd1e9cfb94ce1f093b6d2fbb0f2db87adad5e8e7023b937b7ca55cd1886"
+ALCOHOL_GUARDED_ENGINE_PLAN_SHA256 = "6ad3c0b242a51263ea459e47cdcaced6d47904c08cab066121d1b6e93a215cb5"
 UNWIND_EDITS = (
     (0x14BE8C, (0x68024, 0x6804D, 0x115800), 4,
      "4d800600", "59800600", 0x157DF8),
     (0x14BE94, (0x6804D, 0x68053, 0x115814), 0,
      "4d80060053800600", "598006005f800600", 0x157E00),
 )
+_PREVIOUS_UNWIND = tuple((*edit[:-1], active) for edit, active in
+                         zip(UNWIND_EDITS, (0x165F00, 0x165F08), strict=True))
 ALCOHOL_UNWIND_EDITS = tuple((*edit[:-1], active) for edit, active in
-                             zip(UNWIND_EDITS, (0x165F00, 0x165F08), strict=True))
+                              zip(UNWIND_EDITS, (0x166EF4, 0x166EFC), strict=True))
 
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _previous_drinks(alcohol, version):
+    if version is None:
+        return False
+    from .alcohol import VERSION
+    if alcohol is not True or version not in (VERSION, PREVIOUS_DRINKS_VERSION):
+        raise base.RuntimeBuildError("Unrecognized Food World Tavern version.")
+    return version == PREVIOUS_DRINKS_VERSION
+
+
 def runtime_hash(city_statistics_guard: bool = False, *, culture_buildings: bool = False, public: bool = False,
-                 alcohol: bool = False) -> str:
+                 alcohol: bool = False, version=None) -> str:
     if type(alcohol) is not bool or (alcohol and (public is not True or type(culture_buildings) is not bool)):
         raise base.RuntimeBuildError("Three drinks requires the public Food 0.6 runtime profile.")
+    if _previous_drinks(alcohol, version):
+        return (_PREVIOUS_GUARDED_RUNTIME if city_statistics_guard else _PREVIOUS_RUNTIME)[culture_buildings]
     if alcohol:
         pins = ALCOHOL_GUARDED_RUNTIME_SHA256 if city_statistics_guard else ALCOHOL_RUNTIME_SHA256
         return pins[culture_buildings]
@@ -72,14 +99,16 @@ def runtime_hash(city_statistics_guard: bool = False, *, culture_buildings: bool
     return GUARDED_RUNTIME_SHA256 if city_statistics_guard else RUNTIME_SHA256
 
 
-def engine_plan_hash(city_statistics_guard: bool = False, *, alcohol: bool = False) -> str:
+def engine_plan_hash(city_statistics_guard: bool = False, *, alcohol: bool = False, version=None) -> str:
+    if _previous_drinks(alcohol, version):
+        return _PREVIOUS_ENGINE_PLANS[city_statistics_guard]
     if alcohol:
         return ALCOHOL_GUARDED_ENGINE_PLAN_SHA256 if city_statistics_guard else ALCOHOL_ENGINE_PLAN_SHA256
     return GUARDED_ENGINE_PLAN_SHA256 if city_statistics_guard else ENGINE_PLAN_SHA256
 
 
 def expected_native_hashes(*, city_statistics_guard: bool = False, alcohol: bool = False,
-                           culture_buildings: bool = False) -> dict[str, str]:
+                           culture_buildings: bool = False, version=None) -> dict[str, str]:
     """One exact host, never an alternative list accepted by older profiles."""
     from .packages import FOOD_SPEC_SHA256
     raw = (base.ROOT / "legacy/food_overhaul/food_patch.json").read_bytes()
@@ -107,6 +136,9 @@ def expected_native_hashes(*, city_statistics_guard: bool = False, alcohol: bool
         culture = file_policy(True)
         for name in ("AnnoGame.dll", "View.dll"):
             host[name] = culture[name]["after_sha256"]
+    if _previous_drinks(alcohol, version):
+        host["AnnoWelt.dll"] = PREVIOUS_WELT_PINS[city_statistics_guard]
+        host["View.dll"] = PREVIOUS_VIEW_PINS[culture_buildings]
     return host
 
 
@@ -122,14 +154,15 @@ def _compiler_host(city_statistics_guard, alcohol, culture_buildings):
                                   culture_buildings=alcohol and culture_buildings)
 
 
-def _active_unwind_edits(pe: base.PE, plan: dict, *, alcohol=False) -> list[dict]:
+def _active_unwind_edits(pe: base.PE, plan: dict, *, alcohol=False, version=None) -> list[dict]:
     """Rebind by unique active RUNTIME_FUNCTION tuple, not retained old bytes."""
     table_rva, size = pe.directory(3)
     if not table_rva or not size or size % 12:
         raise base.RuntimeBuildError("Food 0.6 has no bounded active exception table.")
     table = pe.read(table_rva, size)
     relocations = []
-    for old, triplet, field, before, after, reviewed in (ALCOHOL_UNWIND_EDITS if alcohol else UNWIND_EDITS):
+    changes = _PREVIOUS_UNWIND if _previous_drinks(alcohol, version) else ALCOHOL_UNWIND_EDITS
+    for old, triplet, field, before, after, reviewed in (changes if alcohol else UNWIND_EDITS):
         needle = struct.pack("<III", *triplet)
         matches = [at for at in range(0, size, 12) if table[at:at + 12] == needle]
         if len(matches) != 1:
@@ -148,17 +181,19 @@ def _active_unwind_edits(pe: base.PE, plan: dict, *, alcohol=False) -> list[dict
     return relocations
 
 
-def derive_engine_plan(welt: bytes, frozen: bytes, *, alcohol=False) -> bytes:
+def derive_engine_plan(welt: bytes, frozen: bytes, *, alcohol=False, version=None) -> bytes:
     welt_hash = _sha(welt)
     plain, protected = FOOD_PROGRESSION_WELT_SHA256, city_statistics.FOOD06_GUARDED_WELT_SHA256
-    if alcohol:
+    if _previous_drinks(alcohol, version):
+        plain, protected = PREVIOUS_WELT_PINS
+    elif alcohol:
         from .alcohol_tavern import WELT_SHA256, GUARDED_WELT_SHA256
         plain, protected = WELT_SHA256, GUARDED_WELT_SHA256
     guarded = welt_hash == protected
     if (not guarded and welt_hash != plain) or _sha(frozen) != base.ENGINE_PLAN_SHA256:
         raise base.RuntimeBuildError("The Food 0.6 World image or frozen engine plan differs.")
     pe, plan = base.PE(welt), json.loads(frozen)
-    relocations = _active_unwind_edits(pe, plan, alcohol=alcohol)
+    relocations = _active_unwind_edits(pe, plan, alcohol=alcohol, version=version)
     plan["profile"] += "-food06-world-v1"
     if guarded:
         plan["profile"] += "-city-statistics"
@@ -172,7 +207,7 @@ def derive_engine_plan(welt: bytes, frozen: bytes, *, alcohol=False) -> bytes:
         native_disk_hash_metadata="Inherited artifact hashes describe the frozen Food 0.5 World overlay, not this Food 0.6 disk host.",
         unwind_table_relocations=relocations)
     result = (json.dumps(plan, indent=2) + "\n").encode("utf-8")
-    if _sha(result) != engine_plan_hash(guarded, alcohol=alcohol):
+    if _sha(result) != engine_plan_hash(guarded, alcohol=alcohol, version=version):
         raise base.RuntimeBuildError("The Food 0.6 World engine plan differs from its reviewed pin.")
     return result
 
@@ -231,7 +266,8 @@ def _drink_hooks():
         (0x88CCE, 7), (0x88D68, 7), (0x8BCC9, 6), (0x8BDA8, 6), (0x8BD2E, 6), (0x8BE06, 6),
         (0xC377B, 15), (0xC3791, 15), (0xC37A7, 15), (0x8D651, 7),
         (0xA69B7, 6), (0x896BD, 7), (0x892CD, 6), (0xA6FDE, 13), (0x87AB4, 18),
-        (0x87B34, 29), (0x87B58, 5), (0x8A5D5, 6), (0x147390, 44), (0x1473E6, 7), (0x147423, 3),
+        (0x87B34, 29), (0x87B58, 5), (0x8A5D5, 6), (0x147390, 44), (0x1473C0, 5),
+        (0xB8EEC, 6), (0xB70B0, 39), (0xB61AC, 22),
     ):
         yield "AnnoWelt.dll", rva, size
     for address in house._TAVERN_HOOKS:

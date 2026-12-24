@@ -11,7 +11,41 @@ from . import alcohol_data, alcohol_display, alcohol_resources, alcohol_tavern
 from . import food06_package, food_locales, food_world_policy, vanilla
 from .filesystem import safe_child
 
-VERSION = "0.1.0-dev.7.4"
+VERSION = "0.1.0-dev.8.1"
+_FIRST_PRICED_VERSION = "0.1.0-dev.8"
+PREVIOUS_VERSION = "0.1.0-dev.7.4"
+
+# Prior release outputs, retained only for verifying an installed copy.
+PREVIOUS_WELT_PINS = (
+    "4931898b7a87f3fe1a8021a39202fbc14cd4aab61966fbe3e823d5d7eb34e8d2",
+    "b6e889f4e467f5f41196d6b3d0b88ab0d1d7af73e45b5635217202cbd2d77505",
+)
+PREVIOUS_VIEW_PINS = (
+    "5ad335dc064d3662fd0bc9e98157158f530c146c6455926d32b04fb19d52ee04",
+    "6f36e780124775601343447a6a780753de81078569e3b6b7eb8cde0b388d99e9",
+)
+
+# The two standalone Tavern previews predate the expanded Culture housing
+# catalogue. A matching panel requires the entire corresponding file set.
+_PREVIEW_CULTURE_VIEWS = {
+    _FIRST_PRICED_VERSION: "0f21d587fda702a079cdad1be918e6cde2d3ab570ef13c377f4999f2ea83825f",
+    VERSION: "3c79f5696f188ecf3e3ab21e2efa9d51d1c73710c5544feed2bc6757cb531952",
+}
+_PREVIEW_CULTURE_FILES = {
+    "Anlagen.dat": (199133261, "cfb63a9ad8b2ec5e4da6d141ab1be672fcaa95167aa77758621464c721b45282"),
+    "Anlagen.addon": (206506049, "644bfb3ea16d3a96fb1125e3eb54fdc15c3a391aa5456c103089762482ffcdcd"),
+    "Anlagen.classic": (193184387, "6a1ba1f91e278426f77de554816fc160752d32d25580a9ce03fd706ff6b43b9b"),
+    "Texte.dat": (67643, "ed40ed801198a5d6b2cfb4f8f598e0183c9b4f5e88b655a7ce45708822639a9b"),
+    "Languages/Texte.dat": (66901, "c22e7f5cad0cb03284e01295b284e39efad002a900f02923ed43b9edc5dccd5e"),
+    "Languages/Nl/Texte.dat": (67309, "02925013fecae8a908b32c51ea024f433505991bdfe7025e366bd1d0d6930ab1"),
+}
+
+
+def _preview_culture(files, version):
+    outputs = {**_PREVIEW_CULTURE_FILES, "View.dll": (1066496, _PREVIEW_CULTURE_VIEWS[version])}
+    for name, (size, digest) in outputs.items():
+        if name in files:
+            files[name].update(after_size=size, after_sha256=digest)
 
 _PREVIOUS_WELT = {
     "0.1.0-dev.1": "9135c8f97ea95652e578920bc31aeeaac72996347b25a75017d461d3cfdd983f",
@@ -160,7 +194,7 @@ def _policy(source: Path, *, culture_buildings=False, city_statistics_guard=Fals
     welt = alcohol_tavern.GUARDED_WELT_SHA256 if city_statistics_guard else alcohol_tavern.WELT_SHA256
     outputs = {**_RESOURCES, **alcohol_data.OUTPUT_SHA256,
                "AnnoWelt.dll": welt, "View.dll": alcohol_display.VIEW_SHA256}
-    sizes = {"AnnoWelt.dll": 1461248, "View.dll": 1070080 if culture_buildings else 1029120,
+    sizes = {"AnnoWelt.dll": 1465344, "View.dll": 1070080 if culture_buildings else 1029120,
              "Data/BGruppen.dat": 14566}
     localized = food06_package._locale_policy(source)
     if localized:
@@ -203,9 +237,22 @@ def _policy(source: Path, *, culture_buildings=False, city_statistics_guard=Fals
     return inputs, files
 
 
-def file_policy(source: Path, *, culture_buildings=False, city_statistics_guard=False) -> dict:
+def file_policy(source: Path, *, culture_buildings=False, city_statistics_guard=False, version=VERSION) -> dict:
     """Expected complete Food journal before any World or multiplayer additions."""
-    return _policy(source, culture_buildings=culture_buildings, city_statistics_guard=city_statistics_guard)[1]
+    if version not in (VERSION, _FIRST_PRICED_VERSION, PREVIOUS_VERSION):
+        raise ValueError("Unknown Food drink recipe.")
+    _, files = _policy(source, culture_buildings=culture_buildings, city_statistics_guard=city_statistics_guard)
+    if version == _FIRST_PRICED_VERSION:
+        if culture_buildings:
+            _preview_culture(files, version)
+        else:
+            files["View.dll"]["after_sha256"] = "9a54cc307541c7b9c30537d0b2d17491a8610df80c93fbcd1efad12a9c6d38ff"
+    if version == PREVIOUS_VERSION:
+        files["Data/BGruppen.dat"]["after_sha256"] = "101924afd56887ac498561a1f19aad65f2b7e05d77e515d7828352455b92238c"
+        files["AnnoWelt.dll"].update(after_size=1461248, after_sha256=PREVIOUS_WELT_PINS[city_statistics_guard])
+        files["View.dll"].update(after_size=1070080 if culture_buildings else 1029120,
+                                 after_sha256=PREVIOUS_VIEW_PINS[culture_buildings])
+    return files
 
 
 def _archive_digest(path: Path, edit) -> str:
@@ -287,11 +334,17 @@ def verify_installation(source: Path, root: Path, record: dict, journal: dict) -
             or any(enabled and key not in {"food_overhaul", "culture_buildings", "bug_fixes"}
                    for key, enabled in features.items())
             or guarded is not record.get("city_statistics_guard", False)
-            or (guarded and version != VERSION) or version not in (VERSION, *_PREVIOUS_WELT)
+            or (guarded and version in _PREVIOUS_WELT)
+            or version not in (VERSION, _FIRST_PRICED_VERSION, PREVIOUS_VERSION, *_PREVIOUS_WELT)
             or vanilla.installed_locales(root) != vanilla.installed_locales(source)):
         raise ValueError("The Tavern version or language selection differs.")
     culture = features.get("culture_buildings", False)
-    files = file_policy(source, culture_buildings=culture, city_statistics_guard=guarded)
+    files = file_policy(source, culture_buildings=culture, city_statistics_guard=guarded,
+                        version=PREVIOUS_VERSION if version in _PREVIOUS_WELT else version)
+    entries = {item["name"]: item for item in journal["edits"]}
+    if (culture and version == VERSION and not guarded
+            and entries.get("View.dll", {}).get("after_sha256") == _PREVIEW_CULTURE_VIEWS[version]):
+        _preview_culture(files, version)
     outputs = {name: pin["after_sha256"] for name, pin in files.items()}
     if version in _PREVIOUS_WELT:
         outputs["AnnoWelt.dll"] = _PREVIOUS_WELT[version]
@@ -302,7 +355,6 @@ def verify_installation(source: Path, root: Path, record: dict, journal: dict) -
             if name.endswith(".tex"):
                 template = "Languages/Nl/ToolGfx/fenster.tex" if name.startswith("Languages/") else name
                 outputs[name] = textures[template][int(culture)]
-    entries = {item["name"]: item for item in journal["edits"]}
     # The launcher separately rebuilds and checks these exact quest and sound assets.
     fixes = set()
     if guarded:
@@ -318,7 +370,7 @@ def verify_installation(source: Path, root: Path, record: dict, journal: dict) -
     for name, pin in files.items():
         entry = entries[name]
         if (entry.get("existed") is not True or entry.get("after_sha256") != outputs[name]
-                or (version == VERSION and entry.get("after_size") != pin["after_size"])
+                or (version not in _PREVIOUS_WELT and entry.get("after_size") != pin["after_size"])
                 or any(entry.get(k) != pin[k] for k in ("before_size", "before_sha256", "offset"))):
             raise ValueError("Incompatible Food alcohol installation for " + name)
     return outputs

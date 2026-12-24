@@ -18,7 +18,7 @@ from .world_runtime_build import PE
 
 OUTPUT_SHA256 = {
     "AnnoGame.dll": "8e86bbd054d0798b63ce84830e37cb0ba2f541b213a6ad600d449be6139b5c61",
-    "Data/BGruppen.dat": "101924afd56887ac498561a1f19aad65f2b7e05d77e515d7828352455b92238c",
+    "Data/BGruppen.dat": "c6025e0669da83592744207be132457caecf57a0408da7904653bb5e1586b8f2",
     "Anlagen.dat": "bf58d68ea42c0390d289889801c5ffd51c22adf911ba1dbaa70c6edaa77a2b0a",
     "Anlagen.classic": "505a5083a1573c6e5c638063c99dccfa766d0d26dfd9a9dde752573611be912b",
     "Anlagen.addon": "e208d8b85dee6f4bae6ef2b9ca3a3970f55e5985c4632e70ffed738b4583cf50",
@@ -88,7 +88,7 @@ def _game(data: bytes) -> bytes:
 
 
 def _prices(data: bytes) -> bytes:
-    """Copy the alcohol price, climate bonus and world-price levels exactly."""
+    """Keep the original Vodka price and modifiers on both new price tiers."""
     header, separator, residents = data.partition(b"[BGRUPPE]")
     key = b"  Id:       ALKOHOL\r\n"
     if not separator or header.count(key) != 1:
@@ -98,8 +98,12 @@ def _prices(data: bytes) -> bytes:
     original = header[start:end]
     if original.count(b"INFRA_STUFE_1C") != 1:
         raise ValueError("The original alcohol unlock is missing.")
+    prices = {b"BEER": b"55", b"RUM": b"60"}
+    if original.count(b"  Preis:    50\r\n") != 1:
+        raise ValueError("Unexpected base price for Tavern drinks.")
     additions = b"".join(
         original.replace(b"ALKOHOL", product, 1).replace(b"INFRA_STUFE_1C", unlock, 1)
+        .replace(b"  Preis:    50\r\n", b"  Preis:    " + prices[product] + b"\r\n")
         for _, product, _, unlock in _CHAINS.values()
     )
     return header[:end] + additions + header[end:] + separator + residents

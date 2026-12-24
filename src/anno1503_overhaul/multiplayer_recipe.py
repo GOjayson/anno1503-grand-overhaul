@@ -30,10 +30,15 @@ _FAMILY_AI = ("CompLogic.dll", "CompLogicClassic.dll")
 # Exact images after adding the LAN imports. Both menu modes use the same
 # World image. Their Frame hooks, adapter and AI policies differ.
 _DRINK_WORLDS = (
+    "5f5b7f8b02d2e8971a92ed731b2824d25303e6989600a1ee847661ac8e364ced",
+    "f21e47cfeb2296cb3f93e171f4949440f282f994b710832f83a41143b875dcb9",
+)
+_PREVIOUS_DRINK_WORLDS = (
     "050a3de8dd30d17ee327aa9f0356ca51b5f733bf726a13a016acb48e167e273a",
     "62ab4812df3e4c633ae638574931219313fb923bb0a33629fb49947e0d93451b",
 )
-_DRINK_SIZES = {FRAME: 986624, WORLD: 1461760, "CompLogic.dll": 769024, "CompLogicClassic.dll": 747008}
+_DRINK_SIZES = {FRAME: 986624, WORLD: 1465856, "CompLogic.dll": 769024, "CompLogicClassic.dll": 747008}
+_PREVIOUS_DRINK_SIZES = {**_DRINK_SIZES, WORLD: 1461760}
 _LAN_FOOD = {
     FRAME: "c4261a68785be0cc28ec22b0ae3640171fed77c155e81478fa3cd904c8c407e1",
     SCENE: "e4e7c6eeb4a22af97aabccc026b202cc448e0ed9a215c2ae88a7c49e1ef29580",
@@ -46,14 +51,16 @@ def _sha(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
-def _verify_lan_food(pins, flags):
+def _verify_lan_food(pins, flags, *, version=None):
+    from .alcohol import PREVIOUS_VERSION
     from .food_world_runtime import expected_native_hashes
 
     guard = flags["bug_fixes"]
+    worlds = _PREVIOUS_DRINK_WORLDS if version == PREVIOUS_VERSION else _DRINK_WORLDS
     expected = expected_native_hashes(city_statistics_guard=guard, alcohol=True,
-                                      culture_buildings=flags["culture_buildings"])
+                                      culture_buildings=flags["culture_buildings"], version=version)
     expected.pop("Anno1503.exe")
-    if pins != {**expected, **_LAN_FOOD, WORLD: _DRINK_WORLDS[guard]}:
+    if pins != {**expected, **_LAN_FOOD, WORLD: worlds[guard]}:
         raise ValueError("The installed modules differ from the three-drink LAN profile.")
 
 
@@ -63,15 +70,18 @@ def verify_multiplayer_food(record, journal):
     pins = metadata.get("native_sha256")
     entries = {item["name"]: item for item in journal["edits"]}
     if "alcohol_version" not in record:
-        if (entries.get(WORLD, {}).get("after_sha256") in _DRINK_WORLDS
-                or isinstance(pins, dict) and pins.get(WORLD) in _DRINK_WORLDS):
+        worlds = _DRINK_WORLDS + _PREVIOUS_DRINK_WORLDS
+        if (entries.get(WORLD, {}).get("after_sha256") in worlds
+                or isinstance(pins, dict) and pins.get(WORLD) in worlds):
             raise ValueError("The multiplayer three-drink version is missing.")
         return  # Historical multiplayer installations predate the three-drink recipe.
 
     from . import alcohol, food06_package, vanilla
 
     flags = record["profile"]["features"]
-    if (record["alcohol_version"] != alcohol.VERSION or record.get("food_version") != food06_package.VERSION
+    version = record["alcohol_version"]
+    if (version not in (alcohol.VERSION, alcohol.PREVIOUS_VERSION)
+            or record.get("food_version") != food06_package.VERSION
             or any(type(flags.get(name)) is not bool for name in _FEATURES)
             or not flags["food_overhaul"] or not flags["lan_multiplayer"]
             or record.get("city_statistics_guard", False) is not flags["bug_fixes"]
@@ -80,19 +90,20 @@ def verify_multiplayer_food(record, journal):
         raise ValueError("The multiplayer three-drink version or feature selection differs.")
     if flags["world_settings"]:
         from .unified_world import verify_startup
-        verify_startup(pins, flags, alcohol=True)
+        verify_startup(pins, flags, alcohol=True, version=version)
     else:
-        _verify_lan_food(pins, flags)
+        _verify_lan_food(pins, flags, version=version)
     source = checked_path(Path(record["source_root"]))
     if vanilla.installed_locales(source) != vanilla.installed_locales(checked_path(Path(record["copy_root"]))):
         raise ValueError("The multiplayer Food languages changed.")
     files = alcohol.file_policy(source, culture_buildings=flags["culture_buildings"],
-                                city_statistics_guard=flags["bug_fixes"])
+                                city_statistics_guard=flags["bug_fixes"], version=version)
+    sizes = _PREVIOUS_DRINK_SIZES if version == alcohol.PREVIOUS_VERSION else _DRINK_SIZES
     for name, pin in files.items():
         # Multiplayer supersedes the Food Frame and World. The unified
         # runtime also installs its own network AI at the game root.
         if name in (FRAME, WORLD) or (flags["world_settings"] and name in _FAMILY_AI):
-            pin = {**pin, "after_sha256": pins[name], "after_size": _DRINK_SIZES[name]}
+            pin = {**pin, "after_sha256": pins[name], "after_size": sizes[name]}
         entry = entries.get(name, {})
         if entry.get("existed") is not True or any(entry.get(key) != value for key, value in pin.items()):
             raise ValueError("Incompatible multiplayer Food installation for " + name)

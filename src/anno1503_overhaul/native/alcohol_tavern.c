@@ -9,7 +9,8 @@ typedef struct { u32 tag, pad; uptr value; u8 extra[112]; } Value;
 
 enum { VODKA = 29, BEER = 54, RUM = 55, TAVERN = 76 };
 enum { PIONEER = 0, SETTLER, CITIZEN, MERCHANT, ALL = 255 };
-enum { BREWERY = 1u << 10, DISTILLERY = 1u << 12, TAVERN_CAPACITY = 20 * 256 };
+enum { BREWERY = 1u << 10, DISTILLERY = 1u << 12 };
+#include "alcohol_prices.h"
 
 typedef struct {
     void *vtable;
@@ -64,6 +65,75 @@ static Ledger *record(void *city, u32 good) {
     return (Ledger *)((u8 *)city + 0x478) + good;
 }
 
+/* The 0x3260-byte tStadt ends with ten pointers and a four-byte count
+ * at 0x3258. Use the four bytes of final alignment padding. The constructor
+ * clears it alongside that count. At most three 16-bit sales totals fit.
+ * These are units already sold, never extra stock or extra service. */
+static u32 *large_sales(void *city) {
+    return (u32 *)((u8 *)city + 0x325c);
+}
+
+static int drink(u32 good) {
+    return good == VODKA || good == BEER || good == RUM;
+}
+
+/* Keep the 56 native eight-byte city stock records and whole-tonne
+ * quantities. Only the three drink records use their zero high dword.
+ * Each carries a tag, six of the 18 large-sale bits and its own sold
+ * count. Untagged old saves have no pending revenue to restore. */
+static u32 sale_shift(u32 good) {
+    return good == VODKA ? 0 : good == BEER ? 6 : 12;
+}
+
+#define SALES_TAG 0xd5c00000u
+EXPORT uptr city_stock_save(void *city, u32 good) {
+    const Ledger *entry = record(city, good);
+    u32 stock = good | ((u32)(u16)(entry->stock >> 8) << 16);
+    if (!drink(good)) return stock;
+    u32 part = (*large_sales(city) >> sale_shift(good)) & 63u;
+    if (!part && !entry->sold) return stock;
+    return stock | ((uptr)(SALES_TAG | (part << 16) | entry->sold) << 32);
+}
+
+EXPORT void city_stock_load(void *city, u32 good, uptr saved) {
+    if (good >= 56) return;
+    Ledger *entry = record(city, good);
+    entry->stock = (u32)(u16)(saved >> 16) << 8;
+    if (!drink(good)) return;
+    u32 pending = (u32)(saved >> 32);
+    if ((pending & 0xffc00000u) != SALES_TAG) pending = 0;
+    entry->sold = (u16)pending;
+    u32 shift = sale_shift(good);
+    *large_sales(city) = (*large_sales(city) & ~(63u << shift)) | (((pending >> 16) & 63u) << shift);
+}
+
+typedef struct { u8 metadata[4]; u16 climate[7], level[4]; } Price;
+_Static_assert(sizeof(Price) == 26, "Native retail price stride");
+
+/* Same 1/256 coin numerator and single rounding bias as Food's income
+ * helper. Leave crediting, the rolling balance and upkeep to the caller. */
+EXPORT u32 tavern_income(void *city, const Price *prices, u32 climate, u32 level) {
+    static const u8 goods[] = {26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,24,25,45,54,55};
+    u32 total = 128, drinks = 0;
+    for (u32 i = 0; i < sizeof(goods); ++i) {
+        u32 good = goods[i];
+        Ledger *entry = record(city, good);
+        u32 sold = entry->sold;
+        if (!sold) continue;
+        entry->sold = 0;
+        const Price *p = &prices[drink(good) ? VODKA : good];
+        u32 price = p->climate[climate] + p->level[level];
+        if (drink(good)) {
+            price = drink_price(price, good, 0);
+            drinks += sold;
+        }
+        total += sold * price;
+    }
+    total += drink_markup(1336) * min_u32(*large_sales(city), drinks);
+    *large_sales(city) = 0;
+    return total;
+}
+
 static u32 gates(Tavern *t) {
     GetProfile profile = (GetProfile)method(t->city, 0x40);
     if (!profile) return 0;
@@ -82,8 +152,12 @@ static u32 local_stock(Tavern *t, u32 good) {
     return 0;
 }
 
+static u32 capacity(Tavern *t) {
+    return drink_capacity_tonnes(drink_definition_id(t->definition)) * 256u;
+}
+
 static void set_local(Tavern *t, u32 good, u32 amount) {
-    u16 count = (u16)min_u32(amount, TAVERN_CAPACITY);
+    u16 count = (u16)min_u32(amount, capacity(t));
     if (good == VODKA) t->vodka = count;
     if (good == BEER) t->beer = count;
     if (good == RUM) t->rum = count;
@@ -234,6 +308,8 @@ static void sell(Tavern *t, Sale sale, u32 good, u32 amount, u32 tier) {
     set_local(t, good, local_stock(t, good) - amount);
     /* The warehouse was debited on pickup. Register local sales only. */
     sale(t->city, good, amount, tier, 0);
+    if (drink_markup(drink_definition_id(t->definition)))
+        *large_sales(t->city) += amount;
 }
 
 static u32 serve(Tavern *t, u32 good, u32 request, u32 tier, void *home, ResidentCargo *cargo) {

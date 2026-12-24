@@ -21,13 +21,14 @@ from .world_options import VERSION as WORLD_VERSION, generator_id, SETTINGS_SIZE
 DRINK_WELT = 'world/native/AnnoWelt.drinks.dll'
 
 
-def _policy(*, city_statistics_guard=False, public=False, culture_buildings=False, alcohol=False):
+def _policy(*, city_statistics_guard=False, public=False, culture_buildings=False, alcohol=False,
+            drink_version=None):
     from . import food_world_runtime as native
     from .world_options_build import PINNED_GENERATOR
     runtime = native.runtime_hash(city_statistics_guard, public=public or alcohol,
-                                  culture_buildings=culture_buildings, alcohol=alcohol)
+                                  culture_buildings=culture_buildings, alcohol=alcohol, version=drink_version)
     if any(not isinstance(pin, str) or re.fullmatch(r'[0-9a-f]{64}', pin) is None
-           for pin in (runtime, native.engine_plan_hash(city_statistics_guard, alcohol=alcohol))):
+           for pin in (runtime, native.engine_plan_hash(city_statistics_guard, alcohol=alcohol, version=drink_version))):
         raise common.PackageError('The combined Food06 native runtime has not passed build review.')
     if generator_id() != PINNED_GENERATOR:
         raise common.PackageError('World generator source changed after runtime review.')
@@ -38,28 +39,32 @@ def _drink_inputs(root, manifest):
     """Keep earlier package recipes exact, including the absence of the extra payload."""
     if 'alcohol_version' not in manifest:
         return {}
-    from .alcohol import VERSION as drink_version
-    if manifest['alcohol_version'] != drink_version:
+    from .alcohol import PREVIOUS_VERSION, VERSION
+    version = manifest['alcohol_version']
+    if version not in (VERSION, PREVIOUS_VERSION):
         raise common.PackageError('The combined three-drink version differs from this release.')
-    return {'drink_welt': common._read(root, DRINK_WELT)}
+    return {'drink_welt': common._read(root, DRINK_WELT), 'drink_version': version}
 
 
-def _bind_drinks(files, spec, source, drink_welt, *, city_statistics_guard):
+def _bind_drinks(files, spec, source, drink_welt, *, city_statistics_guard, drink_version=None):
     """Keep the original Food preparation policy and verify final overlays at launch."""
     from . import alcohol, food_world_runtime as native
+    if drink_version is None:
+        drink_version = alcohol.VERSION
     culture = bool(spec.get('culture_files'))
     host = native.expected_native_hashes(city_statistics_guard=city_statistics_guard, alcohol=True,
-                                         culture_buildings=culture)
-    final = alcohol.file_policy(Path(source), culture_buildings=culture, city_statistics_guard=city_statistics_guard)
+                                         culture_buildings=culture, version=drink_version)
+    final = alcohol.file_policy(Path(source), culture_buildings=culture,
+                                city_statistics_guard=city_statistics_guard, version=drink_version)
     if (set(final) != set(spec['food_files'])
             or any(host[name] != final[name]['after_sha256'] for name in host.keys() & final.keys())):
         raise common.PackageError('The three-drink World host and Food file policy differ.')
     files[DRINK_WELT] = common._require_sha(drink_welt, host['AnnoWelt.dll'], 'three-drink World host')
-    spec.update(native_sha256=host, alcohol_version=alcohol.VERSION, alcohol_files=final)
+    spec.update(native_sha256=host, alcohol_version=drink_version, alcohol_files=final)
     # This isolated helper cannot import installer modules. Seal its local
     # expectations into the validated recipe just like the language file set.
     files['world/support/food_world_policy.py'] += (
-        b'\nALCOHOL_VERSION = ' + repr(alcohol.VERSION).encode('ascii') +
+        b'\nALCOHOL_VERSION = ' + repr(drink_version).encode('ascii') +
         b'\nALCOHOL_FILES = ' + repr(final).encode('ascii') + b'\n')
     anchor = b"        selected = installation.get('profile', {}).get('features', {})"
     files['world/world_mod.py'] = common._replace(files['world/world_mod.py'], anchor, anchor + b"""
@@ -179,14 +184,14 @@ def _bug_fix_support():
 
 
 def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, bug_fixes_enabled=False,
-            city_statistics_guard=False, drink_welt=None):
+            city_statistics_guard=False, drink_welt=None, drink_version=None):
     if (type(bug_fixes_enabled) is not bool or type(city_statistics_guard) is not bool
             or city_statistics_guard and not bug_fixes_enabled):
         raise common.PackageError('Choose an explicit Bug Fixes selection for this combined package.')
     alcohol = drink_welt is not None
-    native = _policy(city_statistics_guard=city_statistics_guard, alcohol=alcohol)
-    runtime_pin = native.runtime_hash(city_statistics_guard, public=alcohol, alcohol=alcohol)
-    engine_pin = native.engine_plan_hash(city_statistics_guard, alcohol=alcohol)
+    native = _policy(city_statistics_guard=city_statistics_guard, alcohol=alcohol, drink_version=drink_version)
+    runtime_pin = native.runtime_hash(city_statistics_guard, public=alcohol, alcohol=alcohol, version=drink_version)
+    engine_pin = native.engine_plan_hash(city_statistics_guard, alcohol=alcohol, version=drink_version)
     host = native.expected_native_hashes(city_statistics_guard=True) if city_statistics_guard else native.HOST_SHA256
     frozen, files = common._recipe(raw, source, copy, baselines)
     if set(corpus) != set(frozen['payloads']):
@@ -213,7 +218,7 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
     files['world/activation/preflight.py'] = stock._preflight_source()
     files['world/activation/preview_snapshot.py'] = common._read(common.ROOT, 'src/anno1503_overhaul/world_options_snapshot.py')
     engine_name = 'world/developer/huge_world/runtime_engine_edits.json'
-    engine = (native.derive_engine_plan(drink_welt, files[engine_name], alcohol=True) if alcohol
+    engine = (native.derive_engine_plan(drink_welt, files[engine_name], alcohol=True, version=drink_version) if alcohol
               else native.derive_engine_plan(welt, files[engine_name]))
     common._require_sha(engine, engine_pin, 'combined Food06 active engine plan')
     files[engine_name] = engine
@@ -242,7 +247,8 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
     if bug_fixes_enabled:
         spec['bug_fixes'] = bug_fixes
     if alcohol:
-        _bind_drinks(files, spec, source, drink_welt, city_statistics_guard=city_statistics_guard)
+        _bind_drinks(files, spec, source, drink_welt, city_statistics_guard=city_statistics_guard,
+                     drink_version=drink_version)
     files['world/world_patch.json'] = common._encoded(spec)
     config = dict(version='1.0.0', profile=PROFILE, food_version=VERSION, food_enabled=True,
                   package_relative='../world', package_spec_sha256=common._sha(files['world/world_patch.json']),
@@ -267,8 +273,10 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
 def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_guard=False,
               public=False, culture_buildings=False):
     alcohol = DRINK_WELT in files
+    drink_version = (common._json(files['world/world_patch.json'], 'Food World specification')['alcohol_version']
+                     if alcohol else None)
     native = _policy(city_statistics_guard=city_statistics_guard, public=public,
-                     culture_buildings=culture_buildings, alcohol=alcohol)
+                     culture_buildings=culture_buildings, alcohol=alcohol, drink_version=drink_version)
     versions = {'food_overhaul': VERSION, 'world_settings': WORLD_VERSION}
     if bug_fixes_enabled:
         from .food_world_bug_fixes import VERSION as BUG_FIXES_VERSION
@@ -277,8 +285,8 @@ def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_g
                 source_root=source, copy_root=copy, food_enabled=True,
                 feature_versions=versions,
                 runtime_sha256=native.runtime_hash(city_statistics_guard, public=public or alcohol,
-                                                    culture_buildings=culture_buildings, alcohol=alcohol),
-                engine_plan_sha256=native.engine_plan_hash(city_statistics_guard, alcohol=alcohol),
+                                                    culture_buildings=culture_buildings, alcohol=alcohol, version=drink_version),
+                engine_plan_sha256=native.engine_plan_hash(city_statistics_guard, alcohol=alcohol, version=drink_version),
                 view_sha256=food._view_policy(), welt_sha256=food._welt_policy(city_statistics_guard=city_statistics_guard),
                 generator_id=generator_id(),
                 world_settings_supported=True, new_world_required=True, old_save_migration_supported=False,
@@ -290,7 +298,6 @@ def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_g
     if city_statistics_guard:
         result['city_statistics_guard'] = True
     if alcohol:
-        from .alcohol import VERSION as drink_version
         result['alcohol_version'] = drink_version
     return result
 

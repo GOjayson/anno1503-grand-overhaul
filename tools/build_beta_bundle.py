@@ -55,7 +55,7 @@ _REQUIRED_SOURCES = _MODULAR_SOURCES | {
     'src/anno1503_overhaul/native/food_household.c',
     _TAVERN_ART,
     *('src/anno1503_overhaul/native/alcohol_' + name for name in (
-        'house.c', 'panel.c', 'tavern.c', 'fulfillment.h', 'nearby.h', 'porter.h')),
+        'house.c', 'panel.c', 'tavern.c', 'fulfillment.h', 'nearby.h', 'porter.h', 'prices.h')),
     'src/anno1503_overhaul/native/multiplayer_menu/multiplayer_adapter.c',
     *('src/anno1503_overhaul/native/multiplayer_menu/' + name + '.h' for name in (
         'menu_factory_types', 'menu_factory_route', 'menu_shared_scene', 'unified_scene', 'unified_menu_boundary',

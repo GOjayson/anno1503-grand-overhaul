@@ -7,8 +7,11 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import random
+import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +30,20 @@ VODKA, SERVICE = 29, 76
 
 
 class TavernGuardTests(unittest.TestCase):
+    def test_native_tariffs_and_sales_without_game_files(self):
+        if os.name == "nt" and tavern._COMPILER.is_file():
+            compiler = [str(tavern._COMPILER), "cc"]
+        elif (cc := shutil.which(os.environ.get("CC", "cc"))) and sys.maxsize > 2**32:
+            compiler = [cc]
+        else:
+            self.skipTest("Requires a 64-bit C11 compiler.")
+        with tempfile.TemporaryDirectory() as work:
+            binary = Path(work) / "tavern-test.exe"
+            subprocess.run([*compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                            "-fno-strict-aliasing", ROOT / "tests/alcohol_prices_fixture.c",
+                            "-o", binary], cwd=work, check=True, timeout=120)
+            subprocess.run([binary], cwd=work, check=True, timeout=30)
+
     def test_incompatible_inputs_refused_before_compiling(self):
         for data in (b"", b"MZ" + bytes(400), bytearray(100), None):
             with self.assertRaisesRegex(ValueError, "housing"):
@@ -48,7 +65,7 @@ class NativeWorld:
         self.objects = []
         self.gates = BOTH
         self.profile = self.object(16, {0x98: self.property})
-        self.city = self.object(0x720, {0x40: lambda *_: C.addressof(self.profile),
+        self.city = self.object(0x3260, {0x40: lambda *_: C.addressof(self.profile),
                                        0x118: 0xB4FB0})
         self.definition = self.object(0x240, {
             0xC0: lambda *_: 0,
@@ -116,7 +133,7 @@ class NativeWorld:
                 0x150: lambda *_: 44, 0x160: lambda *args: 3, 0x190: lambda *_: 1})
         collection = self.object(16, {0x10: lambda *_: C.addressof(self.pub)})
         # Use the normal city's object lookup fallback, with one accessible Tavern.
-        self.city = self.object(0x720, {
+        self.city = self.object(0x3260, {
             0x40: lambda *_: C.addressof(self.profile),
             0x118: 0xB4FB0, 0xC8: lambda *_: C.addressof(collection)})
         _write(self.pub, 0x18, C.addressof(self.city), "Q")
@@ -179,7 +196,8 @@ class TavernNativeTests(unittest.TestCase):
         helpers = PE(tavern._compile(tavern._COMPILER))
         self.assertEqual(len(self.pe.function_table() - old.function_table()), len(helpers.function_table()))
         for site in (0x88CCE, 0x88D68, 0x8BCC9, 0x8BDA8, 0x87ABC, 0x87B3E, 0x8A5D5, 0xA6FDE,
-                     0x8BD2E, 0x8BE06, 0x8D651, 0xA69B7, 0x892CD, 0x896BD):
+                    0x8BD2E, 0x8BE06, 0x8D651, 0xA69B7, 0x892CD, 0x896BD,
+                    0xB8EEC, 0xB70B5, 0xB61B7):
             self.assertEqual(self.pe.read(site, 1), b"\xe8")
             target = site + 5 + struct.unpack("<i", self.pe.read(site + 1, 4))[0]
             self.assertTrue(self.pe.executable(target, 1))
@@ -282,8 +300,22 @@ class TavernNativeTests(unittest.TestCase):
             for amount in (7, 2, 1, 19, 71):
                 self.assertEqual(w.sale(3, amount), amount)
             self.assertEqual(sum(w.sold()), units)
-            self.assertEqual(w.call(self.image.base + 0x1473C0, w.city, prices, 3, 2), 128 + units * 10)
+            v, b, r = w.sold()
+            self.assertEqual(w.call(self.image.base + 0x1473C0, w.city, prices, 3, 2), 128 + v*10 + b*15 + r*20)
             self.assertEqual(w.sold(), (0, 0, 0))
+
+    def tavern_stream(self):
+        record = C.create_string_buffer(10)
+
+        def copy(dst, src, count):
+            if count == 10:
+                C.memmove(dst, src, count)
+            return int(count == 10)
+
+        stream = self.world.object(16, {
+            0: lambda _, src, count, unused: copy(record, src, count),
+            8: lambda _, dst, count, unused: copy(dst, record, count)})
+        return record, stream
 
     def test_ten_byte_save_load_preserves_all_stocks_rounding_activity_and_rotation(self):
         w = self.world
@@ -292,16 +324,7 @@ class TavernNativeTests(unittest.TestCase):
             self.assertEqual(w.sale(tier, count), count)
         _write(w.pub, 0x17, 2, "B")
         saved = bytes(w.pub)
-        record = C.create_string_buffer(10)
-
-        def copy(dst, src, count):
-            if count == 10:
-                C.memmove(dst, src, count)
-            return int(count == 10)
-
-        stream = w.object(16, {
-            0: lambda _, src, count, unused: copy(record, src, count),
-            8: lambda _, dst, count, unused: copy(dst, record, count)})
+        record, stream = self.tavern_stream()
         self.assertEqual(w.virtual(0x108, stream), 1)
         self.assertEqual(bytes(record), struct.pack("<5H", 0xa000 | (2 << 9) | 4 | 2 << 3 | 3 << 6, *w.local(), 9))
         C.memset(C.addressof(w.pub) + 0x28, 0, 8)
@@ -320,6 +343,93 @@ class TavernNativeTests(unittest.TestCase):
         w.virtual(0x100, stream, 0, 10, 0)
         self.assertEqual(w.local(), (5120, 5120, 5120))
 
+    def test_existing_taverns_keep_stock_and_only_large_can_save_above_twenty(self):
+        w = self.world
+        record, stream = self.tavern_stream()
+        for definition, tonnes in ((1335, 20), (1336, 30), (2957, 20)):
+            with self.subTest(definition=definition):
+                _write(w.definition, 8, definition)
+                # dev.7.4 saved only the goods already delivered. An upgrade
+                # must never fill the extra space with unpaid goods.
+                prior = struct.pack("<5H", 0xa000 | (2 << 9) | 3, 5120, 333, 444, 7)
+                record.raw = prior
+                self.assertEqual(w.virtual(0x100, stream, 0, 10, 0), 1)
+                self.assertEqual(w.local(), (5120, 333, 444))
+                self.assertEqual(w.virtual(0x108, stream), 1)
+                self.assertEqual(record.raw, prior)
+                struct.pack_into("<3H", record, 2, 7680, 5601, 7453)
+                self.assertEqual(w.virtual(0x100, stream, 0, 10, 0), 1)
+                expected = tuple(min(tonnes * 256, n) for n in (7680, 5601, 7453))
+                self.assertEqual(w.local(), expected)
+                self.assertEqual(w.virtual(0x108, stream), 1)
+                self.assertEqual(record.raw, prior[:2] + struct.pack("<3H", *expected) + prior[-2:])
+
+    @unittest.skipUnless(os.environ.get("ANNO_TEST_TAVERN_SAVES"), "Optional read-only three-drink saves.")
+    def test_existing_three_drink_save_entries_round_trip_byte_exactly(self):
+        # Native ENTRY has a six-byte name, a word length, two coordinates
+        # and a building-specific payload. Replay tagged Tavern records only.
+        w = self.world
+        record, stream = self.tavern_stream()
+        tested = 0
+        for path in Path(os.environ["ANNO_TEST_TAVERN_SAVES"]).rglob("*.sav"):
+            with path.open("rb") as file:
+                if b"\x36\0BEER\0\x37\0RUM\0" not in file.read(2048):
+                    continue
+                body = file.read()
+            for block in body.split(b"ENTRY\0\x0e\0")[1:]:
+                original = block[4:14]
+                if int.from_bytes(original[:2], "little") & 0xf800 != 0xa000:
+                    continue
+                # ENTRY holds coordinates and stock, not the building ID.
+                # Only a Large Tavern can own a record above 20 tonnes.
+                amounts = struct.unpack_from("<3H", original, 2)
+                self.assertLessEqual(max(amounts), 30 * 256)
+                definitions = (1336,) if max(amounts) > 20 * 256 else (1335, 1336, 2957)
+                for definition in definitions:
+                    _write(w.definition, 8, definition)
+                    record.raw = original
+                    self.assertEqual(w.virtual(0x100, stream, 0, 10, 0), 1)
+                    self.assertEqual(w.local(), amounts)
+                    record.raw = bytes(10)
+                    self.assertEqual(w.virtual(0x108, stream), 1)
+                    self.assertEqual(record.raw, original)
+                tested += 1
+        self.assertGreater(tested, 0)
+
+    def test_mixed_taverns_credit_actual_drinks_sold_at_each_price_once(self):
+        prices = C.create_string_buffer(26 * 96)
+        credit = self.image.base + 0x1473C0
+        for legacy, climate_bonus, level_bonus in ((True, 5, 10), (False, 0, 0), (False, 5, 5)):
+            with self.subTest(legacy=legacy, climate=climate_bonus, level=level_bonus):
+                for good, rate in ((VODKA, 50), (BEER, 55), (RUM, 60)):
+                    _write(prices, good * 26 + 4 + 2 * 3, (50 if legacy else rate) + climate_bonus)
+                    _write(prices, good * 26 + 18 + 2 * 2, level_bonus)
+                small, large, pirate, other = (NativeWorld(self.image.base) for _ in range(4))
+                for w, definition in ((small, 1335), (large, 1336), (pirate, 2957), (other, 1335)):
+                    _write(w.definition, 8, definition)
+                    if w is not other:
+                        _write(w.pub, 0x18, C.addressof(small.city), "Q")
+                    w.supply(256, 512, 512)
+                    self.assertEqual(w.sale(3, 1280), 1280)
+                    self.assertEqual(w.local(), (0, 0, 0))
+                self.assertEqual(small.sold(), (768, 1536, 1536))
+                normal = (50 + 2 * 55 + 2 * 60 + 5 * (climate_bonus + level_bonus)) * 256
+                self.assertEqual(other.call(credit, other.city, prices, 3, 2), 128 + normal)
+                self.assertEqual(small.call(credit, small.city, prices, 3, 2), 128 + 3 * normal + 5 * 1280)
+                self.assertEqual(small.call(credit, small.city, prices, 3, 2), 128)
+                self.assertEqual(small.sold(), (0, 0, 0))
+
+    def test_no_premium_for_missing_portions_of_large_tavern_service(self):
+        w = self.world
+        _write(w.definition, 8, 1336)
+        w.supply(20, 40, 0)
+        self.assertEqual(w.sale(3, 100), 100)
+        self.assertEqual(w.sold(), (20, 40, 0))
+        prices = C.create_string_buffer(26 * 96)
+        _write(prices, VODKA * 26 + 4, 50)
+        self.assertEqual(w.call(self.image.base + 0x1473C0, w.city, prices, 0, 0),
+                         128 + 20 * 55 + 40 * 60)
+
     def test_city_income_counts_pending_drinks_exactly_once(self):
         w = self.world
         w.supply(600, 800, 700)
@@ -332,7 +442,8 @@ class TavernNativeTests(unittest.TestCase):
                 _write(w.city, 0x47C + good * 12, 3)
             _write(prices, good * 26 + 4 + 2 * 3, 40 + good)
             _write(prices, good * 26 + 18 + 2 * 2, 5)
-            expected += w.ledger(good)[1] * (45 + good)
+            price = {BEER: 45 + VODKA + 5, RUM: 45 + VODKA + 10}.get(good, 45 + good)
+            expected += w.ledger(good)[1] * price
         credit = self.image.base + 0x1473C0
         self.assertEqual(w.call(credit, w.city, prices, 3, 2), expected)
         self.assertEqual(w.call(credit, w.city, prices, 3, 2), 128)

@@ -79,17 +79,17 @@ def _drink_host(images, compiler, *, culture_buildings, city_statistics_guard):
 
 
 def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_statistics_guard=False,
-            culture_buildings=False, drink_welt=None):
+            culture_buildings=False, drink_welt=None, drink_version=None):
     stock._bug_fix_manifest(bug_fixes_enabled)
     if type(city_statistics_guard) is not bool or (city_statistics_guard and not bug_fixes_enabled):
         raise common.PackageError('City statistics protection requires the selected Bug Fixes option.')
     alcohol = drink_welt is not None
     combined._policy(city_statistics_guard=city_statistics_guard, public=True,
-                     culture_buildings=culture_buildings, alcohol=alcohol)
+                     culture_buildings=culture_buildings, alcohol=alcohol, drink_version=drink_version)
     host = native.expected_native_hashes(city_statistics_guard=True) if city_statistics_guard else native.HOST_SHA256
     runtime_pin = native.runtime_hash(city_statistics_guard, culture_buildings=culture_buildings,
-                                      public=True, alcohol=alcohol)
-    engine_pin = native.engine_plan_hash(city_statistics_guard, alcohol=alcohol)
+                                      public=True, alcohol=alcohol, version=drink_version)
+    engine_pin = native.engine_plan_hash(city_statistics_guard, alcohol=alcohol, version=drink_version)
     originals, source_proof = _originals(source)
     # Reconstruct the complete native host even during validation. This proves
     # the Food outputs belong to the reviewed coherent source, independently of
@@ -124,7 +124,8 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
                   'WorldSettingsAI/CompLogicClassic.dll':'native/CompLogicClassic.food06.dll', **introduced}
     files.update({'world/'+name:value for name,value in payloads.items()})
     engine_name = 'world/developer/huge_world/runtime_engine_edits.json'
-    files[engine_name] = (native.derive_engine_plan(drink_welt, files[engine_name], alcohol=True) if alcohol
+    files[engine_name] = (native.derive_engine_plan(drink_welt, files[engine_name], alcohol=True,
+                                                   version=drink_version) if alcohol
                           else native.derive_engine_plan(welt, files[engine_name]))
     common._require_sha(files[engine_name], engine_pin, 'public combined engine plan')
     spec = dict(profile=PROFILE, version=WORLD_VERSION, food_version=VERSION, status='BETA',
@@ -146,7 +147,8 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
         spec['native_sha256'] = {**host, **{name: spec['culture_files'][name]['after_sha256']
                                        for name in ('View.dll', 'AnnoGame.dll')}}
     if alcohol:
-        combined._bind_drinks(files, spec, source, drink_welt, city_statistics_guard=city_statistics_guard)
+        combined._bind_drinks(files, spec, source, drink_welt, city_statistics_guard=city_statistics_guard,
+                              drink_version=drink_version)
     files['world/world_patch.json'] = common._encoded(spec)
     files['launcher/launcher_config.json'] = common._encoded(dict(
         version='1.0.0', profile=PROFILE, food_version=VERSION, food_enabled=True,
