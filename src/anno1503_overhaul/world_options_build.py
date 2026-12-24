@@ -24,14 +24,15 @@ from .world_options_visibility_calls import CALLS, DISPLAY_SHA256, verify_visibi
 from .world_options_visibility_hooks import IMPORT_HOOKS, verify_import_visibility_preimages
 from .world_options_disasters import DISASTER_CALLS, verify_disaster_preimages
 from .world_scene_routes import ROUTE_UNIT, stage_endless_routes
+from .world_mineral_visibility import stage_terra_minerals
 
 
 PINNED_RUNTIMES = {
     'world-only': '9a55e5bd6450bee84043f3dfe977defbc40fda10fd7ef9bae7422a964d08f362',
     'food-world': 'a73a048002265774a1007a621822e230981819f19c391c646857ea23739291b8',
 }
-PUBLIC_WORLD_RUNTIME_SHA256 = '62a68cef6fc7d7a96b9ca8c50f92bc8f1d96abce5034dcaaf066e89e10cae8e6'
-CULTURE_WORLD_RUNTIME_SHA256 = '6508962beaf826008b22ae833b324336c2be1f1b7abc5c526702560d55d6b537'
+PUBLIC_WORLD_RUNTIME_SHA256 = '818bd00cd22acebf17cfcd414c5129aade4b32481d79449487b99ef388f32bc4'
+CULTURE_WORLD_RUNTIME_SHA256 = '6c8cd3ba528ea36239f5f22b66b539d56ea3f58ce213dcb08f603aa4379cc09d'
 PINNED_GENERATOR = 'ws6-eb699b0c8b3d23da9c9d3e197e8ad0e2b961562bc51e83d0ef3ad8b03a567a1c'
 REQUIRED_EXPORTS = old.REQUIRED_EXPORTS | {'WorldSettingsSettingsSize', 'WorldSettingsBuildPlan',
     'WorldSettingsPlanCount', 'WorldSettingsPlanIsland', 'WorldSettingsStartingIslandEligible',
@@ -405,6 +406,8 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
         # Leave historical and dedicated multiplayer preview builds unchanged.
         if (unified or not _multiplayer_preview) and ROUTE_UNIT in UNITS:
             stage_endless_routes(files)
+            if profile == 'world-only' and not _multiplayer_preview:
+                stage_terra_minerals(files)
     # Three-drink inputs already include both Culture images when selected.
     # Their native imports and hook sites were verified on those final bytes.
     if _culture_buildings and not _alcohol:
