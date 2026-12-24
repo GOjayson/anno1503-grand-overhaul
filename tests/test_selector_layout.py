@@ -145,6 +145,32 @@ class SelectorLayout(unittest.TestCase):
                                          installer.FOOD06_VERSION if enabled else None)
                         api.reset_mock()
 
+    def test_help_option_is_independent_and_reports_page_count(self):
+        def result(source, target, profile, **options):
+            return dict(profile=profile, copy_root=str(target), package_root='prepared',
+                        creates_copy=False, help_pages=10)
+
+        with (self.setup_window(800, 520, 2) as (root, buttons, canvas, summary),
+              patch.object(installer, 'check_install', side_effect=result) as check):
+            option = next(w for w in descendants(canvas)
+                          if w.winfo_class() == 'TCheckbutton' and w.cget('text') == 'In-game help')
+            self.assertFalse(option.instate(['selected']))
+            option.event_generate('<FocusIn>')
+            root.update()
+            self.assert_visible(option, canvas)
+            option.invoke()
+            buttons[ACTIONS[0]].invoke()
+            deadline = time.monotonic() + 3
+            while buttons[ACTIONS[0]].instate(['disabled']) and time.monotonic() < deadline:
+                root.update()
+                time.sleep(0.01)
+            flags = check.call_args.args[2]['features']
+            self.assertEqual({name for name, value in flags.items() if value}, {'world_settings', 'ingame_help'})
+            self.assertIn('10 files', summary.get('1.0', 'end'))
+            self.assertFalse(buttons[ACTIONS[1]].instate(['disabled']))
+            option.invoke()
+            self.assertTrue(buttons[ACTIONS[1]].instate(['disabled']))
+
     def test_long_error_scrolls_independently_of_the_actions(self):
         message = 'Unexpected objective markup\n' + 'Long file path ' * 60
         with (self.setup_window(800, 520, 2) as (root, buttons, _, summary),

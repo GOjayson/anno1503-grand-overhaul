@@ -16,8 +16,8 @@ Edition. Sign in through Ubisoft Connect as usual.
    after choosing **Restore original game** in its existing Setup. Keep a
    compatible copy for older saves.
 3. Choose one or more features. Only **World Settings** starts checked.
-   You can enable all five together. For multiplayer, use the same build
-   and feature choices on each PC.
+   You can enable all five gameplay features together and add **In-game help**.
+   For multiplayer, use the same build and gameplay features on each PC.
 4. Click **Check installation** and review the detected languages, destination,
    selected features and copy size. Click **Install selected features**.
 5. After installation, click **Start Anno**. If you enabled World Settings,
@@ -78,7 +78,7 @@ feature choices after checking for personal details. Keep game files private.
 
 ## Choose your features
 
-Each of the five features is optional. Choose **World Settings** and
+Each feature is optional. Choose **World Settings** and
 **Local-host multiplayer** together to use one editor and one game launch
 for both single-player and multiplayer. Return to Anno's main menu to
 switch modes. The two modes keep separate saves.
@@ -91,12 +91,48 @@ switch modes. The two modes keep separate saves.
 | Tiered diets and the household Food bar | **Food overhaul**. Start a **new endless world**. Leave Food unchecked for the original economy. |
 | Themed homes and decorations | **Culture Buildings**. Open **Ornaments → Cultural Buildings** in the game. Keep a compatible installation for these saves. |
 | Quest and sound corrections | **Bug Fixes**. With Food 0.6 this also includes the city statistics fix. |
+| Help that matches your installation | **In-game help** with any of the features above. |
 
 Food 0.6, Culture Buildings and Bug Fixes can each be installed alone or
 combined with the other choices. Both Windows Setup and the source installer
 automatically use the latest supported Food version, currently 0.6, whenever
 **Food overhaul** is selected. This also applies when you load a saved
 feature profile. Keep older saves with their matching installation.
+
+### In-game help
+
+In builds with the **In-game help** checkbox, select it alongside the
+features you want to play. **Check installation** shows how many help files
+will change. In Anno, press **F1** and double-click **Grand Overhaul** in
+the index. The same links appear at the top of the Active Help article.
+Select a red link to read a topic and use the back arrow to return.
+
+- **Food** adds entries for the five foods and three drinks. Look up **Tavern
+  prices** for capacity and earnings by drink, or **Tavern service** for what
+  each household needs. The shortage tips link to the new production chains.
+- **Culture Buildings** adds **House variations** and **Cultural house upgrades**.
+  Check which homes need a 4×4 plot, how cultural chapels work, or look up
+  **Ice fishing hole** and **Ice fishers' twin huts** by their menu names.
+  With Food enabled, the Tavern page also explains the functional Pirate Tavern.
+- **World Settings** adds **Terra Incognita** and visibility guidance. With
+  multiplayer, the host and guest get instructions for joining a custom map.
+- The [Navy development builds](NAVY_OVERHAUL.md#optional-in-game-help) have
+  their own Help option for captains, combat and exploration.
+
+Setup generates help in **Dutch, English, French, German, Italian and Spanish**.
+It updates every language pack it detects in the original game folder in one
+installation. You can use the same profile for any combination of languages.
+It checks the original files and backs them up with the other selected edits.
+Restore the copy before changing your selection, or choose a new copy folder.
+Leaving the box clear keeps the original help. Older profiles leave it clear.
+Language and help choices are local to each player.
+
+Source users can add `--ingame-help` to `check-install` and `install`, or set
+`ingame_help` in the profile. The automated checks use synthetic articles for
+all six languages. Local checks also used Dutch retail files and the German
+files whose fingerprints matched the game's fallback articles.
+
+### Food and drinks
 
 In v0.12.0-beta.1, selecting **Food overhaul** automatically
 includes [Vodka, Beer and Rum](FOOD_OVERHAUL.md#tavern-drinks). There is no

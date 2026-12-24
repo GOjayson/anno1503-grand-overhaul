@@ -225,7 +225,7 @@ def _specification(assets):
     return (json.dumps(spec, sort_keys=True, indent=2) + '\n').encode()
 
 
-def build(stock, destination, compiler=navy.COMPILER):
+def build(stock, destination, compiler=navy.COMPILER, *, ingame_help=False):
     """Only a successful pinned, offline compile may create a fresh game clone."""
     stock = checked_path(stock)
     if os.path.lexists(destination):
@@ -244,6 +244,8 @@ def build(stock, destination, compiler=navy.COMPILER):
         files.update({'WorldSettingsAI/' + name: data for name, data in ai.items()})
         files.update({name.removeprefix('assets/'): data for name, data in assets.items()})
         _write(folder, files)
+        if ingame_help:
+            navy._stage_help(folder)
         update_copy_marker(folder, phase='installed')
         return verify(folder)
     except BaseException:

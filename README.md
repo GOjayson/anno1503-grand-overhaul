@@ -9,13 +9,13 @@
 ## Install the Windows beta
 
 > [!IMPORTANT]
-> Since **v0.11.0-beta.2**, all five features support **Dutch, English, French, German, Italian and Spanish** game files. You can have several [language packs](docs/INSTALLER.md#language-packs) installed at once. Each player needs a licensed 64-bit copy of Anno 1503 History Edition and a Ubisoft Connect session.
+> Setup supports **Dutch, English, French, German, Italian and Spanish** game files. You can have several [language packs](docs/INSTALLER.md#language-packs) installed at once. Each player needs a licensed 64-bit copy of Anno 1503 History Edition and a Ubisoft Connect session.
 >
 > **Upgrading to v0.12.0-beta.1 with Food?** Use a fresh modded copy and start a new endless world. Keep your previous copy for older saves, including worlds made with the single Alcohol good in Food 0.6.
 
 1. Find the newest Windows beta on [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases). Under **Assets**, download **Anno1503GrandOverhaul-Beta.zip** and the matching **.zip.sha256** if you want to verify it. Extract the entire ZIP outside the game folder.
 2. Close Anno and open **Anno1503OverhaulSetup.exe**. Confirm the **Original game folder** and choose a separate **Modded copy folder**.
-3. Choose your features. **World Settings** starts checked. You can enable all five together. For multiplayer, use the same release and features on each PC. Game languages can differ.
+3. Choose your features. **World Settings** starts checked. In builds with **In-game help**, check it to update Anno’s help pages for your selection. For multiplayer, use the same release and gameplay features on each PC. Game languages can differ.
 4. Click **Check installation**, review the detected languages and destination, then click **Install selected features**.
 5. Click **Start Anno**. With World Settings and Local-host multiplayer installed, you can switch modes at the main menu without restarting.
 
@@ -26,6 +26,7 @@
 | [Local-host multiplayer](docs/MULTIPLAYER.md) | Open **Multiplayer → Custom**. Choose **LAN Server** on one computer and **LAN Client** on the other. |
 | [Food overhaul](docs/FOOD_OVERHAUL.md) | Setup installs the latest supported Food version (currently 0.6). Start a new world. A house's Food bar shows how much of its diet has been delivered. |
 | [Bug Fixes](docs/BUGFIX_RESEARCH.md) | Enable the quest and sound corrections. With Food 0.6 this also corrects repeating population announcements. |
+| [In-game help](docs/INSTALLER.md#in-game-help) | Open Help in Anno and look up **Grand Overhaul** to browse the features installed on this copy. |
 
 **Choose a fresh modded copy folder if you add or remove a language pack.** Keeping the previous copy also lets you play older saves with their original features. Food 0.6 cannot migrate vanilla or Food 0.5 saves. Keep worlds containing cultural buildings with a compatible installation.
 

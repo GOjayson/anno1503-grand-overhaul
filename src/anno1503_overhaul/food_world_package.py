@@ -19,6 +19,7 @@ from .world_options import VERSION as WORLD_VERSION, generator_id, SETTINGS_SIZE
 
 
 DRINK_WELT = 'world/native/AnnoWelt.drinks.dll'
+_PREVIOUS_DRINK_BACKEND = '6dc0a249d4e5503da4da80e91221bc44107f56af368742fd705a330da423df7b'
 
 
 def _policy(*, city_statistics_guard=False, public=False, culture_buildings=False, alcohol=False,
@@ -44,6 +45,16 @@ def _drink_inputs(root, manifest):
     if version not in (VERSION, PREVIOUS_VERSION):
         raise common.PackageError('The combined three-drink version differs from this release.')
     return {'drink_welt': common._read(root, DRINK_WELT), 'drink_version': version}
+
+
+def _retain_drink_backend(root, files, manifest):
+    """The shipped dev.7.4 backend predates optional in-game Help bindings."""
+    from .alcohol import PREVIOUS_VERSION
+    name = 'world/world_mod.py'
+    if (manifest.get('alcohol_version') == PREVIOUS_VERSION and not manifest.get('ingame_help')
+            and isinstance(manifest.get('files'), dict) and manifest['files'].get(name) == _PREVIOUS_DRINK_BACKEND):
+        files[name] = common._require_sha(common._read(root, name), _PREVIOUS_DRINK_BACKEND,
+                                          'previous three-drink World backend')
 
 
 def _bind_drinks(files, spec, source, drink_welt, *, city_statistics_guard, drink_version=None):
@@ -184,7 +195,7 @@ def _bug_fix_support():
 
 
 def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, bug_fixes_enabled=False,
-            city_statistics_guard=False, drink_welt=None, drink_version=None):
+            city_statistics_guard=False, drink_welt=None, ingame_help=False, drink_version=None):
     if (type(bug_fixes_enabled) is not bool or type(city_statistics_guard) is not bool
             or city_statistics_guard and not bug_fixes_enabled):
         raise common.PackageError('Choose an explicit Bug Fixes selection for this combined package.')
@@ -249,6 +260,7 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
     if alcohol:
         _bind_drinks(files, spec, source, drink_welt, city_statistics_guard=city_statistics_guard,
                      drink_version=drink_version)
+    stock._bind_help(files, spec, source, ingame_help)
     files['world/world_patch.json'] = common._encoded(spec)
     config = dict(version='1.0.0', profile=PROFILE, food_version=VERSION, food_enabled=True,
                   package_relative='../world', package_spec_sha256=common._sha(files['world/world_patch.json']),
@@ -271,7 +283,7 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
 
 
 def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_guard=False,
-              public=False, culture_buildings=False):
+              public=False, culture_buildings=False, ingame_help=False):
     alcohol = DRINK_WELT in files
     drink_version = (common._json(files['world/world_patch.json'], 'Food World specification')['alcohol_version']
                      if alcohol else None)
@@ -292,7 +304,7 @@ def _manifest(source, copy, files, *, bug_fixes_enabled=False, city_statistics_g
                 world_settings_supported=True, new_world_required=True, old_save_migration_supported=False,
                 frozen_world_spec_sha256=common.FROZEN_WORLD_SPEC_SHA256,
                 files={name: common._sha(value) for name, value in sorted(files.items())},
-                actual_game_test_performed=False)
+                actual_game_test_performed=False, **stock._help_manifest(ingame_help))
     if bug_fixes_enabled:
         result['bug_fixes_enabled'] = True
     if city_statistics_guard:
@@ -317,12 +329,13 @@ def validate_food_world_package(path, source_game=None):
     city_statistics_guard = manifest.get('city_statistics_guard', False)
     if type(bug_fixes_enabled) is not bool:
         raise common.PackageError('The combined package has no explicit Bug Fixes selection.')
+    selection = dict(bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=city_statistics_guard,
+                     ingame_help=manifest.get('ingame_help', False))
     files = _recipe(raw, corpus, common._read(root, 'world/native/AnnoWorldSettings.dll'),
                     common._read(root, food.VIEW_PAYLOAD), common._read(root, food.WELT_PAYLOAD), str(source), str(copy),
-                    bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=city_statistics_guard,
-                    **_drink_inputs(root, manifest))
-    expected = _manifest(str(source), str(copy), files, bug_fixes_enabled=bug_fixes_enabled,
-                         city_statistics_guard=city_statistics_guard)
+                    **selection, **_drink_inputs(root, manifest))
+    _retain_drink_backend(root, files, manifest)
+    expected = _manifest(str(source), str(copy), files, **selection)
     if common._encoded(manifest) != common._encoded(expected):
         raise common.PackageError('The combined Food06 manifest differs from its reviewed recipe.')
     for name, value in files.items():
@@ -348,10 +361,11 @@ def validate_food_world_package(path, source_game=None):
 
 
 def prepare_food_world_package(baselines_dir, output_dir, source_game, copy_game, *, runtime_path=None, compiler_path=None,
-                               bug_fixes_enabled=False, alcohol=False):
+                               bug_fixes_enabled=False, alcohol=False, ingame_help=False):
     """Prepare a new combined package; never write to either game directory."""
     if type(bug_fixes_enabled) is not bool:
         raise common.PackageError('Choose an explicit Bug Fixes selection for this combined package.')
+    stock._help_manifest(ingame_help)
     _policy(city_statistics_guard=bug_fixes_enabled, alcohol=alcohol)
     baselines = common._checked_path(Path(baselines_dir) if baselines_dir is not None else common.ROOT / '.local/baselines')
     source, copy = stock._paths(str(common._checked_path(Path(source_game))),
@@ -382,9 +396,9 @@ def prepare_food_world_package(baselines_dir, output_dir, source_game, copy_game
     raw = common._read(baselines / 'world_settings', 'world_patch.json')
     frozen, _ = common._world_spec(raw, str(source), str(copy))
     corpus = {name: common._read(baselines / 'world_settings', common._name(name)) for name in frozen['payloads']}
+    selection = dict(bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=bug_fixes_enabled,
+                     ingame_help=ingame_help)
     files = _recipe(raw, corpus, runtime, view, welt, str(source), str(copy), baselines,
-                    bug_fixes_enabled=bug_fixes_enabled, city_statistics_guard=bug_fixes_enabled, drink_welt=drink_welt)
-    files['manifest.json'] = common._encoded(_manifest(str(source), str(copy), files,
-                                                     bug_fixes_enabled=bug_fixes_enabled,
-                                                     city_statistics_guard=bug_fixes_enabled))
+                    drink_welt=drink_welt, **selection)
+    files['manifest.json'] = common._encoded(_manifest(str(source), str(copy), files, **selection))
     return common._publish(files, output, source)

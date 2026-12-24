@@ -28,6 +28,7 @@ FINAL_STATE = policy.PROFILE
 MARKER = '.anno1503-worldsettings-test-copy.json'
 MANAGED = '.anno1503-grand-overhaul-copy.json'
 INSTALL_RECORD = '.anno1503-grand-overhaul-install.json'
+HELP_SELECTION, HELP_FILES = {'ingame_help': False}, {}
 
 
 def sha(data):
@@ -206,6 +207,8 @@ def build_edits(root, spec, progress=print):
     record = tx.read_manifest(root)
     installed = record is not None and record['status'] == 'installed'
     bug_fixes = _bug_fix_files(root, spec, installed=installed)
+    if spec.get('help_files', {}) != HELP_FILES:
+        raise ValueError('The combined in-game Help recipe differs.')
     if ({name.casefold() for name in bug_fixes}
             & {name.casefold() for name in set(food_policy) | set(outputs)}):
         raise ValueError('Combined Bug Fixes overlaps another selected feature.')
@@ -214,13 +217,19 @@ def build_edits(root, spec, progress=print):
         record_path = tx._path(root, INSTALL_RECORD, target=False)
         installation = _json(record_path) if record_path.is_file() else {}
         selected = installation.get('profile', {}).get('features', {})
+        if (any(selected.get(name, False) is not value for name, value in HELP_SELECTION.items())
+                or HELP_FILES and (installation.get('schema') != 1 or installation.get('status') != 'installed'
+                                   or installation.get('help_pages') != len(HELP_FILES)
+                                   or installation.get('copy_root') != str(root)
+                                   or installation.get('source_root') != spec['input_source_root'])):
+            raise ValueError('The combined in-game Help installation binding differs.')
         if (record['source_state'] != 'vanilla'
                 or len(entries) != len(record['edits'])
-                or set(entries) != set(food_policy) | set(outputs) | set(bug_fixes) | set(culture)
+                or set(entries) != set(food_policy) | set(outputs) | set(bug_fixes) | set(culture) | set(HELP_FILES)
                 or (selected.get('culture_buildings') is True) != bool(culture)):
             raise ValueError('The combined restoration journal differs.')
         backup = tx._path(root, tx.BACKUP, target=False)
-        for name, expected in {**food_policy, **bug_fixes, **culture}.items():
+        for name, expected in {**food_policy, **bug_fixes, **culture, **HELP_FILES}.items():
             entry = entries[name]
             if (entry.get('existed') is not True
                     or any(entry.get(key) != value for key, value in expected.items())):
@@ -243,9 +252,9 @@ def build_edits(root, spec, progress=print):
         return FINAL_STATE, []
     if record and record['status'] not in {'restored', 'rolled_back'}:
         raise ValueError('Restore the interrupted combined installation first.')
-    for name, expected in bug_fixes.items():
+    for name, expected in {**bug_fixes, **HELP_FILES}.items():
         if _file_state(root, name) != (expected['before_size'], expected['before_sha256']):
-            raise ValueError('The combined Bug Fixes requires its exact original file: ' + name)
+            raise ValueError('The combined installation requires its exact original file: ' + name)
     for name, expected in food_policy.items():
         if _file_state(root, name) != (expected['before_size'], expected['before_sha256']):
             raise ValueError('The combined profile requires its exact original file: ' + name)

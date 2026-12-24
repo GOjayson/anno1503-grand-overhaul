@@ -117,6 +117,29 @@ def resolve_copy(spec, root, package=None):
         if (Path(root) / "Sample.dat").read_bytes() != b"original fixture":
             raise vanilla.VanillaError("Fixture not restored")
 
+    def test_opt_in_help_shares_food_transaction_and_switches_off_after_restore(self):
+        from test_ingame_help import stock_fixture
+        selected = profile()
+        selected["features"]["ingame_help"] = True
+        index = "Languages/Nl/Help/Index.htm"
+        with stock_fixture(self.source, ("Nl",)):
+            before = (self.source / index).read_bytes()
+            plan = installer.check_install(self.source, self.copy, selected)
+            self.assertFalse(self.copy.exists())
+            self.assertIn(index, plan["help_files"])
+            record = installer.install(self.source, self.copy, selected, package=self.prepared)
+            self.assertEqual(record["help_pages"], len(plan["help_files"]))
+            self.assertEqual(record["changed_files"], record["help_pages"] + 1)
+            self.assertEqual({edit.name for edit in self.drinks.call_args.args[2]}, {"Sample.dat"})
+            self.assertIn(b"Grand Overhaul", (self.copy / index).read_bytes())
+            self.assertIn(b"Wodka", (self.copy / index).read_bytes())
+            self.assertEqual((self.source / index).read_bytes(), before)
+            installer.restore(self.copy)
+            self.assertEqual((self.copy / index).read_bytes(), before)
+            record = installer.install(self.source, self.copy, profile(), package=self.prepared)
+            self.assertNotIn("help_pages", record)
+            self.assertEqual((self.copy / index).read_bytes(), before)
+
     def test_explicit_food06_prepares_only_its_separate_recipe(self):
         result = installer.check_install(self.source, self.copy, profile(), food_version=installer.FOOD06_VERSION)
         self.constructor06.assert_called_once()

@@ -70,6 +70,39 @@ def _bug_fix_manifest(enabled):
     return {'bug_fixes_enabled': True} if enabled else {}
 
 
+def _help_manifest(enabled):
+    if type(enabled) is not bool:
+        raise common.PackageError('Choose an explicit in-game Help selection for World Settings.')
+    return {'ingame_help': True} if enabled else {}
+
+
+def _bind_help(files, spec, source, enabled):
+    """Rebuild the page policy from the actual standalone World recipe."""
+    if not _help_manifest(enabled):
+        return
+    if spec['food_enabled'] and 'alcohol_version' not in spec:
+        raise common.PackageError('In-game Help requires the current Food release with Vodka, Beer and Rum.')
+    from .ingame_help import file_policy
+
+    flags = dict(world_settings=True, food_overhaul=spec['food_enabled'], lan_multiplayer=False,
+                 bug_fixes='bug_fixes' in spec, culture_buildings='culture_files' in spec, ingame_help=True)
+    try:
+        pages = dict(sorted(file_policy(Path(source), flags).items()))
+    except ValueError as exc:
+        raise common.PackageError('Cannot prepare in-game Help: ' + str(exc)) from exc
+    occupied = {*spec['introduced_files'], *spec.get('food_files', {}), *spec.get('culture_files', {})}
+    occupied.update(entry['path'] for entry in spec.get('bug_fixes', {}).get('files', ()))
+    names = {name.casefold() for name in pages}
+    if not pages or len(names) != len(pages) or names.intersection(name.casefold() for name in occupied):
+        raise common.PackageError('The in-game Help inventory is empty, duplicated or overlaps another feature.')
+    spec['help_files'] = pages
+    # The isolated launch helper cannot import installer modules. Seal the
+    # same selection and fingerprints into its independently verified source.
+    name = 'world/world_mod.py'
+    files[name] = common._replace(files[name], b"HELP_SELECTION, HELP_FILES = {'ingame_help': False}, {}",
+                                  b'HELP_SELECTION, HELP_FILES = ' + ascii((flags, pages)).encode('ascii'), name)
+
+
 def _preflight_source() -> bytes:
     return b'''"""Exact stock-host World-only activation preflight."""
 from pathlib import Path

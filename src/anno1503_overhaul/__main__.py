@@ -34,6 +34,7 @@ def main(argv=None):
         options.add_argument('--world-only',action='store_true')
         options.add_argument('--bug-fixes-only',action='store_true',help='Install only Bug Fixes for the installed supported languages')
         setup.add_argument('--bug-fixes',action='store_true',help='Add Bug Fixes to the selected features')
+        setup.add_argument('--ingame-help',action='store_true',help='Update help for the selected features')
         setup.add_argument('--baselines',type=Path)
         setup.add_argument('--package',type=Path)
     for action in ('restore','status','launch'):
@@ -48,7 +49,7 @@ def main(argv=None):
             gui();return 0
         if args.command=='features':
             result=dict(features=[f.to_dict()for f in default_catalog().features],
-                        scope='Choose Food, World Settings, Bug Fixes, Culture Buildings and Multiplayer on managed game copies.')
+                        scope='Choose Food, World Settings, Bug Fixes, Culture Buildings, Multiplayer and in-game help on managed game copies.')
         elif args.command=='lan':
             result=lan_preflight.run_command(args)
         elif args.command=='new-profile':
@@ -73,6 +74,8 @@ def main(argv=None):
                     profile['features'].update(food_overhaul=False, world_settings=False, bug_fixes=True)
                 elif args.bug_fixes:
                     profile['features']['bug_fixes']=True
+                if args.ingame_help:
+                    profile['features']['ingame_help']=True
                 selection = {}
                 if profile['features']['food_overhaul']:
                     selection['food_version'] = installer.FOOD06_VERSION

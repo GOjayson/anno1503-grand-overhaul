@@ -33,8 +33,11 @@ def _runtime_path(food):
     return ROOT / '.local/runtime-profiles' / ('options-' + profile + '-' + digest[:16]) / 'AnnoWorldSettings.dll'
 
 
-def _recipe(raw, corpus, native, runtime, source, copy, food, baselines=None, *, bug_fixes_enabled=False):
+def _recipe(raw, corpus, native, runtime, source, copy, food, baselines=None, *, bug_fixes_enabled=False,
+            ingame_help=False):
     stock._bug_fix_manifest(bug_fixes_enabled)
+    if food and ingame_help:
+        raise common.PackageError('Preserved Food 0.5 does not support in-game Help. Choose the current Food release.')
     if food and bug_fixes_enabled:
         raise common.PackageError('Preserved Food 0.5 + World Settings does not support Bug Fixes. Choose Food 0.6 or leave Food unchecked.')
     profile, runtime_sha = _policy(food)
@@ -75,6 +78,7 @@ def _recipe(raw, corpus, native, runtime, source, copy, food, baselines=None, *,
         spec['payloads'][payload] = common._sha(value)
     spec['world_options'] = dict(version=VERSION, generator_id=generator_id(), settings_size=SETTINGS_SIZE,
                                  preview_size=PREVIEW_SIZE, food_enabled=food)
+    stock._bind_help(files, spec, source, ingame_help)
     files['world/world_patch.json'] = common._encoded(spec)
     files['world/activation/preview_snapshot.py'] = common._read(ROOT, 'src/anno1503_overhaul/world_options_snapshot.py')
     config = common._json(files['launcher/launcher_config.json'], 'launcher configuration')
@@ -84,7 +88,7 @@ def _recipe(raw, corpus, native, runtime, source, copy, food, baselines=None, *,
     return files, engine_sha
 
 
-def _manifest(source, copy, food, files, engine, *, bug_fixes_enabled=False):
+def _manifest(source, copy, food, files, engine, *, bug_fixes_enabled=False, ingame_help=False):
     profile, runtime = _policy(food)
     return dict(schema_version=1, kind=KIND, version=VERSION, profile=profile,
                 source_root=source, copy_root=copy, food_enabled=food,
@@ -93,7 +97,8 @@ def _manifest(source, copy, food, files, engine, *, bug_fixes_enabled=False):
                                   **({'bug_fixes': '1.2'} if bug_fixes_enabled else {})},
                 frozen_world_spec_sha256=common.FROZEN_WORLD_SPEC_SHA256,
                 files={name: common._sha(value) for name, value in sorted(files.items())},
-                actual_game_test_performed=False, **stock._bug_fix_manifest(bug_fixes_enabled))
+                actual_game_test_performed=False, **stock._bug_fix_manifest(bug_fixes_enabled),
+                **stock._help_manifest(ingame_help))
 
 
 def validate_options_package(path, source_game=None):
@@ -110,10 +115,10 @@ def validate_options_package(path, source_game=None):
     corpus = {name: common._read(root, 'world/frozen-inputs/' + common._name(name)) for name in frozen['payloads']}
     native = {} if food else {name: common._read(root, 'world/stock/' + name) for name in stock._STOCK_NAMES}
     runtime = common._read(root, 'world/native/AnnoWorldSettings.dll')
-    bug_fixes_enabled = manifest.get('bug_fixes_enabled', False)
-    files, engine = _recipe(raw, corpus, native, runtime, str(source), str(copy), food,
-                            bug_fixes_enabled=bug_fixes_enabled)
-    expected = _manifest(str(source), str(copy), food, files, engine, bug_fixes_enabled=bug_fixes_enabled)
+    selection = dict(bug_fixes_enabled=manifest.get('bug_fixes_enabled', False),
+                     ingame_help=manifest.get('ingame_help', False))
+    files, engine = _recipe(raw, corpus, native, runtime, str(source), str(copy), food, **selection)
+    expected = _manifest(str(source), str(copy), food, files, engine, **selection)
     if common._encoded(manifest) != common._encoded(expected):
         raise common.PackageError('The World options manifest differs from its reviewed recipe.')
     for name, value in files.items():
@@ -139,10 +144,13 @@ def validate_options_package(path, source_game=None):
 
 
 def prepare_options_package(baselines_dir, output_dir, source_game, copy_game, *, food_enabled,
-                             runtime_path=None, bug_fixes_enabled=False):
+                             runtime_path=None, bug_fixes_enabled=False, ingame_help=False):
     if type(food_enabled) is not bool:
         raise common.PackageError('Choose an exact Food feature selection.')
     stock._bug_fix_manifest(bug_fixes_enabled)
+    stock._help_manifest(ingame_help)
+    if food_enabled and ingame_help:
+        raise common.PackageError('Preserved Food 0.5 does not support in-game Help. Choose the current Food release.')
     if food_enabled and bug_fixes_enabled:
         raise common.PackageError('Preserved Food 0.5 + World Settings does not support Bug Fixes. Choose Food 0.6 or leave Food unchecked.')
     baselines = common._checked_path(Path(baselines_dir))
@@ -156,8 +164,8 @@ def prepare_options_package(baselines_dir, output_dir, source_game, copy_game, *
     runtime = common._checked_path(Path(runtime_path) if runtime_path is not None else _runtime_path(food_enabled))
     if not runtime.is_file() or runtime.stat().st_size > common._MAX_FILE:
         raise common.PackageError('The reviewed World options runtime is missing or too large.')
+    selection = dict(bug_fixes_enabled=bug_fixes_enabled, ingame_help=ingame_help)
     files, engine = _recipe(raw, corpus, native, runtime.read_bytes(), str(source), str(copy), food_enabled, baselines,
-                            bug_fixes_enabled=bug_fixes_enabled)
-    files['manifest.json'] = common._encoded(_manifest(str(source), str(copy), food_enabled, files, engine,
-                                                      bug_fixes_enabled=bug_fixes_enabled))
+                            **selection)
+    files['manifest.json'] = common._encoded(_manifest(str(source), str(copy), food_enabled, files, engine, **selection))
     return common._publish(files, output, source)

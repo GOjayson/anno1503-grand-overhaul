@@ -331,7 +331,7 @@ def verify_installation(source: Path, root: Path, record: dict, journal: dict) -
     guarded = features.get("bug_fixes", False)
     if (record.get("food_version") != food06_package.VERSION or features.get("food_overhaul") is not True
             or any(type(value) is not bool for value in features.values())
-            or any(enabled and key not in {"food_overhaul", "culture_buildings", "bug_fixes"}
+            or any(enabled and key not in {"food_overhaul", "culture_buildings", "bug_fixes", "ingame_help"}
                    for key, enabled in features.items())
             or guarded is not record.get("city_statistics_guard", False)
             or (guarded and version in _PREVIOUS_WELT)
@@ -345,6 +345,11 @@ def verify_installation(source: Path, root: Path, record: dict, journal: dict) -
     if (culture and version == VERSION and not guarded
             and entries.get("View.dll", {}).get("after_sha256") == _PREVIEW_CULTURE_VIEWS[version]):
         _preview_culture(files, version)
+    if features.get("ingame_help"):
+        from .ingame_help import file_policy as help_policy
+        if version not in (VERSION, _FIRST_PRICED_VERSION):
+            raise ValueError("In-game help requires the current Food and Tavern recipe.")
+        files = {**files, **help_policy(source, features)}
     outputs = {name: pin["after_sha256"] for name, pin in files.items()}
     if version in _PREVIOUS_WELT:
         outputs["AnnoWelt.dll"] = _PREVIOUS_WELT[version]
