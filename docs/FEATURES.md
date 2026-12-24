@@ -15,6 +15,7 @@ Restoration returns managed files to the verified vanilla baseline.
 | Culture Buildings | Optional | [Ten styles](CULTURE_BUILDINGS.md), 196 decorations and 106 functional options | Keep this feature installed for worlds using these buildings. |
 | Local-host multiplayer | Experimental | LAN and direct IPv4 play, including two-player LAN save and resume with separate flags | Match releases and feature selections on all PCs. Generated maps require World Settings. |
 | Automatic launch | Included | Start Anno through the normal Ubisoft client | Setup checks the managed copy and startup files. |
+| [Navy Overhaul](NAVY_OVERHAUL.md) | Development | Train captains, transfer them at a shipyard and pursue moving targets | Separate single-player Add-On builds for Navy alone or with World Settings. Unavailable in Setup. |
 | Smarter AI | Planned | Existing AI adaptations do not cover the full economy | Unavailable as a separate module |
 | Knowledge overhaul | Planned | Education and research changes under consideration | Unavailable |
 

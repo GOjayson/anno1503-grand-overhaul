@@ -142,6 +142,11 @@ and [repository instructions](AGENTS.md). The
 [development history](docs/DEVELOPMENT_HISTORY.md) covers source setup and the
 earlier implementation work.
 
+The [Navy Overhaul development guide](docs/NAVY_OVERHAUL.md) covers the separate
+single-player builds, 43 captain skills, shipyard transfers, Watch alerts and
+Terra Incognita charting. Use [Navy](NAVY_OVERHAUL.cmd) for standalone play
+or [Navy + World Settings](NAVY_WORLD_SETTINGS.cmd) for the combined trial.
+
 Develop in this repository outside the installed game. The public repository
 contains mod source, tests, authored assets, and documentation. Keep native game
 files and local build and test data private.

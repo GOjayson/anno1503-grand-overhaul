@@ -28,5 +28,7 @@ anno1503_overhaul = [
     "native/world_options/*.h", "native/world_options/*.inc",
     "native/world_settings_multiplayer/*.inc",
     "native/multiplayer_menu/*.h", "native/multiplayer_menu/*.c",
+    "native/navy/*.h", "native/navy/*.c", "native/navy/*.inc",
+    "native/navy_world/*.inc",
     "native/*.c", "native/*.h", "assets/tavern_goods.json",
 ]

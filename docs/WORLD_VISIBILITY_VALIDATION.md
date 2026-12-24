@@ -1,5 +1,34 @@
 # Map visibility and terra incognita validation
 
+## Mineral discovery in Terra Incognita
+
+For new single-player World Settings builds with or without Culture Buildings
+and for Navy + World Settings from dev.11 onward, seeing land no longer reveals every
+deposit on it. The [staged change](../src/anno1503_overhaul/world_mineral_visibility.py)
+checks both chart coverage and the viewer’s native discovery flag. The
+city display mode can otherwise bypass the game’s own discovery check.
+The actor and final symbol submission both check discovery, including when
+using cached drawing data. Other map settings retain their existing rules.
+
+Some islands start with discoveries already set for player zero. The
+fresh-world validator removes that bit on active deposits only, after
+checking the occurrence list and completing the existing depletion checks.
+Quantities, resource types and other players’ discoveries stay intact.
+Reloading keeps all saved marks because an inherited discovery is
+indistinguishable from one earned before the save. In Navy, Survey uses
+the same discovery bit and notification as a scout.
+
+The two World-only runtime fingerprints change with this fix. Keep earlier
+source-built packages with their matching launcher. To try the new rules,
+build a fresh copy. The updated validator rejects older runtime files.
+
+The [fresh-world tests](../tests/test_world_terra_fresh.py) use simulated
+islands and real memory protections. The [drawing tests](../tests/test_world_terra_minerals.py)
+cover viewers 0 and 3, both enemy visibility options, uncharted ground and
+a discovery revoked between actor and sprite submission. These are isolated
+checks. The older live trials below used previous drawing rules. Imported
+sources, historical builders, Food and multiplayer profiles are unchanged.
+
 ## 0.6.0-dev.9 replacement-world loading
 
 V9's mineral fix was accepted, but its Frame filename hook did not cover the
