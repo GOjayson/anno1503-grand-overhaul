@@ -285,8 +285,15 @@ ASSETS = {int(line.partition("|")[0]): line.partition("|")[2] for line in LABEL_
 # Reserve a persistent ID for every source in the ordered catalogue, including exclusions.
 # None of these object IDs may touch any housing variant slot.
 _SOURCE_ORDER = tuple(source for style in STYLES for source in style.source_ids)
-_RESIDENCE_SLOTS = {ident for style in STYLES for base in style.houses for ident in residence_ids(base)}
-_OBJECT_BANK = tuple(ident for ident in (*range(2284, 2500), *range(2711, 2740)) if ident not in _RESIDENCE_SLOTS)
+# Promotions replace the definition in place. Reserve the largest plot needed
+# by either appearance through Merchant. Aristocrats are built independently.
+_RESIDENCE_PLOTS = {
+    ident: (4, 4) if style.key == "POLYNESIAN" or (style.key == "MONGOLIAN" and base == style.houses[-1])
+    else (3, 3)
+    for style in STYLES for base in style.houses for ident in residence_ids(base)
+}
+_COMPACT_GEOMETRY = 1350  # Player fire brigade, with a central connection on every side.
+_OBJECT_BANK = tuple(ident for ident in (*range(2284, 2500), *range(2711, 2740)) if ident not in _RESIDENCE_PLOTS)
 OBJECT_IDS = dict(zip(_SOURCE_ORDER, _OBJECT_BANK[:len(_SOURCE_ORDER)], strict=True))
 # Keep the two original prototype ornaments at their published save IDs.
 OBJECT_IDS.update({3971: FOUNTAIN_ID, 3310: AFRICAN_ORNAMENT})
@@ -313,6 +320,11 @@ WATERFRONT_EXTRAS = frozenset({3959, 3984, 3706, 3701})  # lighthouse, bollard, 
 
 def _labels(value: str) -> dict[str, str]:
     return dict(zip(LABEL_LANGUAGES, value.split("|"), strict=True))
+
+
+def residence_footprint(ident: int) -> tuple[int, int]:
+    """Return the working plot for a cultural residence ID, including alternate appearances."""
+    return _RESIDENCE_PLOTS[ident]
 
 
 def categories():
@@ -405,7 +417,7 @@ def _residence(entry: bytes, art: bytes, ident: int, expected_tier: bytes) -> by
 
 
 def _residence_pair(original: bytes, alternate_art: bytes, tier: bytes) -> tuple[bytes, bytes]:
-    """Keep the original player lot and select one of two same-tier façades."""
+    """Select one of two same-tier façades before applying the shared plot."""
     base, alternate = residence_ids(_entry_id(original))
     fields = entry_fields(original)
     head = bytearray(fields[b"HEAD"])
@@ -422,6 +434,27 @@ def _residence_pair(original: bytes, alternate_art: bytes, tier: bytes) -> tuple
     if entry_fields(secondary)[b"HAEUSER"] == fields[b"HAEUSER"]:
         raise ValueError(f"Repeated residence appearance for {base}")
     return primary, secondary
+
+
+def _residence_plot(entry: bytes, compact: dict[bytes, bytes]) -> bytes:
+    """Give every compact appearance the same walkable exits in all rotations."""
+    ident = _entry_id(entry)
+    if residence_footprint(ident) == (4, 4):
+        return entry
+    fields = entry_fields(entry)
+    head = bytearray(fields[b"HEAD"])
+    # NPC façades can lack road connections entirely. Keep the four access
+    # masks, subcell masks, entrances and connection points together from one
+    # player plot. Retain the house's own fire effects and gameplay settings.
+    head[:2] = compact[b"HEAD"][:2]
+    head[32:36] = compact[b"HEAD"][32:36]
+    effects, marker, _ = fields[b"OBJECTPOS"].partition(b"CONPO2")
+    connections = compact[b"OBJECTPOS"].partition(b"CONPO2")[2]
+    if tuple(head[:2]) != residence_footprint(ident) or not marker or not connections:
+        raise ValueError(f"Unexpected compact residence geometry for {ident}")
+    geometry = {tag: compact[tag] for tag in (b"WALKMASK", b"SHOTMASK", b"OWNMASK", b"ENTRANCE")}
+    return make_entry(entry, ident, {b"HEAD": bytes(head), b"OBJECTPOS": effects + marker + connections,
+                                     **geometry})
 
 
 def _ornament(template: bytes, art: bytes, ident: int) -> bytes:
@@ -461,7 +494,8 @@ def _ornament(template: bytes, art: bytes, ident: int) -> bytes:
 
 def _faction_digest(entries: dict[int, bytes]) -> str:
     digest = sha256()
-    for ident in (*_SOURCE_ORDER, *ORNAMENT_TEMPLATES, *(template for _, template, _ in TIER_SOURCES)):
+    for ident in (*_SOURCE_ORDER, *ORNAMENT_TEMPLATES, *(template for _, template, _ in TIER_SOURCES),
+                  _COMPACT_GEOMETRY):
         if ident not in entries and ident == 3215:
             continue
         digest.update(pack("<I", ident))
@@ -470,9 +504,9 @@ def _faction_digest(entries: dict[int, bytes]) -> str:
 
 
 PINNED_INPUTS = {
-    "anlagen.dat": "8e06856c7d1543dbeb2a9cd5522088c897e9448b83245be0333a11154269f561",
-    "anlagen.addon": "8d3fb4478f7d43a9c7d383db679c880e5f1ad586aaf4efbcf4ac63fb41cc1ef3",
-    "anlagen.classic": "77c4bc557a3d5ae2b3de1a0c303087306580740acc243c1aacbcef8472c8c559",
+    "anlagen.dat": "fe7fad6219c1a9faf2f0a020586ba6d399e1efa1d54ddb7bc01e3e09fe413af7",
+    "anlagen.addon": "473a206b7d476473d4e4cc9c47ef8ad776f682809aaef57f8d1f2d16faf27e5d",
+    "anlagen.classic": "088a9ce466da13b056993df9bd957b9b9a2fa9ae19b9a3f69538d8d94f2e5846",
 }
 
 
@@ -493,6 +527,7 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
         raise ValueError("Expected the complete existing Venetian and African prototypes")
 
     new_entries = []
+    compact = entry_fields(entries[_COMPACT_GEOMETRY])
     for style in (STYLES if include_prototype else STYLES[2:]):
         occupied = tuple(ident for base in style.houses for ident in residence_ids(base) if ident in entries)
         if occupied:
@@ -510,7 +545,8 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
         for original, art, (tier, _, _) in zip(originals, style.alternate_housing, TIER_SOURCES, strict=True):
             if art not in style.source_ids or art in EXCLUDED:
                 raise ValueError(f"Invalid alternate residence art {art} for {style.key}")
-            new_entries.extend(_residence_pair(original, entries[art], tier))
+            pair = _residence_pair(original, entries[art], tier)
+            new_entries.extend(_residence_plot(entry, compact) for entry in pair)
 
     if ASSETS.keys() != set(_SOURCE_ORDER) - EXCLUDED.keys() or not FUNCTIONAL.keys() <= ASSETS.keys():
         raise ValueError("The menu does not cover the reviewed culture source catalogue")

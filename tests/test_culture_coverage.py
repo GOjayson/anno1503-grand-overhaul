@@ -47,6 +47,30 @@ def ornament_fields():
 
 
 class WorkingRecipeTests(unittest.TestCase):
+    def test_house_variants_keep_one_footprint_through_merchant(self):
+        sizes = {}
+        for style in catalogue.STYLES:
+            for tier, base in enumerate(style.houses):
+                large = style.key == "POLYNESIAN" or (style.key == "MONGOLIAN" and tier == 4)
+                expected = (4, 4) if large else (3, 3)
+                for ident in (base, base + 1):
+                    with self.subTest(style=style.key, tier=tier, ident=ident):
+                        sizes[ident] = catalogue.residence_footprint(ident)
+                        self.assertEqual(sizes[ident], expected)
+                        if tier < 4:
+                            self.assertEqual(sizes[ident], sizes[style.first])
+        self.assertEqual(len(sizes), 100)
+        self.assertEqual(sum(size == (3, 3) for size in sizes.values()), 88)
+
+    def test_compact_residence_rejects_missing_connections_or_wrong_plot_size(self):
+        source = record(1620, HEAD=bytes((4, 4)) + bytes(54), OBJECTPOS=b"FIRE\0\0CONPO2old")
+        compact = {b"HEAD": bytes((3, 3)) + bytes(54), b"OBJECTPOS": b"CONPO2new"}
+        missing = record(1620, HEAD=bytes((4, 4)) + bytes(54), OBJECTPOS=b"FIRE\0\0")
+        for house, plot in ((missing, compact), (source, {**compact, b"OBJECTPOS": b"CONPO2"}),
+                            (source, {**compact, b"HEAD": bytes((3, 4)) + bytes(54)})):
+            with self.assertRaisesRegex(ValueError, "compact residence geometry"):
+                catalogue._residence_plot(house, plot)
+
     def test_two_distinct_local_designs_at_every_residential_tier(self):
         used = set()
         for style in catalogue.STYLES:
@@ -274,19 +298,37 @@ class DecorativeRecipeTests(unittest.TestCase):
                             self.assertEqual(work.get(tag), player.get(tag))
                         self.assertEqual(work[b"HEAD"][2:11], player[b"HEAD"][2:11])
                         self.assertGreater(unpack_from("<H", work[b"HEAD"], 8)[0], 5)
+                    compact = entry_fields(entries[1350])
+                    self.assertEqual(compact[b"HEAD"][:2], bytes((3, 3)))
+                    # Check all four road approaches independently, in thirds of a tile.
+                    _, access = compact[b"OBJECTPOS"].split(b"CONPO2")
+                    self.assertEqual(unpack_from("<H", access)[0], len(access) - 2)
+                    connections = list(iter_unpack("<BBB", access[2:]))
+                    self.assertCountEqual(connections, [(0, 4, 0), (4, 8, 1), (8, 4, 2), (4, 0, 3)])
+                    rows = [row for row, in iter_unpack("<I", compact[b"WALKMASK"])]
+                    self.assertEqual(len(rows), 9)
+                    for x, y, _ in connections:
+                        self.assertEqual(rows[y] & (1 << x), 0)
                     for style in catalogue.STYLES:
                         for base, (_, stock, _), gold, first, second in zip(
                                 style.houses, catalogue.TIER_SOURCES, (25, 0, 0, 0, 250),
                                 style.housing, style.alternate_housing, strict=True):
                             player = entry_fields(entries[stock])
                             for ident, source, selector in ((base, first, 0x42), (base + 1, second, 0)):
-                                # All player rules, masks, entrances and costs must survive a
-                                # variation. Only the base ID may initiate a two-way choice.
+                                # Keep player rules, scale and fire positions. Both appearances
+                                # use the same lot, but only the base ID can select a variant.
                                 expected = player.copy()
                                 art = entry_fields(entries[source])
                                 for tag in (b"HAEUSER", b"COLORS", b"VERSION2"):
                                     expected[tag] = art[tag]
                                 head = bytearray(player[b"HEAD"])
+                                if catalogue.residence_footprint(ident) == (3, 3):
+                                    head[:2] = compact[b"HEAD"][:2]
+                                    head[32:36] = compact[b"HEAD"][32:36]
+                                    for tag in (b"WALKMASK", b"SHOTMASK", b"OWNMASK", b"ENTRANCE"):
+                                        expected[tag] = compact[tag]
+                                    fire, _ = player[b"OBJECTPOS"].split(b"CONPO2")
+                                    expected[b"OBJECTPOS"] = fire + b"CONPO2" + access
                                 head[8:10] = pack("<H", gold)
                                 head[11] = selector
                                 expected[b"HEAD"] = bytes(head)

@@ -9,9 +9,9 @@ from . import menu
 from .waterfront import GAME_OUTPUTS
 
 
-_OUTPUTS = {False: {'Anlagen.addon': (206663850, '39adaf17be52f6184942a03a46cd9b7622d86713a574fb5e42746276445f1599'),
-         'Anlagen.classic': (193342188, '3f572336487de734db8de4a656bc2890901076a213490fbfb5072b95b7ae2bf8'),
-         'Anlagen.dat': (199291062, '4cb8c2df5497aaeaff101b5739fc31ce104f3b23833a53d171b3c2ddfdb9d2ac'),
+_OUTPUTS = {False: {'Anlagen.addon': (206660408, 'd552a5f5663840becf9c7b1ff89e9204be85f4690cfa467af7c57a8a558d5417'),
+         'Anlagen.classic': (193338746, 'fddcc4bdcc3df2be2ca0c5b9509e95f51eafac091dbb0d5629b99fb7c1661bb1'),
+         'Anlagen.dat': (199287620, '07dbcca59055583382f98c8d6a88205800a83454ec66aabbe05609d7b72d2935'),
          'AnnoGame.dll': GAME_OUTPUTS[False],
          'Languages/Nl/Texte.dat': (68585, '044d83a25b4c5142e1e8506c7f9365927bd0770686fb91cef3dad70a15be5232'),
          'Languages/Nl/ToolGfx/fenster.inc': (5655, '22327321da3614b76fb5d5d7e576264f476a49d9e1cb6d996310cef80de921cb'),
@@ -24,9 +24,9 @@ _OUTPUTS = {False: {'Anlagen.addon': (206663850, '39adaf17be52f6184942a03a46cd9b
          'ToolGfx/fenster8.inc': (5655, '22327321da3614b76fb5d5d7e576264f476a49d9e1cb6d996310cef80de921cb'),
          'ToolGfx/fenster8.tex': (9085460, 'c5c5bf146de95140e1f57f2f6446294e632f0c3fdd753c5e0d05e836dfd757ed'),
          'View.dll': (926208, '1f8bc342de6aaba2bc88d3e59a5925b515926d97ee162bcfddbb60f85c888367')},
- True: {'Anlagen.addon': (206663850, 'f161ad1dc67e99f6bfdb87ca56685b2cf238f95ebc90d03719f401ed7832c5e2'),
-        'Anlagen.classic': (193342188, '839adc71ebffc60917b4c0f2f328aeea86f566f6bfcd0934db398e9717df1166'),
-        'Anlagen.dat': (199291062, '499f5ce16b7d7ae11c0bf8b56c21ce3fd1ca407fe4e67a22d47fe82efc2788be'),
+ True: {'Anlagen.addon': (206660408, '097272d2b8945d469fb7d62bb86a44033aef00d272b224a46e8b09faec31f4f2'),
+        'Anlagen.classic': (193338746, '94bcefffb0f71f105cb0f50cdb975913960211257ab4788fef148c67f72dea6d'),
+        'Anlagen.dat': (199287620, '2cebe1b11afc76be79318423726b6dac9fd708bbb06b84cd1662856a861a16ab'),
         'AnnoGame.dll': GAME_OUTPUTS[True],
         'Languages/Nl/Texte.dat': (68615, '85e5182112e611674caa2ec58ffa6335d6f45f565afe2625cc2a86592685b3f7'),
         'Languages/Nl/ToolGfx/fenster.inc': (5715, '47054703d4ce3c3dbcffb6ca07a06b1defd82206043fbe746fbda6aea7d8fd07'),

@@ -64,13 +64,19 @@ For a specific façade without residents, choose it under **Decorative**.
 The 100 working house records use 39 original designs. Venetian Pioneers
 can now live in the Town house and Settlers in the Tower house. Some
 cultures share designs across tiers, so check the household panel to see
-the current population tier. Both appearances use the same 4×4 plot,
-prices, capacity and requirements. Decorative versions keep their original
-plot sizes.
+the current population tier. Both appearances have the same plot size,
+price, capacity and requirements.
+
+Most functional homes now fit a **3×3** plot. Leave **4×4** for all
+Polynesian homes and for Mongolian Aristocrats. Mongolian Pioneers use
+3×3 all the way through Merchant. Each upgrade stays inside the original
+plot. Aristocrat homes are built separately. Decorative versions keep
+their original sizes.
 
 Build a fresh copy for this version and keep it with any saves you make.
-Earlier versions lack the extra house IDs. For LAN games, everyone needs
-the same build and feature settings.
+Keep existing towns with the copy that created them. Older builds may
+expect 4×4 plots or lack the extra house IDs. For LAN games, everyone
+needs the same build and feature settings.
 
 ### Chapels and churches
 
@@ -286,21 +292,26 @@ copy. Use separate saves for each Food profile.
 
 ### House variations
 
-The Dutch single-player checks used separate test towns with Food Overhaul
-on and off. Each started with 100 occupied houses, covering both appearances
-at all five tiers in every culture. The towns had supplies and population
-unlocks in place.
+The Dutch single-player checks used separate towns for placement,
+upgrades and shopping with Food Overhaul on and off. The test saves
+provided materials and population unlocks.
 
-- With automatic upgrades blocked, 20 more homes were built from the
-  Functional menu in each town. All 120 homes were occupied after a quicksave
-  and quickload. Each kept its building ID, location and rotation.
-- With upgrades enabled, the game promoted all 60 eligible houses in each
-  town. Twenty advanced at each step from Pioneer through Merchant. Both
-  starting appearances worked in all ten cultures. The 20 Merchants and
-  20 Aristocrat homes stayed at their original tiers.
-  Saving and reloading again preserved all 100 homes, including the designs
-  selected during promotion.
-- The menu checks covered all ten culture pages in each mode and both
+- The placement town started with both appearances at all five tiers in
+  every culture. The Functional menu added a Pioneer and an Aristocrat
+  home for each culture in 17 road-enclosed 3×3 plots and three 4×4 plots.
+  All 120 homes were occupied after a quicksave and quickload. Each kept
+  its building ID, location and rotation.
+- The upgrade town had 80 homes. The game promoted all 60 eligible homes,
+  20 at each step from Pioneer through Merchant. Both starting appearances
+  worked in all ten cultures. The 20 existing Merchants stayed at their
+  original tier. Reloading preserved all 80 homes, including the designs
+  chosen during promotion. All 1,024 road tiles stayed connected.
+- In each shopping town, all 100 homes received food, 80 received cloth
+  and 40 received leather. All 20 Aristocrat homes restocked at a steady
+  30 residents each. With Food Overhaul on and all food sales enabled,
+  100 homes received fish, game and potatoes, 80 received meat and 60
+  received bread. These counts match the goods required by each tier.
+- Earlier menu checks covered all ten culture pages in each mode and both
   Venetian decoration pages. After a quickload, the last-row Back buttons
   still worked. Returning to the mode selector showed just Decorative,
   Functional and Back.
