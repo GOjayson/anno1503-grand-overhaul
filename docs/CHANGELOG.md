@@ -4,6 +4,14 @@
 
 ## Unreleased World Settings
 
+### Update 3
+
+- Opt in to [resource limits](WORLD_SETTINGS_EDITOR.md#resources-and-farming) for ten crop bonuses and five minerals. Specify island counts, availability and caps per island. Leaving the option off preserves normal distribution.
+- Inspect staple crops separately from island bonuses. Hold **Ctrl + Shift** over discovered land in a custom world to read local soil conditions.
+- With Food enabled, request starting farmland, a potential fishing coast and nearby crops. Apply the choices to the first player or all players.
+- Choose [up to three ships](WORLD_SETTINGS_EDITOR.md#fleet-and-cargo) across six classes, set cannons and starting gold, and give each ship its own cargo. With Navy enabled, assign captains separately.
+- Save the new options in presets and world codes. Import earlier codes with the new choices turned off.
+
 ### Update 2
 
 - Choose where climates appear, from north–south bands to a preferred region for each of the six climates.

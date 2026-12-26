@@ -19,19 +19,19 @@ _LAN_FRAME = {
 _LAN_WORLD = '9a45d92cfe16c3b25f14cb64461afb3d42303f666991b12308fec7e886238bea'
 # Adapter embeds its World Settings runtime identity, if selected.
 _ADAPTERS = {
-    '7dcbe5bba5329482d62a42bfab5af7ddb6c5ceb6f6c237db9914bfe9ad54328d':
-        'ee564442d3aa0d282132ae65b5deb4ff2f55126161744572779d884869e9ec72',
-    'b217740f6c2ff0dee0893e39bd25b172b7020897fa45a9b6fab9acd6ba43fcdc':
-        '79a588e2af25e56f4399083e93ee33ddfe8735217eb7c9d527aab2857bc89eb1',
-    '852c8d8cef5e587b3cf735bd6658b2456a5108f5a08e80daba62e2a80fc5cbe2':
-        '8ac1c691020b99010abee5e1394779aa5d5e3e17f0d6bb12f31954c20e44f7c2',
-    '8153bd23f1eeecf9bdf78b51e01a737bfdfbdb97275bc83b5dae9087d8bedc6c':
-        'db0e2c55ba21e844a1764f063c14345ca9ddd29222fa59b9e63b0e45e3d0cb27',
+    'dac4db0f874e064ab2d70667eb81bd57d5b19df0ea7cce493d90b6c49d57a9b1':
+        '2d6eb9143a830d7359012d894b74dc396bda25a02f24f8c8c1586a2ea734c02a',
+    'fc853fd60c525347853933fd85f4ab05863695ec91f8a39b87b7183b89c75f82':
+        '7eeeffffcad87316e3e43e4f90ca75a5fb1d29d4e9aaf341551d15eebb56f8a1',
+    '2a34b81d1d2e1f9646ff60f00e8f7459fa381cd9ce93ae3b9b87c9f90ed32421':
+        '050a2d5ae3b23ca2d971e248ced2e166b257d4778066dfe9b453baa79778005a',
+    '0da5ead24fae2bae65ed3aa2d86a76d6d5ef49cd789bd5635f267b39afc5a282':
+        'dd4f7fb2e5a859a3a0ddf583fd7a25547f9c73d91d7bd803235cfbcd05f88221',
     None: '602f0019a0dd283bfafeef73aef92e6d36d4323adb6c40f7687c2dbd3526b907',
-    '6c070e324f0587dfa7c49b1f0520845d5a10bdf6fc37e183525801d2f7feb22f':
-        '84478f9adbcea24ae883ebc0f673f7f733310a7b3e57edc2062a980641dc55e0',
-    'e9047dc351469c53a8852926f64ec36f07fc0fd1fe0645630b55d19d961c6bc2':
-        '0bf48eea6f9d3ef6d4988b476c730bbe48d3224a029bda257fe1883b6188ee99',
+    '8b12caaa6647c10f62ffbc53c57429a805a3e157644058b52da078e17a48d3d6':
+        'ceedef32d5893a2f5757be0406f08a21406cbd59345facbe1d9e4abd851fde89',
+    '007fedf69692b2883af536101b644209ab37f5a4f671b5cb4daa42ab14ddfe8d':
+        '208f413da6109a9251f66e4cd4938e804b7bceaa6a27b96f6d4b3629e6276a83',
 }
 
 
@@ -137,14 +137,39 @@ def apply_navy(source, changes, workspace, flags, compiler):
     changes.apply({**updates, **added}, replaces=updates, creates=added)
 
 
-def _world_files(flags):
+# A prior managed solo copy must still launch and restore with its original
+# preview reader. These are the six exact v7 Navy hosts (Food, city guard,
+# then Culture off/on). Never use them for a new build or a network adapter.
+_V7_SOLO = {
+    (False, False): (
+        '0ef47d9c885c3e45ae3fb50e2edb4d1c5ac01d055ef082019689c65fe7b9e52e',
+        'a03ed640fddec2bb06ff99537408662254a8e669e5cd573fefda2f1be73f2e5a',
+    ),
+    (True, False): (
+        '07e66dc5fd1e04050269cb326f61a30b13f280905639ed31f2e7e6fb2ceee658',
+        '733f4b3ffe7570ca3d011e906ed92039ec9c6aeca8496ceaa565f53869941ae5',
+    ),
+    (True, True): (
+        '0dcfab8f7bb7ca34709b3dfc01ddee0e076b8b27914e0de6259309e36a0ffcea',
+        '1a1e1d88bcff3cf22b9ac32440840bd413603bdf89544422a3e91f60dc7344a2',
+    ),
+}
+
+
+def _world_files(flags, *, installed_pin=None):
     from . import beta_inputs, food_world_ai, food_world_runtime
     from .unified_world import ENGINE_PLAN, WORLD_RUNTIME
     food = flags['food_overhaul']
     private = food_world_ai.OUTPUT_SHA256 if food else beta_inputs._CURRENT_AI
     engine = (food_world_runtime.engine_plan_hash(flags['bug_fixes'], alcohol=True)
               if food else WORLD_ONLY_ENGINE_PLAN_SHA256)
-    return {ENGINE_PLAN: engine, WORLD_RUNTIME: _runtime_pin(flags),
+    current = _runtime_pin(flags)
+    if installed_pin is not None and installed_pin != current:
+        old = _V7_SOLO[food, food and flags['bug_fixes']][flags['culture_buildings']]
+        if flags['lan_multiplayer'] or installed_pin != old:
+            raise ValueError('This Navy copy needs its matching World Settings runtime.')
+        current = old
+    return {ENGINE_PLAN: engine, WORLD_RUNTIME: current,
             **{'WorldSettingsAI/' + name: value for name, value in private.items()}}
 
 
@@ -181,7 +206,7 @@ def verify_install(root, record, journal):
     required = {**pins}
     if flags['world_settings']:
         from .beta_inputs import derive_beta_assets
-        required.update(_world_files(flags))
+        required.update(_world_files(flags, installed_pin=entries.get(WORLD_RUNTIME, {}).get('after_sha256')))
         assets, _ = derive_beta_assets(source)
         required.update({name.removeprefix('assets/'): sha256(data).hexdigest() for name, data in assets.items()})
     if file_sha(safe_child(root, 'Anno1503.exe', exists=True)) != STOCK_SHA256['Anno1503.exe']:
@@ -223,8 +248,12 @@ def prepare_activation(root, flags, pins):
     from .unified_launch import _bind_transaction, _transaction
     from .unified_world import ENGINE_PLAN, WORLD_RUNTIME
     from .installer import INSTALL_RECORD
-    files = _world_files(flags)
+    installed = file_sha(safe_child(root, WORLD_RUNTIME, exists=True))
+    files = _world_files(flags, installed_pin=installed)
     tx = _transaction(geography=True)
+    if installed != _runtime_pin(flags):
+        from .world_options_snapshot import GEO_SNAPSHOT_SIZE
+        tx['SNAPSHOT_SIZE'] = GEO_SNAPSHOT_SIZE
     tx['REQUIRED_NATIVE'].update({navy.LIBRARY.lower(), DISPLAY.lower()})
     tx.update(DLL=safe_child(root, WORLD_RUNTIME, exists=True),
               ENGINE_PLAN=safe_child(root, ENGINE_PLAN, exists=True),

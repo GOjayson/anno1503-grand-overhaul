@@ -24,8 +24,8 @@ _VISIBILITY = "developer/source/engine_resume/ai_loader/visibility_native_pins.h
 # Each pair is ordered by Culture Buildings off, then on.
 _RUNTIMES = {
     "stock": (
-        "1726839d631009c54c4c9ac5ff419f98775a02be97130297f01224cd13bbc095",
-        "a2b2d277c3050d05218853cbdfd8d05814215c004352efde6f7c6e5bb2187f49",
+        "f3caed15f19a5ed594c224c1b82507c12b4294e889f74169b27c8d40a71f31ed",
+        "647f2c75cba3bb48eb3d3da6c888c25b90a4e5ea63855fdfc274a8f783f484b4",
     ),
     "food": (
         "3bb59a9da8ed112b9ce5a2c19cad4677158d47a76f80d5d6a0ead6e3cdd91e75",
@@ -36,12 +36,12 @@ _RUNTIMES = {
         "f328d942d75d5fcda7afac81f6e85f0da29ceffa25d720969fbc6e13e00005ac",
     ),
     "food-drinks": (
-        "aa51c2bdea2bdf9c739672ed3674da50967de5144afb8fe42c7a1de38a92dcbb",
-        "0d2684f67fbda8f9d4a7a12922e3932dc66d8dd567906847cdfb601d4416fe48",
+        "13cffe1cb4c7047059ed2b7b11386447a8af5ce40ee0af345bef6e67fd4d42be",
+        "00e5685d35a6a594a98790ca2e846b199016a6e1798b57f389eb2b36a65e6304",
     ),
     "food-drinks-city-statistics": (
-        "bea77de5d8188ed751cc88c1ebb726259e318c048bfc1e3ced9423764ded62cc",
-        "3e46caecf5d30a2d16409c72773353696f1a492f43fe66e7edbca571b84f3ab0",
+        "46a1ceef527eed1c84362f468f55f97017dc7f9c98378cda9a9a11a6c5ce2c49",
+        "cd8e2e42762de2e84efd7c2ade153b2c23501468c3b0fcfad6c55771fd2767ca",
     ),
     "food-drinks-legacy": (
         "f7c42d470e11c1b0be27c71b8558a2c32d92c1b62ab6ca25f98352017c3d2fdc",
@@ -58,8 +58,8 @@ _RUNTIMES = {
 # another set of game DLLs at startup.
 _HOSTS = {
     "stock": (
-        "7f5e331258b484e3f0d2f49e817b29ae65ad96e39a8a86bd55c3e613a17eba5e",
-        "4a963b65315a3b4e7dc2323b7e210ed264543236aee1b09d64f423802b6f6b5b",
+        "6c33411afd4ec4507fffecf933fe8d2afef5e266364dcb7d7237f61f695921d1",
+        "ad2dff7235c5666d68098ff954b4bec64942a77c324cc19d2c25823d57d9639a",
     ),
     "food": (
         "47c64acdaaf2dd79cd34adf3124207dbea8b96792b9a98d5c1f83493ddc1c549",
@@ -70,12 +70,12 @@ _HOSTS = {
         "b005c46e7ae261c3e502951ea0280bb30f666e695d398db215a3f2e18ac133de",
     ),
     "food-drinks": (
-        "1dfd440e4cb3e46f74634dcecd015fedefb1e8ac5bc86f4870e753444886e514",
-        "6f7d42e2df5678759597ca6de60dfbbafe1504fc2022a4044d3e8e10c38415c5",
+        "11d5c8ba276b4f129e9f88ede7bfd5abb2fdc90fe5a8caef3892e7c28ec68c85",
+        "e511b9b2cac91576fd8476de3c6ed6028b5b83fc61d09be6c93857f1d5714d71",
     ),
     "food-drinks-city-statistics": (
-        "51fccbfd6a28c10efcd13095542f7bd440a8d3ee79f6294a68b8c475893b35ef",
-        "d404fe3c20d063be142fcb1e973b188836ff7615382fe26a9c0c407863e9ed63",
+        "4d153e1f8ee1c3314cbd76138ec073224a24434ba15a01c31b1fab079daa3db4",
+        "61f9f5ba99208c1e99903329fc859f4f5974105241011fd101ea6897a563830a",
     ),
     "food-drinks-legacy": (
         "05236636da81d4cb82ff695b236817301fcc763b2a41b1231e964d4af3b4c708",

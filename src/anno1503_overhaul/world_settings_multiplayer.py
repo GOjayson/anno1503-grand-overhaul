@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 
 from .filesystem import safe_child
-from .world_options_snapshot import GEO_SNAPSHOT_SIZE, SNAPSHOT_SIZE, decode
+from .world_options_snapshot import ECON_SNAPSHOT_SIZE, GEO_SNAPSHOT_SIZE, SNAPSHOT_SIZE, decode
 
 
 FEATURE = ("world-settings", 1)
@@ -22,7 +22,7 @@ CATALOGUE = (
 )
 _REPO = Path(__file__).resolve().parents[2]
 _SHA = re.compile(r"[0-9a-f]{64}")
-MAX_OFFER_CHARS = 4 * ((GEO_SNAPSHOT_SIZE + 2) // 3) + 512
+MAX_OFFER_CHARS = 4 * ((ECON_SNAPSHOT_SIZE + 2) // 3) + 512
 
 
 def installed_companion(local: Path) -> dict | None:
@@ -87,7 +87,8 @@ def export_snapshot(licensed_game: Path, snapshot: bytes, *, catalogue_root: Pat
 def validate_offer(offer: dict) -> None:
     if (not isinstance(offer, dict) or offer.keys() != {"feature", "schema", "payload", "artifact_sha256"}
             or (offer["feature"], offer["schema"]) != FEATURE or type(offer["schema"]) is not int
-            or not isinstance(offer["payload"], bytes) or len(offer["payload"]) not in (SNAPSHOT_SIZE, GEO_SNAPSHOT_SIZE)
+            or not isinstance(offer["payload"], bytes)
+            or len(offer["payload"]) not in (SNAPSHOT_SIZE, GEO_SNAPSHOT_SIZE, ECON_SNAPSHOT_SIZE)
             or not isinstance(offer["artifact_sha256"], str) or not _SHA.fullmatch(offer["artifact_sha256"])):
         raise ValueError("Invalid multiplayer World Settings preview.")
 

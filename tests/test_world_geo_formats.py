@@ -16,6 +16,10 @@ from anno1503_overhaul.world_geography import apply_geography
 from anno1503_overhaul.world_options import PRIVATE, apply_options, generator_id
 from anno1503_overhaul.world_selection2 import apply_selection2
 from anno1503_overhaul.world_update2 import apply_geo_codec, apply_geo_fields
+from anno1503_overhaul.world_update3 import apply_econ_fields, apply_econ_codec
+from anno1503_overhaul.world_fleet3 import apply_fleet3
+from anno1503_overhaul.world_resources3 import apply_resources3
+from anno1503_overhaul.world_captain import apply_captain
 
 
 # The old and new builds run in separate processes with their actual generator IDs.
@@ -139,6 +143,16 @@ def settings(**changes):
     return expanded(legacy_snapshot(**original), **changes)[16:16+snap.GEO_SETTINGS_SIZE]
 
 
+def economy(data=None, **changes):
+    base = bytearray(expanded() if data is None else data)
+    fields = {k: 128 if k.startswith('resourceMax') else 0 for k in snap.ECON_FIELDS}
+    fields.update(changes)
+    base[3216:3216] = struct.pack('<73i', *fields.values())
+    struct.pack_into('<I', base, 16, 3492)
+    struct.pack_into('<I', base, 0, 9140)
+    return base
+
+
 class GeoFormatTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -147,17 +161,26 @@ class GeoFormatTests(unittest.TestCase):
         cls.executables = {}
         sources = apply_options(navy_world._original_sources())
         apply_atlas_editor(sources)
-        for build in ('v6', 'v7', 'navy'):
+        for build in ('v6', 'v7', 'navy', 'v8', 'v8full'):
             files = dict(sources)
             if build != 'v6':
-                apply_geo_fields(files, navy=build == 'navy')
+                apply_geo_fields(files, navy=build in ('navy', 'v8full'))
                 apply_selection2(files)
                 apply_geography(files)
                 apply_geo_codec(files)
+            if build.startswith('v8'):
+                full = build == 'v8full'
+                if full:
+                    apply_captain(files)
+                apply_econ_fields(files, food=full)
+                apply_resources3(files, food=full)
+                apply_fleet3(files, navy=full)
+                apply_econ_codec(files)
             work = Path(temp.name) / build
             work.mkdir()
             for name in ('world_backend.h', 'advanced_settings.h', 'island_quotas.h', 'menu_presets_codec.inc',
-                         'menu_journal.inc', 'preview_state.inc', 'geo_settings.inc', 'geo_validation.inc'):
+                         'menu_journal.inc', 'preview_state.inc', 'geo_settings.inc', 'geo_validation.inc',
+                         'econ_settings.inc', 'econ_validation.inc'):
                 if PRIVATE + name in files:
                     (work / name).write_bytes(files[PRIVATE + name])
             (work / 'fixture.c').write_text(DRIVER, encoding='ascii')
@@ -191,6 +214,49 @@ class GeoFormatTests(unittest.TestCase):
 
     def test_edited_history_and_hidden_reveal_consent(self):
         self.invoke('history', settings())
+
+    def test_economy_migrates_both_earlier_editor_generations(self):
+        old = legacy_snapshot(climateMin0=1, mapVisibility=0)
+        for build, data in [('v6', old), ('v7', expanded(old, laneWidth=32, climatePlacement=1))]:
+            expected = economy(expanded(old) if build == 'v6' else data)[16:3508]
+            for kind in ('preset', 'code'):
+                raw = self.invoke(kind, data[16:384 if build == 'v6' else 3216], build)
+                for target in ('v8', 'v8full'):
+                    restored = self.invoke(kind+'-read', raw, target)
+                    self.assertEqual(restored, expected)
+                    self.invoke('validate', restored, target)
+
+    def test_economy_preserves_active_and_inactive_choices(self):
+        data = economy(resourceOverride=1, resourceMin3=1, resourceMax3=2, resourceRate14=4,
+                       mineralCap=2, cropCap=3, foodGuarantees=37, customFleet=1, customMoney=99999,
+                       shipType0=1505, shipType1=1501, shipLevel1=10, shipCannons1=12,
+                       individualCargo=1, shipBricks1=150, shipTools0=275, shipWood2=300)
+        self.assertEqual(self.invoke('snapshot', data[16:], 'v8full'), data)
+        self.assertEqual(snap.decode(data)['settings']['customMoney'], 99999)
+        options = data[16:3508]
+        self.invoke('history', options, 'v8full')
+        self.invoke('validate', options, 'v8full')
+        self.invoke('validate', options, 'v8', reject=True)
+        for kind in ('preset', 'code'):
+            encoded = self.invoke(kind, options, 'v8full')
+            self.assertIn(b'ws8-', encoded)
+            self.assertEqual(self.invoke(kind+'-read', encoded, 'v8'), options)
+            self.invoke(kind+'-read', encoded[:-1], 'v8', reject=True)
+            self.invoke(kind+'-read', encoded, 'v7', reject=True)
+
+    def test_economy_rejects_bad_inputs_before_preview(self):
+        for change in (dict(customMoney=100001),dict(customFleet=1, shipType0=1501),
+                       dict(customFleet=1, shipType0=1502, shipType2=1506),
+                       dict(customFleet=1, shipType0=1505, shipCannons0=5),
+                       dict(shipLevel1=11), dict(cropCap=11), dict(mineralCap=6),
+                       dict(resourceOverride=1, resourceMax9=1, resourceMin9=2),
+                       dict(resourceRate1=5), dict(foodGuarantees=64),
+                       dict(individualCargo=1, shipWood0=151, shipTools0=1)):
+            with self.subTest(change=change):
+                data = economy(**change)
+                self.invoke('validate', data[16:3508], 'v8full', reject=True)
+                with self.assertRaises(ValueError):
+                    snap.decode(data)
 
     def test_capacity_all_words_caps_crc_and_field_order(self):
         names = [*FIELDS, *snap.GEO_FIELDS]

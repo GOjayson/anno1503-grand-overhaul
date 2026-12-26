@@ -1,6 +1,6 @@
 # World Settings editor
 
-This guide covers the unreleased Update 2 branch. Select **World Settings** in Setup and install into a fresh managed copy. Food, Bug Fixes, Culture Buildings, Navy and Local-host multiplayer remain optional.
+This guide covers the unreleased Update 3 branch. Select **World Settings** in Setup and install into a fresh managed copy. Food, Bug Fixes, Culture Buildings, Navy and Local-host multiplayer remain optional.
 
 The current combined installation builds the same editor and tile discovery for single-player and the local host. The host chooses the shared world in the game. Everyone needs matching builds and mods. Existing room restrictions still apply. In particular, eight human slots require standard visibility, no AI opponents and no custom starts, including New World. **Multiplayer gameplay has not been tested for these updates.**
 
@@ -67,9 +67,47 @@ On **Advanced mode → Terrain**, choose mountain, river and coastline preferenc
 
 The second grid counts only islands without a native settlement, Pirates or Venetians. These islands are included in the overall **Islands** totals. For example, set Northern to four on Islands, then require two uninhabited Northern islands on Terrain. The other two need eligible settlements. If the combination cannot be built, change the ranges or inhabitants before starting.
 
-### Give the first ship a captain
+## Resources and farming
 
-With **Navy Overhaul** installed, open **Advanced mode → Start → Captain of the lead ship**. Choose **No captain** (the default) or level 1–10. Only the lead ship gets an officer. Spend earned points through the normal Navy controls. A preset with a captain needs Navy installed.
+Open **Advanced mode → Map → Resource options**. Leave **Custom resource limits** unchecked to keep the usual fertility and distribution. You can still read the counts on a revealed chart. A covered chart hides them.
+
+With the checkbox enabled, use **Crops** or **Minerals** to adjust one resource at a time. The counts cover uninhabited islands only. Native settlements, Pirates and Venetians keep their resources. A mountain with several deposits still counts as one island for each mineral it contains.
+
+- Set **Availability** to Automatic to follow the selected fertility. Rare, Uncommon, Common and Abundant aim for one eighth, one quarter, half or all eligible islands, rounded up. Space in mountains, climate, other resources and starting needs can limit the result.
+- Enter `Any`, an exact number or a range under **Island limits**. For example, choose Rare and enter `2-3` for Gold. An accepted preview must have two or three uninhabited gold islands. The editor rejects impossible limits and preserves essential resources across the world.
+- Set a separate cap per island for crop bonuses and mineral types. Auto uses the island's natural limits. Reset limits to clear these overrides. Whale grounds are part of island templates. Mine depletion is unchanged.
+- Set the limits before picking your starting island. A new minimum can change which island shapes fit. Changing ranges or toggling the overrides clears an unlocked island selection. Lock the island in **Details** first to keep it.
+
+**Reading the icons.** On a revealed chart, click land to see **Details** or choose the **Staple crops** overlay. Grain, potatoes and hemp (flax for rope) can grow on suitable soil even when the island's icon strip shows only other crops. The ten adjustable crops are tobacco, spices, sugar cane, cotton, grapes, cocoa, hops, silk, indigo and herbs. Their icons indicate favourable conditions. Missing a bonus can reduce effective fertility.
+
+During play in a custom world, hold **Ctrl + Shift** over discovered land to see the soil value on a 0–15 scale and the island bonuses. The reading uses the ground under the pointer, so slopes can shift the sampled spot. Release the keys to dismiss it. The game still decides where a farm can be built. Uncharted land and islands without native discovery give no reading.
+
+### Food Overhaul
+
+When Food is installed, **Resource options** offers separate starting needs even with custom limits off. Select potatoes on the starting island, a potential fishing coast, nearby grain, hops or sugar cane. Check **All players** to apply those choices to every start. Otherwise they apply to the first player. The existing nearby basics option remains independent.
+
+Nearby means at most one quarter of the world width, with a minimum radius of 128 tiles measured between island edges. The coast check looks for a continuous flat shore with deep water. Obstacles and paths can still prevent a fishery from working. These choices do not supply goods to your houses.
+
+## Fleet and cargo
+
+Open **Advanced mode → Start → Fleet and cargo**. Keep the existing fleet preset or enable **Custom fleet**. Pick a trade ship to lead and up to two escorts. You can repeat a ship type. Use the second slot before the third. Set cannons separately for each vessel. The starting gold box accepts 1–100,000 or 0 to use the normal Start selection.
+
+| Ship | Cargo holds | Maximum cannons |
+| --- | ---: | ---: |
+| Small trade | 4 | 0 |
+| Medium trade | 6 | 4 |
+| Large trade | 8 | 6 |
+| Small warship | 2 | 6 |
+| Medium warship | 3 | 8 |
+| Large warship | 4 | 12 |
+
+Enable **Individual cargo** with either a preset or a custom fleet. Each ship has its own tools, wood, food and bricks. The Food module labels food as Fish. Each hold carries up to 50 tons of one good. For example, 75 tons of tools and 25 tons of wood need three holds. Watch **Holds used** as you type. An overloaded ship blocks Start.
+
+Without individual loads, shared custom cargo still goes to trade ships. With neither cargo option enabled, a custom lead ship gets the usual single-ship supplies. Trade escorts get 40 tons each of tools and wood. War escorts start empty.
+
+### Give ships captains
+
+With **Navy Overhaul** installed, **Start → Captain of the lead ship** applies to the lead ship of a preset fleet. For a custom fleet, choose **No captain** or level 1–10 on each ship separately. Spend earned points through the normal Navy controls. A preset with a captain needs Navy installed.
 
 ## Read the chart
 
@@ -94,7 +132,7 @@ A successful move, rotation or replacement locks that island. The other islands 
 
 Open **Presets → Copy world code**. Send the copied text to another player. They can copy it and choose **Paste world code** in their own editor. This includes the generator version, seed, starting selection and world rules. A code contains no saved game or map assets. Use matching generator versions and compatible game features. Copy seed alone leaves the other settings out.
 
-A covered chart hides resource matches, starting markers, island details and generated counts. Opening a revealed map from history, a preset or a pasted code asks first. Update 2 reads Update 1 presets and world codes with the new options set to defaults. New codes and presets include the island edits and require the newer editor.
+A covered chart hides resource matches, starting markers, island details and generated counts. Opening a revealed map from history, a preset or a pasted code asks first. Update 3 reads Update 1 and Update 2 presets and world codes with the new options disabled. Older editors cannot read Update 3 codes. Use matching Food and Navy modules when your settings depend on them.
 
 ## Explore in two layers
 
@@ -112,10 +150,16 @@ Previously discovered 8×8 blocks stay fully charted. New exploration is recorde
 
 **Save under a new name** if you may want to play that world in an earlier build. A save containing partial blocks needs this build or a later version that supports tile discovery. The extra exploration data uses up to 512 KiB on a Huge world.
 
+## What was checked for Update 3
+
+The [editor tests](../tests/test_world_menu3.py) exercise the new controls in hidden Windows dialogs. The [resource tests](../tests/test_world_resources3.py) cover disabled overrides, distribution, limits and Food guarantees. The [fleet tests](../tests/test_world_fleet3.py) check synthetic single-player scenes. The [soil tests](../tests/test_world_soil.py) use synthetic terrain and a display buffer. The [format tests](../tests/test_world_geo_formats.py) cover older presets, shared codes, history and the expanded preview.
+
+An offline comparison of the 12 single-player runtimes used seed `3498395320`, 24 mixed islands and zero spacing. It reproduced the Update 2 Trade crossroads plan with overrides off. The variants agreed on the customised resource plan and reproduced all 13 layouts with a custom fleet. The 12 combined runtime and menu adapter pairs were compiled only. Update 3 still needs live single-player testing, including soil label positioning, captain persistence and actual fishery placement. No multiplayer tests were run.
+
 ## What was checked for Update 2
 
 The [Windows editor test](../tests/test_world_geo_editor.py) runs the actual controls in a hidden window with the single-player planner. It checks dragging, rotation, replacement, locks across regeneration, undo, failed moves, hidden maps and the Navy option. The [format tests](../tests/test_world_geo_formats.py) exercise old presets, world codes and both preview sizes. The [Navy save test](../tests/test_navy_save.py) emulates the ship reader and writer for all ten captain levels.
 
 All 12 current single-player build variants generated the same geography in an offline comparison with seed `123456789`, 24 islands and zero spacing. Each variant generated all 13 layouts, replayed each seed and generated each layout again with one locked island. These 468 plans check the DLL output before starting a game.
 
-The 12 current combined builds and their menu adapters compiled. No multiplayer tests or live game sessions were run for Update 2. Multiplayer exploration remains local to each renderer. Network saves still use the game's own save path.
+In a subsequent Update 2 single-player check, the two saves from a Trade crossroads world matched its 24 islands and level 7 lead captain. All charted tiles survived the in-game reload. The 12 combined builds and their menu adapters compiled. No multiplayer tests were run. Multiplayer exploration remains local to each renderer. Network saves still use the game's own save path.

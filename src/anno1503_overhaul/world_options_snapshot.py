@@ -32,6 +32,14 @@ GEO_FIELDS += [f'pin{i}_{name}' for i in range(128) for name in ('flags', 'templ
 GEO_SETTINGS_FORMAT = SETTINGS_FORMAT + f'{len(GEO_FIELDS)}i'
 GEO_SETTINGS_SIZE = struct.calcsize(GEO_SETTINGS_FORMAT)
 GEO_SNAPSHOT_SIZE = 16 + GEO_SETTINGS_SIZE + 128 * ISLAND_SIZE
+ECON_FIELDS = ['resourceOverride']
+ECON_FIELDS += [f'{name}{i}' for name in ('resourceRate', 'resourceMin', 'resourceMax') for i in range(15)]
+ECON_FIELDS += ['cropCap', 'mineralCap', 'foodGuarantees', 'customFleet', 'individualCargo', 'customMoney']
+ECON_FIELDS += [f'{name}{i}' for name in ('shipType', 'shipCannons', 'shipLevel', 'shipTools',
+                                          'shipWood', 'shipFood', 'shipBricks') for i in range(3)]
+ECON_SETTINGS_FORMAT = GEO_SETTINGS_FORMAT + f'{len(ECON_FIELDS)}i'
+ECON_SETTINGS_SIZE = struct.calcsize(ECON_SETTINGS_FORMAT)
+ECON_SNAPSHOT_SIZE = 16 + ECON_SETTINGS_SIZE + 128 * ISLAND_SIZE
 CATALOGUE_COUNT = 444
 STATES = ['absent', 'ready', 'staged', 'committed', 'cancelled-or-failed']
 
@@ -92,9 +100,46 @@ def _geo_limits(s, count):
             raise ValueError('Invalid island lock or position.')
 
 
+def _economy_limits(s, count):
+    """Validate untrusted presets and cached plans independently of the DLL."""
+    if (any(s[name] not in (0, 1) for name in ('customFleet', 'individualCargo', 'resourceOverride'))
+            or not 0 <= s['cropCap'] <= 10 or not 0 <= s['mineralCap'] <= 5
+            or s['foodGuarantees'] & ~63 or not 0 <= s['customMoney'] <= 100000):
+        raise ValueError('Invalid economy controls.')
+    for i in range(15):
+        lo, hi = s[f'resourceMin{i}'], s[f'resourceMax{i}']
+        if (not 0 <= s[f'resourceRate{i}'] <= 4 or not 0 <= lo <= 128 or not 0 <= hi <= 128
+                or s['resourceOverride'] and lo > min(count, hi)):
+            raise ValueError('Invalid resource availability or island range.')
+    types = tuple(s[f'shipType{i}'] for i in range(3))
+    stock = ((1502, 0, 0), (1503, 1504, 1504), (1503, 1502, 1502))
+    fleet = types if s['customFleet'] else stock[s['startingFleet']]
+    traders = (1502, 1503, 1505)
+    holds = {1501: 4, 1502: 4, 1503: 8, 1504: 2, 1505: 6, 1506: 3}
+    gun_limits = {1501: 12, 1502: 0, 1503: 6, 1504: 6, 1505: 4, 1506: 8}
+    if fleet[0] not in traders or fleet[2] and not fleet[1]:
+        raise ValueError('A fleet needs a lead trade ship and contiguous slots.')
+    for i, ship in enumerate(fleet):
+        guns = s[f'shipCannons{i}']
+        amounts = [s[f'ship{kind}{i}'] for kind in ('Tools', 'Wood', 'Food', 'Bricks')]
+        if (types[i] and types[i] not in holds or not 0 <= guns <= 12
+                or s['customFleet'] and ship and guns > gun_limits[ship]
+                or not 0 <= s[f'shipLevel{i}'] <= 10 or any(not 0 <= a <= 400 for a in amounts)):
+            raise ValueError('Invalid ship, armament, captain or cargo.')
+        if not ship:
+            continue
+        if not s['individualCargo']:
+            if not s['cargoMode'] or ship not in traders:
+                continue
+            amounts = [s[k] for k in ('cargoTools', 'cargoWood', 'cargoFood')]
+        if sum((a+49)//50 for a in amounts) > holds[ship]:
+            raise ValueError(f'Ship {i+1} cargo exceeds its holds.')
+
+
 def decode(data):
-    geo = len(data) == GEO_SNAPSHOT_SIZE
-    settings_size = GEO_SETTINGS_SIZE if geo else SETTINGS_SIZE
+    economy = len(data) == ECON_SNAPSHOT_SIZE
+    geo = economy or len(data) == GEO_SNAPSHOT_SIZE
+    settings_size = ECON_SETTINGS_SIZE if economy else GEO_SETTINGS_SIZE if geo else SETTINGS_SIZE
     rows = 16 + settings_size
     if not geo and len(data) != LEGACY_SNAPSHOT_SIZE:
         raise ValueError('World options snapshot differs from the inspected ABI.')
@@ -104,6 +149,8 @@ def decode(data):
     settings = dict(zip(SETTINGS_FIELDS, struct.unpack_from(SETTINGS_FORMAT, data, 16)))
     if geo:
         settings.update(zip(GEO_FIELDS, struct.unpack_from(f'<{len(GEO_FIELDS)}i', data, ROWS_OFFSET)))
+    if economy:
+        settings.update(zip(ECON_FIELDS, struct.unpack_from(f'<{len(ECON_FIELDS)}i', data, 16+GEO_SETTINGS_SIZE)))
     if state == 0:
         if count or seed or any(settings.values()) or any(data[rows:]):
             raise ValueError('An absent preview contains data.')
@@ -135,7 +182,9 @@ def decode(data):
         _quota_limits(settings, count)
         if geo:
             _geo_limits(settings, count)
-    if state and settings['cargoMode']:
+        if economy:
+            _economy_limits(settings, count)
+    if state and settings['cargoMode'] and not economy:
         used = sum((settings[key] + 49) // 50 for key in ('cargoTools', 'cargoWood', 'cargoFood'))
         if used > (8 if settings['startingFleet'] == 1 else 4):
             raise ValueError('Preview cargo exceeds trade-ship holds.')

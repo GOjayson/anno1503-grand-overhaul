@@ -9,6 +9,23 @@ from anno1503_overhaul.world_preview_package import current_food_preview, stage_
 
 
 class PreviewPackageTests(unittest.TestCase):
+    def test_solo_navy_update_2_compatibility_is_profile_specific(self):
+        from anno1503_overhaul import navy_install
+        from anno1503_overhaul.unified_world import WORLD_RUNTIME
+
+        old = navy_install._V7_SOLO
+        for (food, guard), pair in old.items():
+            for culture, previous in enumerate(pair):
+                flags = dict(lan_multiplayer=False, food_overhaul=food, bug_fixes=guard,
+                             culture_buildings=bool(culture), navy_overhaul=True, world_settings=True)
+                current = navy_install._world_files(flags)
+                self.assertNotEqual(current[WORLD_RUNTIME], previous)
+                prior = navy_install._world_files(flags, installed_pin=previous)
+                self.assertEqual(prior, {**current, WORLD_RUNTIME: previous})
+                for other in (pair[1-culture], 'e'*64):
+                    with self.assertRaises(ValueError):
+                        navy_install._world_files(flags, installed_pin=other)
+
     def test_select_food_reader_by_runtime_generation(self):
         self.assertFalse(current_food_preview(False, None))
         self.assertFalse(current_food_preview(True, alcohol.PREVIOUS_VERSION))
@@ -25,7 +42,7 @@ class PreviewPackageTests(unittest.TestCase):
         struct.pack_into('<I', current, 0, len(current))
         struct.pack_into('<I', current, 16, 3200)
         struct.pack_into('<I', current, 16 + 3200 + 40, 1)
-        for geography, size, capacity in ((False, 368, 6016), (True, 3200, 8848)):
+        for geography, size, capacity in ((False, 368, 6016), (True, 3492, 9140)):
             files, namespace = {}, {}
             metadata = stage_preview_reader(files, geography=geography)
             self.assertEqual(metadata, dict(settings_size=size, preview_size=capacity))
@@ -37,6 +54,11 @@ class PreviewPackageTests(unittest.TestCase):
                 view = namespace['decode'](current)
                 self.assertEqual(view['settings']['captainLevel'], 10)
                 self.assertEqual(view['islands'][0]['rotation'], 1)
+                extended = bytearray(current)
+                extended[3216:3216] = bytes(292)
+                struct.pack_into('<I', extended, 0, capacity)
+                struct.pack_into('<I', extended, 16, size)
+                self.assertEqual(namespace['decode'](extended)['islands'], view['islands'])
             else:
                 with self.assertRaises(ValueError):
                     namespace['decode'](current)

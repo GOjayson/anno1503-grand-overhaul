@@ -13,15 +13,21 @@ _NAMES = (b'Mara', b'Pieter', b'Ines', b'Willem', b'Duarte', b'Lucia', b'Hendrik
           b'Mateo', b'Beatriz', b'Joris', b'Klara', b'Raffaele', b'Sabine', b'Tomas', b'Anne')
 
 
-def captain_record(level: int, owner: int = 0) -> bytes:
+def captain_record(level: int, owner: int = 0, *, escort: int = 0) -> bytes:
     """Create one complete V3 NAVY child for a freshly generated ship."""
     if type(level) is not int or not 1 <= level <= len(_RANK_XP):
         raise ValueError('Choose a starting captain level from 1 to 10.')
     if type(owner) is not int or not 0 <= owner < len(_NAMES):
         raise ValueError('The starting captain needs a valid owner.')
+    if type(escort) is not int or not 0 <= escort <= 2:
+        raise ValueError('Choose a starting ship from the current fleet.')
+    # Preserve all legacy lead IDs and give each escort a separate range.
+    # Leave one number between ranges so sibling ships get different names
+    # from the same 16-name rotation that the Navy module uses on recruitment.
+    serial = owner + 1 + escort * (len(_NAMES) + 1)
     # No skills, partial sailing XP, active timers, salvo or combat grace.
     # All regular points and the Admiral's legendary choice derive from XP.
-    body = pack('<6I20s', 3, owner + 1, _RANK_XP[level - 1], 0, 0, 0, _NAMES[owner])
+    body = pack('<6I20s', 3, serial, _RANK_XP[level - 1], 0, 0, 0, _NAMES[(serial - 1) % len(_NAMES)])
     body += b'\xff' * 18 + bytes(2)
     check = 2166136261
     for byte in body:
@@ -62,7 +68,7 @@ def commission_lead_ship(player: bytes, offset: int, owner: int, level: int) -> 
     start = offset + 8
     if (offset < 8 or start + 16 > len(player) or unpack_from('<II', player) != (0, owner)
             or player[offset:offset+6] != b'SCHIFF'
-            or unpack_from('<H', player, start + 2)[0] not in (1502, 1503)
+            or unpack_from('<H', player, start + 2)[0] not in (1502, 1503, 1505)
             or unpack_from('<I', player, start + 4)[0] != owner):
         raise ValueError(error)
     size, = unpack_from('<H', player, offset + 6)
