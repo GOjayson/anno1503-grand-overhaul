@@ -39,7 +39,11 @@ WEXPORT void navy_discover(void *ship,int x,int z,unsigned char r,unsigned flags
     typedef void (*Reveal)(void *,int,int,unsigned char,unsigned,int);
     void *world=PTR(ship,0x20);
     Reveal reveal=METHOD(Reveal,world,0x1a0);
-    uint64_t skills=viewer==0 ? navy_skills(ship) : 0;
+    uint64_t skills=(unsigned)viewer<navy_player_limit() ? navy_skills(ship) : 0;
+#ifdef ANNO_NAVY_OVERHAUL
+    if (skills && navy_network() && (!PTR(ship,0x270) ||
+        FIELD(uint32_t,PTR(ship,0x270),8)!=(unsigned)viewer)) skills=0;
+#endif
     if (skills && r==14 && flags==5) r=(unsigned char)radius(skills);
     reveal(world,x,z,r,flags,viewer);
     if ((skills&NAVY_CARTOGRAPHER) && flags==5)
@@ -81,6 +85,12 @@ typedef struct {
 } Report;
 static Report logs[512];
 static unsigned count;
+#ifdef ANNO_NAVY_OVERHAUL
+void navy_watch_begin(void) {
+    memset(logs,0,sizeof logs);
+    count=0;
+}
+#endif
 static Report *log_for(void *ship) {
     for (unsigned i=0;i<count;i++) if (logs[i].ship==ship) return &logs[i];
     return NULL;
@@ -100,7 +110,7 @@ const char *navy_report(void *ship,uint64_t skill) {
 /* Scout property 0 at 410ad and 41542. Use the same ore methods. A
  * generic scan with flag 2 would also collect treasure at 41473. */
 static void mark_ore(void *o,void *island,float x,float z,float limit,
-                         uintptr_t base,uintptr_t game) {
+                         uintptr_t base,uintptr_t game,unsigned player) {
     typedef uint32_t (*Known)(void *,int);
     typedef void (*Reveal)(void *,int,uint32_t);
     if (FIELD(uintptr_t,o,0)!=base+0xf58e8 || FIELD(int32_t,o,0x38)<=0 ||
@@ -123,24 +133,32 @@ static void mark_ore(void *o,void *island,float x,float z,float limit,
     if ((uintptr_t)known!=base+0x718d0 || (uintptr_t)reveal!=base+0x718b0) return;
 #endif
     uint32_t mask=known(o,0);
-    if (mask&1) return;
+    uint32_t bit=1u<<player;
+    if (mask&bit) return;
     /* Island scout branch 41216..41468. Queue the native discovery
      * announcement at the actual deposit before publishing the bit.
      * The concrete World's +1a8 checks its notification service. */
     typedef void (*Event)(void *,unsigned,const float *,unsigned,unsigned,unsigned,unsigned);
     void *world=PTR(island,0x38);
-    if (FIELD(uintptr_t,world,0)!=base+0xff650) return;
+    if (FIELD(uintptr_t,world,0)!=base+0xff650
+#ifdef ANNO_NAVY_OVERHAUL
+        && FIELD(uintptr_t,world,0)!=base+0xff1d8
+#endif
+    ) return;
     Event announce=METHOD(Event,world,0x1a8);
 #ifndef NAVY_WATCH_FIXTURE
     if ((uintptr_t)announce!=base+0xdfe40) return;
 #endif
     static const unsigned event[]={13,16,14,17,15}; /* iron, gold, salt, gems, marble */
     float position[3]={ox,0,oz};
-    announce(world,event[id-1560],position,9,0,0,255);
-    reveal(o,0,mask|1u);
+#ifdef ANNO_NAVY_OVERHAUL
+    if (!navy_network() || FIELD(uint32_t,world,0x1e4)==player)
+#endif
+        announce(world,event[id-1560],position,9,0,0,255);
+    reveal(o,0,mask|bit);
 }
 
-static void deposits(void *island,float x,float z,float limit,uintptr_t base,uintptr_t game) {
+static void deposits(void *island,float x,float z,float limit,uintptr_t base,uintptr_t game,unsigned player) {
     typedef void *(*First)(void *,unsigned,unsigned);
     typedef void *(*Next)(void *,void *);
     void *list=PTR(island,0x48);
@@ -154,7 +172,7 @@ static void deposits(void *island,float x,float z,float limit,uintptr_t base,uin
     void *o=first(list,FIELD(uint16_t,island,8),FIELD(uint16_t,island,10));
     for (;o && ++steps<=4096;) {
         if (PTR(o,0x10)!=island) break;
-        mark_ore(o,island,x,z,limit,base,game);
+        mark_ore(o,island,x,z,limit,base,game,player);
         void *following=next(list,o);
         if (following==o) break;
         o=following;
@@ -172,12 +190,13 @@ static void ship_name(void *ship,char title[48]) {
 static void survey(void *ship,unsigned range) {
     uintptr_t base=watch_base(), game=game_base();
     void *world=PTR(ship,0x20), *owner=PTR(ship,0x270);
-    if (!base || !game || !navy_singleplayer(world) || !owner ||
+    if (!base || !game || !navy_simulation(world) || !owner ||
         FIELD(uintptr_t,ship,0)!=base+0xee000 || FIELD(int16_t,ship,0xc0)<=0 ||
         (FIELD(uint16_t,ship,0x54)&0x0e) || FIELD(uintptr_t,owner,0)!=base+0xfabe0 ||
-        FIELD(uint32_t,owner,8) || PTR(owner,0x10)!=world) return;
+        FIELD(uint32_t,owner,8)>=navy_player_limit() || PTR(owner,0x10)!=world) return;
+    unsigned player=FIELD(uint32_t,owner,8);
     void *table=PTR(world,0x210);
-    if (!table || FIELD(uintptr_t,table,0)!=base+0xfdbc0 || PTR(table,8)!=owner) return;
+    if (!table || FIELD(uintptr_t,table,0)!=base+0xfdbc0 || PTR(table,8+8*player)!=owner) return;
     float x=FIELD(float,ship,0x28), z=FIELD(float,ship,0x30), limit=(float)range*range;
     for (unsigned i=0;i<255;i++) {
         void *island=PTR(world,0x6640+8*i);
@@ -189,7 +208,7 @@ static void survey(void *ship,unsigned range) {
         float right=a+FIELD(uint16_t,island,12), bottom=b+FIELD(uint16_t,island,14);
         float dx=x<a ? a-x : x>right ? x-right : 0;
         float dz=z<b ? b-z : z>bottom ? z-bottom : 0;
-        if (dx*dx+dz*dz<=limit) deposits(island,x,z,limit,base,game);
+        if (dx*dx+dz*dz<=limit) deposits(island,x,z,limit,base,game,player);
     }
 }
 
@@ -226,8 +245,14 @@ static int contacts(void *ship,Report *r,uint64_t skills) {
     void *world=PTR(ship,0x20), *owner=PTR(ship,0x270);
     if (!world || !owner || !base) return 0;
     void *table=PTR(world,0x210);
+#ifdef ANNO_NAVY_OVERHAUL
+    unsigned player_id=FIELD(uint32_t,owner,8);
+    if (!table || FIELD(uintptr_t,table,0)!=base+0xfdbc0 || player_id>=navy_player_limit() ||
+        PTR(table,8+8*player_id)!=owner || FIELD(uintptr_t,owner,0)!=base+0xfabe0 ||
+#else
     if (!table || FIELD(uintptr_t,table,0)!=base+0xfdbc0 || PTR(table,8)!=owner ||
         FIELD(uintptr_t,owner,0)!=base+0xfabe0 || FIELD(uint32_t,owner,8)!=0 ||
+#endif
         PTR(owner,0x10)!=world) return 0;
     float x=FIELD(float,ship,0x28), z=FIELD(float,ship,0x30);
     unsigned range=radius(skills);
@@ -235,7 +260,12 @@ static int contacts(void *ship,Report *r,uint64_t skills) {
     int hostiles=0;
     float limit=(float)range*range, nearest=limit;
     const char *bearing=NULL;
+#ifdef ANNO_NAVY_OVERHAUL
+    for (unsigned i=0;i<32;++i) {
+        if (i==player_id) continue;
+#else
     for (unsigned i=1;i<32;++i) {
+#endif
         void *player=PTR(table,8+8*i);
         if (!player) continue;
         if (FIELD(uintptr_t,player,0)!=base+0xfabe0 ||
@@ -276,6 +306,10 @@ static int contacts(void *ship,Report *r,uint64_t skills) {
 }
 void navy_watch(void *ship,uint64_t mask) {
     if (mask&NAVY_EXPEDITION) survey(ship,sight_radius(mask));
+#ifdef ANNO_NAVY_OVERHAUL
+    if (navy_network() && FIELD(uint32_t,PTR(ship,0x20),0x1e4)!=FIELD(uint32_t,PTR(ship,0x270),8))
+        return;
+#endif
     if (!(mask&(NAVY_SIGNAL|NAVY_VIGILANT))) return;
     Report *r=log_for(ship);
     if (!r && count<512) { r=logs+count++; r->ship=ship; }

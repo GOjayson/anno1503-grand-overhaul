@@ -43,6 +43,10 @@ static void *coop_method(const unsigned char *object, size_t slot)
     return *(void *const *)(coop_pointer(object, 0) + slot);
 }
 
+#ifdef ANNO_NAVY_OVERHAUL
+#include "navy_orders.h"
+#endif
+
 static CoopSelection coop_read_selection(const unsigned char *actor)
 {
     CoopSelection state;
@@ -76,6 +80,15 @@ __declspec(dllexport) unsigned int AnnoMenuCoopCopyCommand(unsigned char *destin
        supply a trusted marker through an ordinary command payload. */
     const uint16_t opcode = get16(payload - 8);
     const uint16_t sender = get16(payload - 4);
+#ifdef ANNO_NAVY_OVERHAUL
+    if ((get16(destination - 4) & 0xffu) == NAVY_OPCODE) {
+        destination[-3] = 0;
+        if (opcode == NAVY_OPCODE && length == sizeof(NavyOrder) && length == get16(payload - 6) &&
+            sender < MENU_NATIVE_FLAG_COUNT)
+            destination[-3] = navy_flags[sender];
+        return length;
+    }
+#endif
     if (opcode == get16(destination - 4) && length == get16(payload - 6)) {
         const uint16_t routed = coop_stamp_command(opcode, sender, menu_coop_active());
         destination[-3] = (unsigned char)(routed >> 8u);
@@ -223,6 +236,12 @@ __declspec(dllexport) const unsigned char *AnnoMenuCoopBeginCommand(unsigned cha
     const uint16_t wire = get16(record);
     unsigned int opcode = wire;
     const unsigned int tag = wire >> 8u;
+#ifdef ANNO_NAVY_OVERHAUL
+    if ((wire & 0xffu) == NAVY_OPCODE) {
+        navy_dispatch(frame, network, record, tag);
+        return frame + COOP_COMMAND_NEXT;
+    }
+#endif
     if (tag && tag <= 2 && menu_coop_active()) {
         const unsigned int base = wire & 0xffu;
         if (base >= COOP_FIRST_ACTION && base <= COOP_LAST_ACTION &&
@@ -292,4 +311,7 @@ __declspec(dllexport) void AnnoMenuCoopCloseGame(unsigned char *game)
     if (coop_selection.actor && coop_pointer(game, COOP_GAME_WORLD) == coop_selection.world)
         coop_release_selection();
     ((void (*)(void *))coop_method(game, 0xb0))(game);
+#ifdef ANNO_NAVY_OVERHAUL
+    navy_close_session();
+#endif
 }

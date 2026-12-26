@@ -1,4 +1,4 @@
-"""Native help for the standalone Navy builds. The Captain panel uses English in every pack."""
+"""Native help for Navy Overhaul. The Captain panel uses English in every pack."""
 from __future__ import annotations
 
 
@@ -72,6 +72,14 @@ def articles(locale: str, features: dict) -> dict[str, tuple[str, ...]]:
         Ita="Il capitano inizia con un punto. Passa il mouse su un'abilità in una delle otto schede e fai clic sul più dorato per impararla, anche in mare. Segui le frecce per sbloccare le altre. Una spunta blu indica un'abilità appresa ma inutilizzabile su questa nave.",
         Nl="Een nieuwe kapitein krijgt één punt. Wijs op een van de acht tabbladen een vaardigheid aan en klik op het gouden plusje om die te leren, ook op zee. Volg de pijlen voor de volgorde. Een blauw vinkje betekent dat je schip de geleerde vaardigheid niet kan gebruiken.",
         Spa="El capitán empieza con un punto. Pasa el cursor por una habilidad en una de las ocho pestañas y pulsa el signo más dorado para aprenderla, incluso en alta mar. Sigue las flechas para desbloquear otras. Una marca azul indica que el barco no puede usar la habilidad aprendida.")
+    if features.get("lan_multiplayer"):
+        add("Schiffsmenue",
+            Eng="In [Optionsmenue|multiplayer], captain orders take effect when the game next synchronizes. In co-op you share a fleet. If a teammate changes the same captain first, check the panel before trying again.",
+            Fra="En [Optionsmenue|multijoueur], les ordres concernant les capitaines prennent effet à la prochaine synchronisation. En coopération, vous partagez la flotte. Si un équipier modifie le même capitaine en premier, vérifiez le panneau avant de réessayer.",
+            Ger="Im [Optionsmenue|Mehrspielermodus] werden Kapitänsbefehle bei der nächsten Synchronisierung wirksam. Im Koop-Modus teilen Sie sich eine Flotte. Hat ein Mitspieler denselben Kapitän zuerst geändert, prüfen Sie das Menü vor einem neuen Versuch.",
+            Ita="In [Optionsmenue|multigiocatore], gli ordini per i capitani hanno effetto alla sincronizzazione successiva. In cooperativa condividete la flotta. Se un compagno modifica prima lo stesso capitano, controlla il pannello prima di riprovare.",
+            Nl="Bij [Optionsmenue|meerdere spelers] worden opdrachten voor kapiteins bij de volgende synchronisatie uitgevoerd. In coöp delen jullie een vloot. Heeft een teamgenoot dezelfde kapitein al aangepast, kijk dan in het paneel voordat je het opnieuw probeert.",
+            Spa="En [Optionsmenue|multijugador], las órdenes para los capitanes se aplican en la siguiente sincronización. En cooperativo compartís la flota. Si un compañero modifica antes al mismo capitán, revisa el panel antes de intentarlo de nuevo.")
     # Keep every special topic reachable from the Grand Overhaul entry.
     pages["Schiffsmenue"] += tuple(f"[{stem}|{names[_LOCALES.index(locale)]}]" for stem, names in _TOPICS.items())
 
@@ -178,4 +186,12 @@ def articles(locale: str, features: dict) -> dict[str, tuple[str, ...]]:
             Ita="In Terra Incognita le navi rivelano il terreno e avvistano altre navi entro 48 caselle. Lookout estende il raggio a 56, Nest a 64 e le due abilità insieme a Explore a 72. Il [Uebersichtskarte|terreno cartografato] rimane visibile quando il capitano se ne va.",
             Nl="In Terra Incognita brengen schepen terrein in kaart en zien ze andere schepen binnen 48 vakjes. Lookout vergroot die straal tot 56, Nest tot 64 en beide samen met Explore tot 72 vakjes. Het [Uebersichtskarte|verkende terrein] blijft zichtbaar als de kapitein vertrekt.",
             Spa="En Terra Incognita los barcos revelan terreno y avistan otros barcos en un radio de 48 casillas. Lookout lo amplía a 56, Nest a 64 y ambas junto con Explore a 72. El [Uebersichtskarte|terreno cartografiado] sigue visible cuando se marcha el capitán.")
+        if features.get("lan_multiplayer"):
+            add("Entdecken_und_Erkunden",
+                Eng="In [Optionsmenue|multiplayer], Terra Incognita uses your own fleet and discoveries. Extra range alone cannot reveal undiscovered islands or deposits.",
+                Fra="En [Optionsmenue|multijoueur], Terra Incognita tient compte de votre flotte et de vos découvertes. La portée accrue ne suffit pas à révéler les îles et gisements inconnus.",
+                Ger="Im [Optionsmenue|Mehrspielermodus] berücksichtigt Terra Incognita Ihre eigene Flotte und Ihre Entdeckungen. Die größere Reichweite allein zeigt keine unentdeckten Inseln oder Vorkommen.",
+                Ita="In [Optionsmenue|multigiocatore], Terra Incognita tiene conto della tua flotta e delle tue scoperte. La portata aggiuntiva da sola non rivela isole o giacimenti ancora sconosciuti.",
+                Nl="Bij [Optionsmenue|meerdere spelers] gebruikt Terra Incognita je eigen vloot en ontdekkingen. Alleen een groter bereik maakt onontdekte eilanden of vindplaatsen nog niet zichtbaar.",
+                Spa="En [Optionsmenue|multijugador], Terra Incognita tiene en cuenta tu flota y tus descubrimientos. El alcance adicional por sí solo no revela islas ni yacimientos aún desconocidos.")
     return pages

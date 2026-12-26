@@ -197,10 +197,6 @@ def _contents(locale: str, features: dict):
     links = help_topics.index_links(locale, features)
     markets = {}
     if features.get("navy_overhaul"):
-        # Navy runs only in the two separate development builds.
-        if any(enabled and name not in ("navy_overhaul", "world_settings", "ingame_help")
-               for name, enabled in features.items()):
-            raise ValueError("Navy Help supports Navy alone or with World Settings.")
         links.update(help_navy.index_links(locale, features))
         for stem, lines in help_navy.articles(locale, features).items():
             pages[stem] = lines + pages.get(stem, ())

@@ -13,11 +13,12 @@ from .compiler import compile_dll
 from .filesystem import (COPY_MARKER, atomic_json, checked_path, clone_game, file_sha, read_copy_marker,
                          safe_child, update_copy_marker)
 from .food_household import _compiler
+from .frozen_runner import source_directory
 from .navy_native import IMPORTS, LIBRARY, transform
 from .world_runtime_build import STOCK_SHA256, normalize_pe_metadata
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCES = Path(__file__).resolve().parent / 'native' / 'navy'
+SOURCES = source_directory() / 'native' / 'navy'
 VERSION = '0.2.0-dev.12'
 DEFAULT = ROOT / '.local' / 'game-copies' / ('Navy Overhaul ' + VERSION + ' Academy')
 COMPILER = ROOT / '.local' / 'toolchain' / 'ziglang' / 'zig.exe'
@@ -25,18 +26,20 @@ HEADER = '7a188648d446bf2794663d6c70cb8a75908aef8b39ef046666f080d974808437'
 RECORD = '.navy-overhaul.json'
 
 
-def _exports(data):
+def _exports(data, *, multiplayer=False):
     parser = ROOT / 'legacy/world_settings/activation/pe_exports.py'
     module = importlib.util.spec_from_file_location('_navy_pe_exports', parser)
     reader = importlib.util.module_from_spec(module)
     module.loader.exec_module(reader)
     names = {name for items in IMPORTS.values() for name in items}
     names.add('navy_chart_radius')
+    if multiplayer:
+        names.update(('navy_begin_session', 'navy_replay_order'))
     if set(reader.exports(data, names)) != names:
         raise ValueError('The Navy module exports an unexpected interface.')
 
 
-def compile_navy(compiler=COMPILER):
+def compile_navy(compiler=COMPILER, *, multiplayer=False):
     zig, options = _compiler(compiler)
     with tempfile.TemporaryDirectory(prefix='anno-navy-') as name:
         work = Path(name)
@@ -45,12 +48,13 @@ def compile_navy(compiler=COMPILER):
                  'holds.c', 'quarters.c']
         cmd = [str(zig), 'cc', '-target', 'x86_64-windows-gnu', '-std=c11', '-O2',
                '-g0', '-Wall', '-Wextra', '-Werror', '-shared',
+               *(['-DANNO_NAVY_OVERHAUL'] if multiplayer else []),
                *(str(SOURCES / item) for item in units), '-luser32', '-lgdi32', '-o', str(out)]
         run = compile_dll(cmd, cwd=work, label='Navy Overhaul', timeout=240, **options)
         if run.returncode:
             raise ValueError(run.stdout)
         data, _ = normalize_pe_metadata(out.read_bytes())
-        _exports(data)
+        _exports(data, multiplayer=multiplayer)
         return data
 
 
@@ -83,14 +87,19 @@ ASSETS = {
     'Figuren.addon': '5f4ad6580248aeead7156da9189157eb6fd6a939ffad312ec4f6865ac6aad525',
     'Data/FensterAddOn.dat': 'db748849647069c3ace6c1ad56a371c38d23b926aebaf5c6e3829c274d361426',
 }
-# The public selector stays disabled until compatibility and live play are
-# verified. These fingerprints bind the independent development build.
+# These fingerprints bind the independent development build.
 EXPECTED = {
     'View.dll': '5fa3a5d883a417f90cf7ceb5ee1f74c4a814c65937071ba28667803ea497ab93',
     'AnnoWelt.dll': 'bae553a902b07c048361d8eb12241058653585fd9fe167c7d59b5608343badfa',
     'AnnoScene.dll': '14e8aa3d0e6416650f199818a1a1c81a3c82dce096455d3efeded1616284605f',
     LIBRARY: '3a1e70975fd8803834f8f482a1b5d56b261e70795a589834a3b6a58cedbec02f',
 }
+
+
+def managed_pin(multiplayer: bool) -> str:
+    """Keep the LAN-aware captain library separate from the solo build."""
+    return ('a0a5604a354ccf27c89a9d79a569e1f77de2bd12270a84d4a006144e6f07a721'
+            if multiplayer else EXPECTED[LIBRARY])
 
 
 def _backup(folder, name):

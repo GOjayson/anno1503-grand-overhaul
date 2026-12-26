@@ -53,6 +53,8 @@ def _selection(profile: dict) -> dict:
 
 def _install_mode(features: dict) -> str:
     if not features['lan_multiplayer']:
+        if features.get('navy_overhaul'):
+            return 'navy'
         return 'singleplayer'
     return 'unified' if features['world_settings'] else 'multiplayer'
 
@@ -112,7 +114,13 @@ def _verify_journal(root: Path, *, installed: bool = True) -> dict:
     if installed:
         from .ingame_help import verify_journal
         try:
-            verify_journal(root, backup, _read_install(root) or {}, record)
+            installation = _read_install(root) or {}
+            verify_journal(root, backup, installation, record)
+            if (installation.get('profile', {}).get('features', {}).get('navy_overhaul')
+                    or 'navy_version' in installation
+                    or any(item['name'].casefold() == 'navyoverhaul.dll' for item in record['edits'])):
+                from .navy_install import verify_install
+                verify_install(root, installation, record)
         except ValueError as exc:
             raise InstallerError(str(exc)) from exc
     return record
@@ -126,7 +134,7 @@ def _verify_food06_bug_fixes(root: Path, record: dict, journal: dict | None = No
     shortcut launches. Older standalone Bug Fixes versions retain their own
     separately versioned package verifier.
     """
-    if record.get('food_version') != FOOD06_VERSION:
+    if record.get('food_version') != FOOD06_VERSION and 'navy_version' not in record:
         return
     features = record.get('profile', {}).get('features', {})
     binding = ('bug_fixes_version', 'bug_fix_quests', 'bug_fix_sounds')
@@ -214,8 +222,8 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
     if food_version is not None and not features['food_overhaul']:
         raise InstallerError('A Food version requires Food overhaul to be enabled.')
     requested_food_version = FOOD06_VERSION if features['food_overhaul'] else None
-    if baseline_dir is not None and (culture or features['lan_multiplayer']):
-        raise InstallerError('Culture Buildings and Multiplayer require the current public preparation recipes.')
+    if baseline_dir is not None and (culture or features['lan_multiplayer'] or features['navy_overhaul']):
+        raise InstallerError('Culture Buildings, Navy and Multiplayer require the current public preparation recipes.')
     source, target = validate_roots(source_game, copy_game, REPO)
     languages = installed_locales(source)
     if target.exists():
@@ -304,9 +312,9 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
         raise InstallerError('This Windows installer needs a public World Settings recipe. Prepare it without Advanced development files.')
     if (metadata['kind'] == BUG_FIXES_PACKAGE_KIND) != bug_fixes_only:
         raise InstallerError('The prepared package does not match the standalone Bug Fixes selection.')
-    if (features['lan_multiplayer'] and not (bug_fixes_only or features['food_overhaul'])
+    if ((features['lan_multiplayer'] or features['navy_overhaul']) and not (bug_fixes_only or features['food_overhaul'])
             and metadata['kind'] != 'anno1503-food-installer-package'):
-        raise InstallerError('This Multiplayer installation needs its original-game recovery package.')
+        raise InstallerError('This installation needs its original-game recovery package.')
     if features['bug_fixes']:
         from .ambient_sound import ambient_sound_assets
 
@@ -369,10 +377,14 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
     if is_food06:
         result.update(alcohol_version=alcohol_version, new_world_required=metadata['new_world_required'],
                       old_save_migration_supported=metadata['old_save_migration_supported'],
-                      world_settings_supported=mode == 'unified' or metadata['world_settings_supported'])
+                      world_settings_supported=mode == 'unified' or (mode == 'navy' and features['world_settings'])
+                      or metadata['world_settings_supported'])
     if city_statistics_guard is True:
         result['city_statistics_guard'] = True
-    if culture or features['lan_multiplayer']:
+    if features['navy_overhaul']:
+        from .navy import VERSION
+        result['navy_version'] = VERSION
+    if culture or features['lan_multiplayer'] or features['navy_overhaul']:
         result['launch_mode'] = mode
     return result
 
@@ -473,6 +485,8 @@ def install(source_game: Path, copy_game: Path, profile: dict, *,
             record['launcher_runtime'] = launcher_runtime
         if 'launch_mode' in plan:
             record['launch_mode'] = mode
+        if 'navy_version' in plan:
+            record['navy_version'] = plan['navy_version']
         if features['food_overhaul']:
             record['alcohol_version'] = plan['alcohol_version']
         help_edits = ()
@@ -485,7 +499,7 @@ def install(source_game: Path, copy_game: Path, profile: dict, *,
             edit = adapter._transactions().Edit
             help_edits = tuple(edit(page.name, page.before, page.after, len(page.before)) for page in pages)
             record['help_pages'] = len(help_edits)
-        if features['food_overhaul'] or features['culture_buildings'] or features['lan_multiplayer']:
+        if features['food_overhaul'] or features['culture_buildings'] or features['lan_multiplayer'] or features['navy_overhaul']:
             with TemporaryDirectory(prefix='overlays-', dir=_workspace()) as workspace:
                 additional, multiplayer = _prepare_overlays(
                     source, root, Path(workspace), prepared, bug_fix_edits, features, mode, progress,
@@ -546,7 +560,7 @@ def _prepare_overlays(source, root, workspace, prepared, bug_fix_edits, features
                          culture_buildings=features['culture_buildings'],
                          city_statistics_guard=features['bug_fixes'])
         combined = (*drinks, *other)
-        if not features['lan_multiplayer']:
+        if not features['lan_multiplayer'] and not features.get('navy_overhaul'):
             return combined, None
         staging = workspace / 'drinks'
         staging.mkdir()
@@ -563,9 +577,13 @@ def _prepare_overlays(source, root, workspace, prepared, bug_fix_edits, features
         )
         replaces = {name for name in payload if name in {
             'AnnoFrame.dll', 'AnnoScene.dll', 'AnnoDisplay.dll', 'AnnoWelt.dll',
-            'CompLogic.dll', 'CompLogicClassic.dll',
+            'CompLogic.dll', 'CompLogicClassic.dll', 'View.dll',
         }}
         changes.apply(payload, replaces=replaces, creates=payload.keys() - replaces)
+    if features.get('navy_overhaul'):
+        from .navy_install import apply_navy
+        progress('Preparing Navy Overhaul, ship controls and captain skills…')
+        apply_navy(source, changes, workspace, features, compiler_path())
     return changes.edits(), multiplayer
 
 
@@ -601,7 +619,7 @@ def restore(copy_game: Path, *, progress=lambda _: None, _paired=False) -> dict:
         if record and not record['profile']['features']['food_overhaul']:
             # Check owned preimages from the journal and every unowned stock file in place.
             original_files = {}
-            if features.get('culture_buildings') or record.get('launch_mode') in ('multiplayer', 'unified'):
+            if features.get('culture_buildings') or record.get('launch_mode') in ('navy', 'multiplayer', 'unified'):
                 tx = adapter._transactions()
                 backup = tx._path(root, tx.BACKUP, target=False)
                 original_files = {entry['name']: tx._path(backup, 'before/' + entry['name'], target=False)
@@ -632,6 +650,19 @@ def installed_launch_kind(record: dict | None) -> str | None:
         return None
     features = selected['features']
     mode = record.get('launch_mode')
+    if features.get('navy_overhaul') or 'navy_version' in record or mode == 'navy':
+        from .navy import VERSION
+        from .profile import ProfileError, validate_profile
+        try:
+            if validate_profile(selected) != selected:
+                return None
+        except ProfileError:
+            return None
+        if (features.get('navy_overhaul') is not True or record.get('navy_version') != VERSION
+                or mode != _install_mode(features)):
+            return None
+        if mode == 'navy':
+            return None if 'multiplayer' in record else 'navy'
     if mode in ('multiplayer', 'unified'):
         multiplayer = record.get('multiplayer')
         if not isinstance(multiplayer, dict) or features.get('lan_multiplayer') is not True:
@@ -702,7 +733,8 @@ def launch_installed_game(copy_game: Path, *, progress=None, multiplayer=False, 
     marker = read_copy_marker(root)
     record = _read_install(root)
     route = installed_launch_kind(record)
-    if _unified_shortcut and route != 'unified':
+    if _unified_shortcut and route != 'unified' and not (
+            route == 'navy' and record['profile']['features']['world_settings']):
         raise InstallerError('This shortcut requires its original combined World Settings installation.')
     if marker['phase'] != 'installed' or route is None:
         selected = record.get('profile') if isinstance(record, dict) else None
@@ -714,6 +746,11 @@ def launch_installed_game(copy_game: Path, *, progress=None, multiplayer=False, 
         raise InstallerError('Install the selected features before starting this copy.')
     journal = _verify_journal(root)
     _verify_food06_bug_fixes(root, record, journal)
+    if route == 'navy':
+        from .navy_install import launch
+        if _unified_shortcut and checked_path(Path(sys.executable)) != _menu_worker(record):
+            raise InstallerError('This shortcut belongs to a different launcher version. Use Start Anno in Setup.')
+        return launch(root, record, progress=progress)
     if route in ('world', 'food06-world'):
         return launch_world_settings(root)
     if route in ('multiplayer', 'unified'):
@@ -801,7 +838,7 @@ def launch_world_settings(copy_game: Path):
     marker = read_copy_marker(root)
     record = _read_install(root)
     route = installed_launch_kind(record)
-    if route == 'unified':
+    if route == 'unified' or (route == 'navy' and record['profile']['features']['world_settings']):
         return launch_installed_game(root)
     if route not in ('world', 'food06-world'):
         raise InstallerError('Install World Settings on this copy before starting its launcher.')
@@ -834,12 +871,13 @@ def create_world_shortcut(copy_game: Path):
     marker = read_copy_marker(root)
     record = _read_install(root)
     route = installed_launch_kind(record)
-    if marker['phase'] != 'installed' or route not in ('world', 'food06-world', 'unified'):
+    if marker['phase'] != 'installed' or not (route in ('world', 'food06-world', 'unified')
+            or (route == 'navy' and record['profile']['features']['world_settings'])):
         raise InstallerError('Install World Settings before creating its shortcut.')
     journal = _verify_journal(root)
     _verify_food06_bug_fixes(root, record, journal)
     retained = record.get('launcher_runtime')
-    if route == 'unified':
+    if route in ('unified', 'navy'):
         # This installation owns its World Settings runtime through the journal.
         # Its stock/Food base package has no standalone World launcher script.
         worker = _menu_worker(record)

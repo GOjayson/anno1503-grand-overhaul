@@ -1,4 +1,4 @@
-"""Verify the ANSI profile and the file-only callers of OBJCAPS_PROFILE."""
+"""Verify local profile selection, Frame save paths and file-only OBJCAPS_PROFILE reads."""
 
 from hashlib import sha256
 
@@ -9,13 +9,72 @@ PROFILE_GETTER = 0xA2A22
 SAVE_PATH_CALLS = ((PROFILE_GETTER, bytes.fromhex("4983c00841c60000"), "AnnoTrialSaveProfile"),)
 
 
-def save_profile_arguments(address: int) -> bytes:
+# The native selector writes the active menu profile at +c6c90. Paths
+# that substitute an overlay name first copy it to +c6c50 for restoration.
+# Check the setter, both conditional copies, restore and native sprintf.
+_PROFILE_LAYOUT = (
+    (0x52D0D, 0x52D3D, "72fcd7b82deb84bc3c6142e155c8c250244b02df6e0bb8c57784239bba3fa121"),
+    (0x4FB67, 0x4FBE9, "c8bfee6e1154e2965827be28967f8950979c271cef809d485cfdea0790797f81"),
+    (0x54802, 0x54889, "a6d2b941c1b200f53059f80c48ae95bd57683cd0de5a6e074996941d92348a23"),
+    (0x5783A, 0x57898, "f703a01b9d94833940c089360153e7a8d5395e8ec008ca37664e51baf32288d2"),
+    (0x013A0, 0x013FE, "073a525038390389dc8021d0666a9991f2275f2af32dbb1995b33cc2b91668c0"),
+)
+
+# (argument setup, LEA RDX, end of CALL, SHA-256 of setup through CALL)
+# Seven callers ask the overlay for a name again. The mode-1 open at
+# +43cfa uses +c6c90 instead. All pass Documents and SaveGame in R8/R9,
+# profile and filename on the stack, then load the format and destination.
+_FRAME_PATHS = (
+    (0x3E33B, 0x3E36B, 0x3E37B, "fae0589395abf82d19347c4335582dcf21f777614cbe7b0f87523be37b77aafe"),
+    (0x3E9D3, 0x3EA0A, 0x3EA1D, "73bf9f4adc23293b8acec1e5807bcaf0c897560b78d9789897c90f55878ac5cf"),
+    (0x40024, 0x4005B, 0x4006F, "d107fc9b4ab6ed1361c4c5f5822c37d0a6fdb370685e6ac4c4e005b031bbda5f"),
+    (0x43CC4, 0x43CEE, 0x43CFF, "e94031ba61d0a6c92244a321dc3b5da146d1e4937774c42bfed7b6543dae9f27"),
+    (0x4BBDE, 0x4BC14, 0x4BC24, "cd633852676a84d9242d7a10ce8a44a5c360124e61b621d4e7a102088d6b974e"),
+    (0x55B46, 0x55B7C, 0x55B8F, "d8c1567ac3cd1124f467c2e00473a8d96017acafdd9f325b24f0474398f3989d"),
+    (0x5A61F, 0x5A653, 0x5A666, "c950e656c7d0d683a5d2b4492c38ca27d0aedc46502b8d040a59ff4e04c81201"),
+    (0x5A7AA, 0x5A7DE, 0x5A7F1, "02bdc9a3a6fb4171627431fe9618e02b72c20229c13e64af0bb08a178b2da166"),
+)
+
+
+def verified_frame_save_paths(original: bytes):
+    """Prove the formatter ABI and exact argument sources on the effective Frame."""
+    image = PE(original)
+    functions = image.function_table()
+
+    def verify(start, end, digest):
+        if (not image.executable(start, end - start)
+                or not any(first <= start < end <= last for first, last, _ in functions)
+                or sha256(image.read(start, end - start)).hexdigest() != digest):
+            raise ValueError(f"Native save profile or path layout changed at {start:#x}.")
+
+    for proof in _PROFILE_LAYOUT:
+        verify(*proof)
+    literals = b"%s\\%s\\%s\\%s".ljust(16, b"\0") + b"SaveGame\0"
+    if image.read(0xA3010, len(literals)) != literals:
+        raise ValueError("The native SaveGame format or directory changed.")
+    calls = []
+    for start, site, end, digest in _FRAME_PATHS:
+        verify(start, end, digest)
+        calls.append((site, image.read(site, end - site), "AnnoMenuSavePath"))
+    return tuple(calls)
+
+
+def save_profile_arguments(address: int, before: bytes = b"") -> bytes:
     # The existing initialization hooks reconstruct the game ID themselves.
     # Pass the original local ANSI name in the unused RDX, before it expires.
     if address == 0x4AE97:
         return bytes.fromhex("488bd3")  # mov rdx, rbx
     if address == 0x494CE:
         return bytes.fromhex("488bd5")  # mov rdx, rbp
+    for _, site, end, _ in _FRAME_PATHS:
+        if address != site:
+            continue
+        if len(before) != end - site:
+            raise ValueError("Missing the reviewed save path arguments.")
+        # LEA RDX,[R9-16] points to the identical format at +a3010.
+        # Keep each original LEA RCX and fit a six-byte indirect call
+        # without touching the instruction following the five-byte CALL.
+        return bytes.fromhex("498d51f0") + before[7:-5]
     return b""
 
 

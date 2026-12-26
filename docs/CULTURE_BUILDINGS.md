@@ -1,8 +1,8 @@
 # Culture Buildings
 
-> **v0.12.0-beta.1** adds Decorative and Functional menus to the Windows
-> installer. Keep older saves with their matching installation. When
-> enabling the new Food overhaul, start a new endless world.
+> The **v0.13.0-beta.1 candidate** changes the sizes and IDs of working
+> homes. Use a fresh modded copy. Keep older towns with their matching
+> installation. See [House variations](#house-variations) for plot sizes.
 
 Select **Culture Buildings** in [Windows Setup](INSTALLER.md) and choose
 **Start Anno**. For LAN play, enable the same features on both computers.

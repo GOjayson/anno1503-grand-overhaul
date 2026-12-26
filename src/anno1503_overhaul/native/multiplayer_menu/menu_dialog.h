@@ -411,7 +411,7 @@ static INT_PTR CALLBACK multiplayer_dialog(HWND window, UINT message, WPARAM wpa
         else if (LOWORD(wparam) == MENU_COOP)
             SetDlgItemTextW(window, MENU_STATUS,
                 SendDlgItemMessageW(window, MENU_COOP, BM_GETCHECK, 0, 0) == BST_CHECKED ?
-                    L"Enable co-op on both PCs. The host picks one flag for both players." : L"");
+                    L"Enable co-op on both PCs. To reload, keep the host name and pair without a new map." : L"");
         else return FALSE;
         return TRUE;
     case WM_TIMER:
@@ -477,6 +477,13 @@ static void open_multiplayer_menu(unsigned char *selector, unsigned action)
                         L"World Settings", MB_OK | MB_ICONERROR);
         } else {
             menu_set_plan(&menu.reply.plan);
+            if (!menu_begin_save_profile(frame)) {
+                anno_menu_clear_closed_session(frame);
+                MessageBoxW(owner, L"Select a valid local Anno profile before opening multiplayer.",
+                            L"Multiplayer", MB_OK | MB_ICONERROR);
+                active = false;
+                return;
+            }
             const unsigned callback = menu.reply.plan.role == TRIAL_HOST ? 0x50330 : 0x50490;
             ((void (*)(unsigned char *))(frame + callback))(selector);
             anno_menu_clear_closed_session(frame);

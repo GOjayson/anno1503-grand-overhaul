@@ -83,6 +83,27 @@ class FrozenRunner(unittest.TestCase):
         self.assertEqual(value, dict(args=['literal with spaces', '--game-dir', 'C:/Games/Anno'],
                                     path0=str(self.script.parent), name='__main__'))
 
+    def test_navy_uses_manifest_sources_when_frozen(self):
+        # Execute both modules with PyInstaller's __file__ layout. An ordinary
+        # source import would succeed even if native files were sought in _internal.
+        package = ROOT / 'src/anno1503_overhaul'
+        private = ROOT / '_internal/anno1503_overhaul'
+        modules = {}
+        with patch.object(sys, 'frozen', True, create=True), \
+                patch.object(runner, '__file__', str(private / 'frozen_runner.py')):
+            for name in ('navy', 'navy_world'):
+                path = package / (name + '.py')
+                ns = dict(__file__=str(private / path.name), __name__='anno1503_overhaul.' + name,
+                          __package__='anno1503_overhaul')
+                exec(compile(path.read_bytes(), str(path), 'exec'), ns)
+                modules[name] = ns
+        sources = modules['navy']['SOURCES']
+        observer = modules['navy_world']['OBSERVER']
+        self.assertEqual(sources, package / 'native/navy')
+        self.assertEqual(observer, package / 'native/navy_world/observer.inc')
+        for path in (observer, sources / 'captains.c', sources / 'sync.inc', sources / 'sync.h'):
+            self.assertTrue(path.is_file(), path)
+
     def test_tavern_uses_manifest_sources_and_the_reviewed_sprite_sheet_in_frozen_setup(self):
         package = ROOT / 'src/anno1503_overhaul'
         self.assertEqual(runner.source_directory(), package)

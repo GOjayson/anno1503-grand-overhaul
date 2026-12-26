@@ -135,7 +135,8 @@ def _world(add, features):
         Ita="In Terra Incognita, navi, insediamenti ed esploratori [Entdecken_und_Erkunden|tracciano la mappa dei dintorni]. Con la visuale limitata, le navi nemiche spariscono fuori vista. Gli edifici conservano l'ultimo aspetto noto fino al tuo ritorno.",
         Nl="In Terra Incognita [Entdecken_und_Erkunden|verkennen] schepen, nederzettingen en verkenners de omgeving. Bij strikt zicht verdwijnen vijandelijke schepen zodra ze uit beeld varen. Gebouwen blijven tot je terugkeer zichtbaar zoals je ze voor het laatst zag.",
         Spa="En Terra Incognita, barcos, asentamientos y exploradores [Entdecken_und_Erkunden|cartografían los alrededores]. Con visión limitada, los barcos enemigos desaparecen al salir de tu campo de visión. Los edificios conservan su último aspecto conocido hasta que vuelvas.")
-    if not features.get('food_overhaul') and not features.get('lan_multiplayer'):
+    # Navy's observer handles mineral discovery on both the Food and LAN hosts.
+    if features.get('navy_overhaul') or not (features.get('food_overhaul') or features.get('lan_multiplayer')):
         add('Bodenschaetze Uebersichtskarte',
             Eng="In Terra Incognita, charting a mountain does not reveal its minerals. Send a [Scout|scout] to search it. The symbol appears once you have discovered the deposit and charted its location.",
             Fra="Dans Terra Incognita, cartographier une montagne ne révèle pas ses minerais. Envoyez un [Scout|éclaireur]. Le symbole apparaît quand le gisement est découvert et son emplacement cartographié.",

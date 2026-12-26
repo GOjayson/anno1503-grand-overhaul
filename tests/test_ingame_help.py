@@ -18,7 +18,8 @@ from anno1503_overhaul import ingame_help as help_mod, installer, legacy_adapter
 from anno1503_overhaul import filesystem, navy, profile, vanilla, world_only_package
 
 
-MODULES = ("food_overhaul", "world_settings", "culture_buildings", "bug_fixes", "lan_multiplayer")
+MODULES = ("food_overhaul", "world_settings", "culture_buildings", "bug_fixes", "lan_multiplayer",
+           "navy_overhaul")
 
 
 def flags(*enabled):
@@ -64,13 +65,15 @@ class HelpTests(unittest.TestCase):
     def test_default_and_old_profiles_leave_help_off(self):
         old = profile.default_profile()
         self.assertIs(old["features"].pop("ingame_help"), False)
+        self.assertIs(old["features"].pop("navy_overhaul"), False)
         self.assertFalse(profile.validate_profile(old)["features"]["ingame_help"])
+        self.assertFalse(profile.validate_profile(old)["features"]["navy_overhaul"])
         self.assertEqual(help_mod.articles(Path("missing"), old["features"]), [])
         with self.assertRaisesRegex(installer.InstallerError, "at least one other"):
             installer._selection(dict(old, features=flags()))
 
     def test_every_combination_and_language_uses_only_selected_topics(self):
-        expected = ("Nahrung", "Inseln", "Wohnhaus", "R_Eisenerz", "Optionsmenue")
+        expected = ("Nahrung", "Inseln", "Wohnhaus", "R_Eisenerz", "Optionsmenue", "Schiffsmenue")
         for locale in vanilla.LOCALES:
             available = {name.lower() for name in help_mod.help_baselines.ARTICLES[locale]}
             covered = set()
@@ -86,6 +89,16 @@ class HelpTests(unittest.TestCase):
                     self.assertEqual(links["Grand Overhaul"], "Aktive_Hilfe")
                     self.assertLessEqual(set(links.values()), set(pages))
                     self.assertEqual(len(pages["Aktive_Hilfe"]), 1 + sum(values) + values[0])
+                    self.assertEqual("Terra Incognita" in links, selected["world_settings"])
+                    self.assertEqual("72" in " ".join(pages.get("Entdecken_und_Erkunden", ())),
+                                     selected["navy_overhaul"] and selected["world_settings"])
+                    navy_lan = selected["navy_overhaul"] and selected["lan_multiplayer"]
+                    self.assertEqual("[Optionsmenue|" in " ".join(pages.get("Schiffsmenue", ())), navy_lan)
+                    self.assertEqual("[Optionsmenue|" in " ".join(pages.get("Entdecken_und_Erkunden", ())),
+                                     navy_lan and selected["world_settings"])
+                    scout = "[Scout|" in " ".join(pages.get("Uebersichtskarte", ()))
+                    self.assertEqual(scout, selected["world_settings"] and (
+                        selected["navy_overhaul"] or not (selected["food_overhaul"] or selected["lan_multiplayer"])))
                     for name, lines in pages.items():
                         key = name.lower()
                         covered.add(key)
@@ -97,19 +110,6 @@ class HelpTests(unittest.TestCase):
                         if key == "index":
                             self.assertEqual(data.count(b"Grand Overhaul"), 1)
                             self.assertEqual(b"Old stand" in data, not values[0])
-            for world in (False, True):
-                selection = dict(navy_overhaul=True, world_settings=world, ingame_help=True)
-                pages, links, markets = help_mod._contents(locale, selection)
-                self.assertEqual(set(links.values()) - set(pages), set())
-                self.assertIn("Schiffsmenue", pages)
-                self.assertEqual("Inseln" in pages, world)
-                self.assertEqual("Terra Incognita" in links, world)
-                self.assertEqual("72" in " ".join(pages["Entdecken_und_Erkunden"]), world)
-                for stem, lines in pages.items():
-                    key = stem.lower()
-                    covered.add(key)
-                    result = help_mod._render(key, fixture(key), lines, links, markets)
-                    self.assertNotIn(b"[", result)
             self.assertEqual(covered, available)
 
     def test_tavern_prices_and_cultural_houses_are_specific_to_the_selected_features(self):
@@ -135,7 +135,8 @@ class HelpTests(unittest.TestCase):
         self.assertEqual(links["Tavern service"], "Einwohnerstatus")
         self.assertEqual(links["House variations"], "Wohnhaus")
         self.assertEqual(links["Cultural house upgrades"], "Aufstiegsbedingungen")
-        self.assertNotIn("Schiffsmenue", pages)
+        self.assertIn("Schiffsmenue", pages)
+        self.assertNotIn("Schiffsmenue", combined)
 
     def test_cultural_building_links_match_the_working_menu(self):
         from anno1503_overhaul.culture_buildings import categories
@@ -169,8 +170,9 @@ class HelpTests(unittest.TestCase):
             self.assertEqual(links["Terra Incognita"], "Uebersichtskarte")
             self.assertEqual("Bodenschaetze" in pages, extra not in ("food_overhaul", "lan_multiplayer"))
             self.assertEqual("Captains" in links, extra == "navy_overhaul")
-        with self.assertRaisesRegex(ValueError, "Navy"):
-            help_mod._contents("Eng", dict(navy_overhaul=True, food_overhaul=True))
+        pages, links, _ = help_mod._contents("Eng", dict(navy_overhaul=True, food_overhaul=True))
+        self.assertIn("Captains", links)
+        self.assertIn("PK_Alkohol", pages)
 
     def test_navy_builds_back_up_and_verify_their_own_localized_help(self):
         for world in (False, True):
@@ -241,6 +243,8 @@ class HelpTests(unittest.TestCase):
             "Spa": ("Ajustes del mundo", "Pescado", "Selecciona una casa", "Detalles"),
         }
         self.assertEqual(set(labels), set(vanilla.LOCALES))
+        captains = {"Eng": "Captains", "Fra": "Capitaines", "Ger": "Kapitäne",
+                    "Ita": "Capitani", "Nl": "Kapiteins", "Spa": "Capitanes"}
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             with stock_fixture(root, vanilla.LOCALES):
@@ -254,6 +258,12 @@ class HelpTests(unittest.TestCase):
                     self.assertIn('href="Aktive_Hilfe.doc">Grand Overhaul</a>', index)
                     self.assertIn(f'href="PK_Nahrung_FH.doc">{fish}</a>', index)
                     self.assertIn(f'href="Inseln.doc">{world}</a>', pages[locale, "aktive_hilfe"])
+                    self.assertIn(f'href="Schiffsmenue.doc">{captains[locale]}</a>', index)
+                    self.assertIn(f'Navy Overhaul - {captains[locale]}', pages[locale, "aktive_hilfe"])
+                    self.assertIn("Survey", pages[locale, "entdecken_und_erkunden"])
+                    self.assertIn("72", pages[locale, "entdecken_und_erkunden"])
+                    self.assertIn("Terra Incognita", pages[locale, "bodenschaetze"])
+                    self.assertIn("70", pages[locale, "schiffskanonen"])
                     self.assertIn(diet, pages[locale, "nahrung"])
                     self.assertIn(f'_wie.doc">{more}</a>', pages[locale, "ih_produktionfehlt_nahrung"])
 
@@ -306,13 +316,14 @@ class HelpTests(unittest.TestCase):
                 declaration = next(line for line in files[module].splitlines()
                                    if line.startswith(b"HELP_SELECTION, HELP_FILES = "))
                 selection, pins = ast.literal_eval(declaration.split(b" = ", 1)[1].decode("ascii"))
-                self.assertEqual(selection, flags("world_settings", "culture_buildings"))
+                self.assertEqual(selection, {k: v for k, v in flags("world_settings", "culture_buildings").items()
+                                             if k != "navy_overhaul"})
                 self.assertEqual(pins, expected)
                 compile(files[module], module, "exec")
 
     def test_verified_local_help_is_outside_the_multiplayer_fingerprint(self):
         selected = flags("lan_multiplayer")
-        config = {k: selected[k] for k in MODULES}
+        config = {k: selected[k] for k in MODULES if k != "navy_overhaul"}
         record = dict(status="installed", source_root="fixture", profile=dict(features=selected),
                       launch_mode="multiplayer", multiplayer=dict(schema=1, profile_sha256="digest"))
         journal = {"edits": [
@@ -327,6 +338,33 @@ class HelpTests(unittest.TestCase):
         self.assertNotIn("localized", inputs.values())
         self.assertIn("gameplay", inputs.values())
         self.assertEqual(identity["features"], config)
+
+    def test_navy_matches_between_players_even_when_help_differs(self):
+        installed = profile.default_profile()
+        selected = installed["features"]
+        selected.update(flags("lan_multiplayer", "navy_overhaul"))
+        config = {k: selected[k] for k in MODULES}
+        record = dict(status="installed", source_root="fixture", profile=installed,
+                      navy_version=navy.VERSION, launch_mode="multiplayer",
+                      multiplayer=dict(schema=1, profile_sha256="digest"))
+        changes = [{"name": multiplayer_menu_entry.MANAGED_CONFIG, "after_sha256": "digest"},
+                   {"name": navy.LIBRARY, "after_sha256": "captains"}]
+        with (patch.object(installer, "_read_install", return_value=record),
+              patch.object(installer, "_verify_journal", return_value={"edits": changes})):
+            def identity():
+                return multiplayer_menu_entry._installed_profile(
+                    ROOT, dict(source_root="fixture"), "digest", config, None)
+
+            selected["ingame_help"] = False
+            expected = identity()
+            selected["ingame_help"] = True
+            changes.append({"name": "Languages/Nl/Help/Schiffsmenue.htm", "after_sha256": "local"})
+            self.assertEqual(identity(), expected)
+            self.assertIn("captains", expected[0].values())
+            self.assertEqual(expected[1]["navy_version"], navy.VERSION)
+            del config["navy_overhaul"]
+            with self.assertRaisesRegex(multiplayer_menu_entry.LanRoomError, "submod selections"):
+                identity()
 
     def test_transaction_detects_changed_help_and_restores_exact_originals(self):
         with tempfile.TemporaryDirectory() as folder:

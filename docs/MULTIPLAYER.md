@@ -2,24 +2,82 @@
 
 Select **Local-host multiplayer** in the
 [Windows installer](INSTALLER.md#choose-your-features) for experimental LAN
-and direct Internet play. The steps below cover two players on LAN with
-separate flags.
+and direct Internet play. The LAN instructions cover two players with
+separate flags and [resuming co-op in the development build](#resume-co-op-in-the-development-build).
 
 In **v0.11.0-beta.2 and newer**, each PC can use a different combination of the six
 supported [language packs](INSTALLER.md#language-packs). The compatibility
 check allows translated labels, artwork and scenario lists while still
 requiring the same build, features and gameplay files. After adding or
 removing a pack, choose a new **Modded copy folder** on the affected PC.
-Automated tests cover the language checks. Live multiplayer on this build,
-including matches between different languages, remains unverified.
+Automated tests cover the language checks. Live tests with Navy used two
+Dutch installations. Mixed-language matches still need testing.
+
+## Navy Overhaul in the local build
+
+The v0.13.0-beta.1 candidate lets you add [Navy Overhaul](NAVY_OVERHAUL.md#navy-in-setup)
+to a multiplayer copy, with or without the other submods. Use the same
+Setup build, Navy version and gameplay features on every PC. Each player
+may choose a different language and enable **In-game help** independently.
+The published v0.12.0-beta.1 ZIP predates both new checkboxes.
+
+Captain orders take effect on a synchronized game update. Wait for the
+panel to update before clicking again. Co-op partners share one fleet,
+so a second order can become invalid if the first changes the captain.
+With Terra Incognita, the extra chart range respects each flag’s own
+discoveries.
+
+Use new manual save slots and keep each player's own checkpoint. In a
+two-player Classic test with separate flags, the players trained different
+captains and tested Timber, Refit and combat XP using prepared fleets.
+Both PCs agreed on the fleet records before and after each reload. This
+test also exposed a save folder change during an earlier reconnect.
+
+On 26 December 2026, a Hyper-V VM hosted two LAN matches. Both PCs ran
+the Dutch game with all six features and Help enabled. Each World Settings
+map had 24 islands on a 1024 × 1024 grid. Neither PC restarted Anno.
+
+- **Separate flags.** The host saved, returned to the menu, reconnected
+  and loaded the game on the first attempt. Each PC used its own selected
+  profile even though its LAN name differed. Neither player copied files.
+  The client resumed with the saved balances. A second save preserved
+  both flags, ship positions, hulls, cargo and the generated terrain.
+- **Shared flag.** On a different map, the host and guest took turns
+  moving the same ship. The host kept the Captain panel open while the
+  guest selected the ship. Both PCs wrote a manual save. The client save
+  contained one human fleet at the final position. The results screens
+  differed by one gold after disconnect. The cause is still unknown.
+
+These two games used starting ships without captains. The client reported
+no desync.
+
+In a follow-up test with the co-op reload change, both players saved and
+resumed a new 24-island World Settings game without restarting Anno.
+The host moved the shared merchant before saving. The guest could move it
+after reloading. Each PC's checkpoint agreed on the map, shared owner,
+gold, ship position, hull and cargo.
+
+For the captain test, each player made a separate copy of that save with
+early shipyard access and 30 tonnes of bricks in place of spare tools.
+The host built a warehouse and small shipyard in the game. The guest
+recruited Mara for 5,000 gold and the host trained her in Rigging. After
+another save and reload, both players saw the same level, spent point
+and +5% peace speed bonus. The captain record, cargo and ship position
+matched across both PCs before and after the reload.
+
+The exit screens sometimes differed by one or two gold after the host
+left. The cause is unknown. Both PCs agreed on the gold in every manual
+checkpoint we compared. The project owner also reported an extended
+multiplayer session. Simultaneous captain orders remain unverified.
 
 ## Start a two-player LAN match
 
 1. On each PC, use a separate licensed History Edition installation and
    Ubisoft Connect session. Use the same Windows Setup build and select
-   the **same features** on both PCs, even for base maps. Enable
+   the **same gameplay features** on both PCs, even for base maps. Enable
    **Local-host multiplayer**. Add **World Settings** for custom maps.
    Food overhaul 0.6, Bug Fixes and Culture Buildings are optional.
+   The local build also offers Navy Overhaul.
 2. Select **Start Anno** on both PCs. If World Settings is enabled, wait
    for activation to finish. Open **Multiplayer** from Anno's main menu.
    The host chooses **LAN Server** and enters the host's local IPv4
@@ -50,10 +108,16 @@ entering the native lobby. Keep the same installation to reopen the save.
 
 ## Save and resume a two-player LAN match
 
+These steps use separate flags. For a shared flag, see
+[Resume co-op](#resume-co-op-in-the-development-build).
+
 Have the host make a named manual save while both players are connected.
-Each PC saves its own copy in its active multiplayer profile. The host sends
-the selected filename when loading. Both players need their own file from
-the same checkpoint. An exit autosave can contain a later game state.
+In the development build, each PC uses the local profile selected on Anno's
+main menu for the save list, saving and loading. Select that same profile on
+each PC when resuming. The two PCs can use different local profile names.
+The host sends the selected filename when loading. Both players need
+their own file from the same checkpoint. An exit autosave can contain a
+later game state.
 
 1. Return to the game menu and open **LAN Server** and **LAN Client** with
    the same host, guest, feature selections and exact LAN names. Keep co-op off.
@@ -67,19 +131,41 @@ the same checkpoint. An exit autosave can contain a later game state.
 4. Wait for the two saved flags to appear automatically. Check that each
    player has the correct flag before the host selects **Start**.
 
+### Resume co-op in the development build
+
+1. While both players are connected, have the host make a new manual save.
+   Keep each PC's own file, local profile, installation and gameplay options.
+2. Select two players and **Share the host’s flag (co-op)** on both PCs.
+   Use the original host and LAN names. A co-op save records the host's
+   nation only. The guest still needs a distinct LAN name.
+3. Even for a custom world, pair **without generating another map**.
+   Leave the host preview empty and **Join a World Settings map** off.
+4. The host highlights the manual save under **Load Game**. The guest joins
+   the listed session. The host confirms the selection and waits for the
+   same flag beside both names before starting.
+
+Use the original flag mode. A game with two separate nations cannot be
+converted to co-op by checking the box when loading.
+
+If both PCs report that the files or multiplayer options differ, check
+the map setting first. **Join a World Settings map** requests a new map.
+For a reload, clear that box and keep co-op selected on both PCs. Start
+hosting again, then join.
+
 ### If the selected player profile is unavailable
 
-- Check the LAN names first. The host matches each occupied human seat by
-  its saved display name. Missing or ambiguous matches block Start. Local
-  profile folder names can differ from LAN names.
+- Check the LAN names and flag mode first. With separate flags, both names
+  must match the save. In co-op, only the host's name is stored. The guest
+  needs a different name from the host. Local profile folder names can
+  differ from LAN names.
 - Return to the menu on both PCs and pair again. Try the guest-first
   confirmation order above. One generated-world reload failed before play
   and then succeeded with the same files, settings and running games.
   The cause is still unknown. The Dutch message may show a literal `\n`.
 - If an older save is missing, check each player's own multiplayer save
   folders. A recent manual multiplayer save can help identify the active
-  folder. Earlier builds sometimes used the LAN display name or a different
-  local profile. Back up the files first. If you find the matching save in
+  folder. Earlier builds sometimes used the LAN display name or the account
+  name supplied by the overlay. Back up the files first. If you find the matching save in
   an older folder on that PC, copy it into that player's active folder,
   keeping the original filename. Keep the original and avoid overwriting
   an existing file. Setup does not migrate saves between profiles.
@@ -120,7 +206,7 @@ See the [remaining installer checks](INSTALLER.md#release-checklist-for-the-pack
   remain unresolved. Make a manual save before leaving.
 - **Share the host’s flag (co-op)** is for two players starting a new New
   Earth game. Both players select it. The host chooses the shared flag.
-  The two-player resume steps above cover separate flags only.
+  The local development build also supports [resuming a shared flag](#resume-co-op-in-the-development-build).
 - Three or four players can choose a compatible base scenario. Five to
   eight require World Settings and a generated New Earth map. Larger
   rooms use separate flags and matching player counts. For five to eight
@@ -701,8 +787,10 @@ For a new two-player New Earth match, both players can select
 **Share the host’s flag (co-op)** in LAN or Internet Play. The host's
 flag appears by both player names in the lobby. The guest flag picker
 is disabled in co-op. Both connections play that nation with their own
-gameplay input, selection and info panel. Co-op save/resume and
-independent departure or rejoin remain unverified.
+gameplay input, selection and info panel. The [local Navy build](#navy-overhaul-in-the-local-build)
+created a manual co-op save on both PCs. The development build now
+includes [co-op resume](#resume-co-op-in-the-development-build).
+Leaving independently and rejoining remain unverified.
 
 The host and Hyper-V guest started a stock New Earth co-op match on Test
 13. Both separate native connection IDs mapped to the same World owner.

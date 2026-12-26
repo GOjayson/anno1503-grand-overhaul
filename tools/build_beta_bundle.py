@@ -29,12 +29,12 @@ FORBIDDEN = {'.dll', '.exe', '.scp', '.sze', '.sav', '.dmp', '.dat', '.zip', '.7
              '.pyc', '.pyo', '.pdb', '.obj', '.o', '.a', '.lib', '.key', '.pem', '.pfx',
              '.wav', '.ogg', '.mp3', '.flac', '.tex', '.gfx', '.addon', '.classic'}
 RELEASE_KIND = 'anno1503-public-beta-release-files'
-RELEASE_VERSION = '0.12.0-beta.1'
+RELEASE_VERSION = '0.13.0-beta.1'
 # Only the separately versioned recipes have independent numbers.
 BUNDLED_FEATURES = ('world_settings', 'food_overhaul', 'bug_fixes', 'culture_buildings', 'lan_multiplayer',
-                    'ingame_help')
+                    'navy_overhaul', 'ingame_help')
 FEATURE_VERSIONS = {'world_settings': '0.9.0-beta.1', 'food_overhaul': '0.6.0-dev.1',
-                    'bug_fixes': '1.2'}
+                    'bug_fixes': '1.2', 'navy_overhaul': '0.2.0-dev.12'}
 _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in (
     'frozen_runner', 'legacy_worker', 'installer', 'selector', 'filesystem', 'packages',
     'vanilla', 'beta_package', 'beta_inputs', 'beta_paths', 'compiler', 'compiler_diagnostics',
@@ -48,12 +48,19 @@ _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in
     'food_launch', 'ambient_sound', 'city_statistics',
     'ambient_sound_baselines', 'bug_fixes', 'bug_fixes_launch',
     'ingame_help', 'help_baselines', 'help_food', 'help_navy', 'help_topics',
+    'navy', 'navy_install', 'navy_layers', 'navy_native', 'navy_atlas', 'navy_badges',
+    'navy_combat', 'navy_gauge', 'navy_holds', 'navy_merchant', 'navy_preview', 'navy_quarters', 'navy_world',
     'install_overlays', 'multiplayer_recipe', 'multiplayer_menu_entry',
     'multiplayer_native_images', 'multiplayer_save_paths', 'multiplayer_saved_game',
     'unified_world', 'unified_scene', 'unified_visibility', 'unified_launch',
 ))
 _TAVERN_ART = 'src/anno1503_overhaul/assets/tavern_goods.json'
 _REQUIRED_SOURCES = _MODULAR_SOURCES | {
+    *('src/anno1503_overhaul/native/navy/' + name for name in (
+        'alerts.inc', 'captains.c', 'combat.c', 'holds.c', 'merchant.c', 'navy.h',
+        'panel.c', 'quarters.c', 'save.c', 'tree.c', 'watch.c', 'sync.h', 'sync.inc')),
+    'src/anno1503_overhaul/native/navy_world/observer.inc',
+    'src/anno1503_overhaul/native/multiplayer_menu/navy_orders.h',
     'src/anno1503_overhaul/native/food_household.c',
     _TAVERN_ART,
     *('src/anno1503_overhaul/native/alcohol_' + name for name in (

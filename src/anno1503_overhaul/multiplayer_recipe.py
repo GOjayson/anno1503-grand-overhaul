@@ -37,12 +37,20 @@ _PREVIOUS_DRINK_WORLDS = (
     "050a3de8dd30d17ee327aa9f0356ca51b5f733bf726a13a016acb48e167e273a",
     "62ab4812df3e4c633ae638574931219313fb923bb0a33629fb49947e0d93451b",
 )
-_DRINK_SIZES = {FRAME: 986624, WORLD: 1465856, "CompLogic.dll": 769024, "CompLogicClassic.dll": 747008}
-_PREVIOUS_DRINK_SIZES = {**_DRINK_SIZES, WORLD: 1461760}
+# The standalone factory import puts the new Frame in the next 512-byte
+# section alignment block. The shared factory and previous build stay smaller.
+_DRINK_SIZES = {FRAME: 987136, WORLD: 1465856, "CompLogic.dll": 769024, "CompLogicClassic.dll": 747008}
+_SHARED_DRINK_SIZES = {**_DRINK_SIZES, FRAME: 986624}
+_PREVIOUS_DRINK_SIZES = {**_SHARED_DRINK_SIZES, WORLD: 1461760}
 _LAN_FOOD = {
-    FRAME: "c4261a68785be0cc28ec22b0ae3640171fed77c155e81478fa3cd904c8c407e1",
+    FRAME: "25db856c7266e2401114ca755460ebd6b876875a9a24b53dc0b05f401e77a998",
     SCENE: "e4e7c6eeb4a22af97aabccc026b202cc448e0ed9a215c2ae88a7c49e1ef29580",
     DISPLAY: "7a6e4413d86f223343bb71c512dcf7564485eae844b23531e27531351278d733",
+    ADAPTER_NAME: "6cec0b4994538334295c2b691b566b81d33ff021b4dd9bc95d1df607c0548eda",
+}
+_PREVIOUS_LAN_FOOD = {
+    **_LAN_FOOD,
+    FRAME: "c4261a68785be0cc28ec22b0ae3640171fed77c155e81478fa3cd904c8c407e1",
     ADAPTER_NAME: "34374df5c2358dc6b20c6270e99e48465e254406276f7674c5fb9fa425f2168d",
 }
 
@@ -60,7 +68,8 @@ def _verify_lan_food(pins, flags, *, version=None):
     expected = expected_native_hashes(city_statistics_guard=guard, alcohol=True,
                                       culture_buildings=flags["culture_buildings"], version=version)
     expected.pop("Anno1503.exe")
-    if pins != {**expected, **_LAN_FOOD, WORLD: worlds[guard]}:
+    modules = _PREVIOUS_LAN_FOOD if version == PREVIOUS_VERSION else _LAN_FOOD
+    if pins != {**expected, **modules, WORLD: worlds[guard]}:
         raise ValueError("The installed modules differ from the three-drink LAN profile.")
 
 
@@ -88,7 +97,10 @@ def verify_multiplayer_food(record, journal):
             or metadata.get("unified_world") is not flags["world_settings"]
             or not isinstance(pins, dict) or len(entries) != len(journal["edits"])):
         raise ValueError("The multiplayer three-drink version or feature selection differs.")
-    if flags["world_settings"]:
+    if flags.get("navy_overhaul"):
+        from .navy_install import verify_host
+        verify_host(pins, flags, alcohol=True, version=version)
+    elif flags["world_settings"]:
         from .unified_world import verify_startup
         verify_startup(pins, flags, alcohol=True, version=version)
     else:
@@ -98,20 +110,28 @@ def verify_multiplayer_food(record, journal):
         raise ValueError("The multiplayer Food languages changed.")
     files = alcohol.file_policy(source, culture_buildings=flags["culture_buildings"],
                                 city_statistics_guard=flags["bug_fixes"], version=version)
-    sizes = _PREVIOUS_DRINK_SIZES if version == alcohol.PREVIOUS_VERSION else _DRINK_SIZES
+    sizes = _SHARED_DRINK_SIZES if flags["world_settings"] else _DRINK_SIZES
+    if version == alcohol.PREVIOUS_VERSION:
+        sizes = _PREVIOUS_DRINK_SIZES
     for name, pin in files.items():
         # Multiplayer supersedes the Food Frame and World. The unified
         # runtime also installs its own network AI at the game root.
         if name in (FRAME, WORLD) or (flags["world_settings"] and name in _FAMILY_AI):
-            pin = {**pin, "after_sha256": pins[name], "after_size": sizes[name]}
+            if not (flags.get("navy_overhaul") and name == WORLD):
+                pin = {**pin, "after_sha256": pins[name], "after_size": sizes[name]}
+        if flags.get("navy_overhaul"):
+            from .navy_install import composed_policy
+            pin = composed_policy(name, pin, flags)
         entry = entries.get(name, {})
         if entry.get("existed") is not True or any(entry.get(key) != value for key, value in pin.items()):
             raise ValueError("Incompatible multiplayer Food installation for " + name)
 
 
-def _compile_adapter(compiler, scratch, calls, world_pin: str | None) -> bytes:
+def _compile_adapter(compiler, scratch, calls, world_pin: str | None, *, navy=False) -> bytes:
     candidate = scratch / ADAPTER_NAME
     options = ["-DANNO_DIRECT_TRIAL", "-DANNO_PAIRED_LAN_PORT=41503", "-DANNO_MANAGED_MENU_WORKER"]
+    if navy:
+        options.append("-DANNO_NAVY_OVERHAUL")
     if world_pin is not None:
         header = scratch / "world_runtime_pin.h"
         values = ", ".join(f"0x{byte:02x}" for byte in bytes.fromhex(world_pin))
@@ -187,6 +207,13 @@ def prepare_multiplayer_payload(source_game, candidate_image, scratch, *, world_
         raise ValueError("The multiplayer World image does not match the selected Food city-statistics fix.")
     build.mkdir(parents=True, exist_ok=False)
 
+    navy_enabled = features.get("navy_overhaul", False)
+    if navy_enabled:
+        from . import navy_layers, navy
+        # Prove the ordinary LAN hooks first. Then bind the shared runtime
+        # to the final, composed DLLs instead of the intermediate images.
+        native.update({name: navy_layers.compose(name, native.get(name, projected[name]))
+                       for name in navy.IMPORTS})
     payload = dict(native)
     world_pin = None
     ai_pins = None
@@ -203,21 +230,31 @@ def prepare_multiplayer_payload(source_game, candidate_image, scratch, *, world_
         payload.update(build_payload(source, projected, native, compiler, build, features, alcohol=alcohol))
         world_pin = _sha(payload[WORLD_RUNTIME])
         ai_pins = {name: _sha(payload[name]) for name in _FAMILY_AI}
-    payload[ADAPTER_NAME] = _compile_adapter(compiler, build, calls, world_pin)
+    payload[ADAPTER_NAME] = _compile_adapter(compiler, build, calls, world_pin,
+                                           **({"navy": True} if navy_enabled else {}))
     startup = {name: _sha(payload.get(name, projected[name])) for name in sorted(projected)}
     startup[ADAPTER_NAME] = _sha(payload[ADAPTER_NAME])
-    if world_settings:
+    if navy_enabled:
+        from .navy_install import verify_host
+        startup[navy.LIBRARY] = navy.managed_pin(True)
+        verify_host(startup, features, alcohol=alcohol)
+    elif world_settings:
         from .unified_world import verify_startup
         verify_startup(startup, features, alcohol=alcohol)
     elif alcohol:
         _verify_lan_food(startup, features)
     worker_pins = {name: startup[name] for name in (FRAME, SCENE, WORLD, DISPLAY, ADAPTER_NAME)}
+    if navy_enabled:
+        worker_pins[navy.LIBRARY] = startup[navy.LIBRARY]
+        worker_pins["View.dll"] = startup["View.dll"]
     if terrain_pin is not None:
         worker_pins["Anlagen.dat"] = terrain_pin
     settings = dict(schema=1, pins=worker_pins, world_pin=world_pin, faction_ai_pins=ai_pins,
                     visibility=world_settings, huge=world_settings, stock_ai=world_settings,
                     disasters=world_settings, factions=world_settings, cultures=world_settings,
                     features={name: features[name] for name in sorted(_FEATURES)})
+    if navy_enabled:
+        settings["features"]["navy_overhaul"] = True
     payload[WORKER_PROFILE] = (json.dumps(settings, sort_keys=True, indent=2) + "\n").encode("utf-8")
     return payload, {"schema": 1, "native_sha256": startup, "profile_sha256": _sha(payload[WORKER_PROFILE]),
                      "unified_world": world_settings}
@@ -232,7 +269,17 @@ def launch_multiplayer(copy_game, metadata, worker_path, *, progress=None):
     if marker["phase"] != "installed" or not isinstance(metadata, dict) or metadata.get("schema") != 1:
         raise ValueError("Use the installed multiplayer side of a managed copy.")
     pins = metadata.get("native_sha256")
-    if not isinstance(pins, dict) or pins.keys() != _GAME_MODULES | {ADAPTER_NAME}:
+    expected_modules = _GAME_MODULES | {ADAPTER_NAME}
+    if isinstance(pins, dict) and "NavyOverhaul.dll" in pins:
+        from .installer import _read_install
+        from .navy_install import verify_host
+        record = _read_install(game)
+        if not record or record.get("multiplayer") != metadata:
+            raise ValueError("The Navy multiplayer installation changed.")
+        verify_host(pins, record["profile"]["features"], alcohol="alcohol_version" in record,
+                    version=record.get("alcohol_version"))
+        expected_modules.add("NavyOverhaul.dll")
+    if not isinstance(pins, dict) or pins.keys() != expected_modules:
         raise ValueError("The reviewed multiplayer startup pins are incomplete.")
     if file_sha(safe_child(game, WORKER_PROFILE, exists=True)) != metadata.get("profile_sha256"):
         raise ValueError("The managed multiplayer worker profile changed.")

@@ -202,7 +202,7 @@ static int hunter(uintptr_t base, void *ship, void *world, void *owner, uint32_t
 }
 
 static void *moving_enemy(uintptr_t base, void *world, void *owner, uint32_t id) {
-    if (!world || !navy_singleplayer(world) || !registered_owner(base, world, owner)) return NULL;
+    if (!world || !navy_simulation(world) || !registered_owner(base, world, owner)) return NULL;
     void *list = METHOD(Entities, world, 0x148)(world);
     void *target = list ? METHOD(FindEntity, list, 0x10)(list, id) : NULL;
     if (!is_ship(target, base) || FIELD(uint32_t, target, 8) != id ||
@@ -428,7 +428,7 @@ static int moving_aim(void *world, void *target, const float *origin, void *figu
     int status = METHOD(Aim, world, 0x328)(world, target, origin, figure, owner, out);
     window = (FiringWindow){0};
     if ((status != 0 && status != 2) || !ship || !target || !out || ship == target ||
-        !navy_singleplayer(world)) return status;
+        !navy_simulation(world)) return status;
     uintptr_t base = welt();
     if (!is_ship(ship, base) || !is_ship(target, base) ||
         FIELD(void *, ship, 0x20) != world || FIELD(void *, target, 0x20) != world ||
@@ -561,7 +561,7 @@ EXPORT float navy_speed(void *ship, int cargo_percent) {
         percent = (int)(navy_sail(ship, (float)percent) + 0.5f);
     float factor = percent * 0.01f;
     uint32_t type = FIELD(uint32_t, FIELD(void *, ship, 0x10), 8);
-    if (navy_singleplayer(FIELD(void *, ship, 0x20))) {
+    if (navy_simulation(FIELD(void *, ship, 0x20))) {
         switch (type) {
         case 1504: return factor * (46.0f / 36.0f); /* small warship */
         case 1506: return factor * (43.0f / 30.0f); /* medium warship */
@@ -572,6 +572,16 @@ EXPORT float navy_speed(void *ship, int cargo_percent) {
 }
 
 static void *struck;
+#ifdef ANNO_NAVY_OVERHAUL
+void navy_combat_begin(void) {
+    count=round_end=sequence=0;
+    memset(rounds,0,sizeof rounds);
+    struck=second_ball=NULL;
+    siege=(Battery){0};
+    chase=(PursuitOrder){0};
+    window=(FiringWindow){0};
+}
+#endif
 
 /* 1a4b5. Incoming damage is already adjusted for the owner's defenses.
  * Check HP before the hit. Integer rounding retains at least one point
@@ -728,7 +738,7 @@ EXPORT int navy_launch(void *shot, int mode, const uint32_t *index,
         }
         void *world = FIELD(void *, shot, 0x48);
         if (mode == 2 && index && aim && world && world == FIELD(void *, ship, 0x20) &&
-            navy_singleplayer(world)) {
+            navy_simulation(world)) {
             void *list = METHOD(Entities, world, 0x148)(world);
             void *target = METHOD(FindEntity, list, 0x10)(list, *index);
             void *owner = FIELD(void *, shot, 0x88);
@@ -816,7 +826,7 @@ EXPORT int navy_splash(void *shot, unsigned field, void *out) {
         void *world = FIELD(void *, shot, 0x48);
         void *target = NULL;
         if (ball.target && ball.target == FIELD(void *, shot, 0xf0) &&
-            world && navy_singleplayer(world)) {
+            world && navy_simulation(world)) {
             void *list = METHOD(Entities, world, 0x148)(world);
             if (list) target = METHOD(FindEntity, list, 0x10)(list, ball.index);
         }

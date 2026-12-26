@@ -315,8 +315,14 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
                            _multiplayer_stock_ai=False, _multiplayer_disaster_world=None,
                            _multiplayer_populated_factions=False, _multiplayer_populated_cultures=False,
                            _multiplayer_peaceful_ai=False, _multiplayer_faction_activity=False,
-                           _multiplayer_food_world=None, _unified_host=None):
+                           _multiplayer_food_world=None, _unified_host=None, _navy_overhaul=False):
     unified = _unified_host is not None
+    if (type(_navy_overhaul) is not bool
+            or unified and _unified_host.get('navy', False) is not _navy_overhaul
+            or _navy_overhaul and (publish or _public_inputs is None or _multiplayer_preview is not unified
+                                   or _food06_profile is not _alcohol
+                                   or (not unified and 'navy_images' not in _public_inputs))):
+        raise old.RuntimeBuildError('Navy requires the current public World Settings host and matching menu mode.')
     if type(_alcohol) is not bool or (_alcohol and (not _food06_profile or _public_inputs is None)):
         raise old.RuntimeBuildError('Three drinks requires the public Food 0.6 profile.')
     if unified and (not _multiplayer_preview or _public_inputs is None or publish
@@ -414,8 +420,20 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
         _culture_visibility(files, proof, game, food_overhaul=_food06_profile)
     if unified:
         from .unified_world import bind_unified_host, runtime_pin
-        expected_runtime = runtime_pin(_food06_profile, city_statistics_guard, _culture_buildings, alcohol=_alcohol)
-        bind_unified_host(files, proof, original[old.BLOBS], _unified_host)
+        expected_runtime = runtime_pin(_food06_profile, city_statistics_guard, _culture_buildings,
+                                       alcohol=_alcohol, navy=_navy_overhaul)
+        bind_unified_host(files, proof, original[old.BLOBS], _unified_host,
+                          food=_food06_profile, guard=city_statistics_guard)
+    if _navy_overhaul:
+        from . import navy_world
+        if not unified:
+            expected_runtime = navy_world.runtime_pin(_food06_profile, city_statistics_guard, _culture_buildings)
+            navy_world.bind_managed_host(files, proof, original[old.BLOBS], _public_inputs['navy_images'],
+                                         food=_food06_profile, guard=city_statistics_guard)
+        if unified or _food06_profile:
+            # Stock public single-player already staged this transform.
+            stage_terra_minerals(files)
+        navy_world._chart_sources(files)
     required_exports = REQUIRED_EXPORTS
     if _multiplayer_preview:
         if _multiplayer_food_world is not None:
@@ -530,6 +548,8 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
                   game_files_modified=False, output_root=str(output))
     if _multiplayer_preview:
         report['runtime_variant'] = 'world-settings-unified' if unified else 'world-settings-multiplayer-preview'
+    if _navy_overhaul:
+        report['navy_overhaul'] = True
     if _multiplayer_huge_planning:
         report['multiplayer_huge_planning'] = True
     (output / 'SOURCE_PROOF.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

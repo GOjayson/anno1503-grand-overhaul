@@ -82,6 +82,8 @@ static uint32_t get32(const void *p) { uint32_t v; memcpy(&v, p, 4); return v; }
 static const TrialSettings *named_direct_session(unsigned char *f)
 { return f == frame && live ? settings() : NULL; }
 static void menu_clear_world(void) { ++clears; }
+static bool armed;
+static bool anno_shadow_is_armed(void) { return armed; }
 static bool menu_restore_huge(void) { return true; }
 #include "menu_lifecycle.h"
 #include "menu_coop.h"
@@ -162,6 +164,21 @@ int main(void)
     start(true);
     assert(menu_wire_flag_pair(host[NODE_COLOR], guest[NODE_COLOR], true));
     assert(guest[NODE_COLOR] == 7 && loads == 1 && commits == 1);
+    frame[MENU_COOP_SCENARIO_MODE] = 1;
+    start(false); /* A scenario path cannot stand in for a saved game. */
+    strcpy((char *)frame + MENU_COOP_SCENARIO_NAME, "shared.sav");
+    start(false); /* Missing transport identities. */
+    host[0x10] = 1;
+    guest[0x10] = 2;
+    armed = true;
+    start(false); /* A fresh preview must never override a saved world. */
+    armed = false;
+    guest[NODE_COLOR] = 2;
+    start(false);
+    guest[NODE_COLOR] = 7;
+    start(true);
+    assert(loads == 1 && commits == 1); /* No single-player state consumed. */
+    frame[MENU_COOP_SCENARIO_MODE] = 0;
 
     anno_menu_clear_closed_session(frame);
     assert(!clears && settings()->role == TRIAL_GUEST);

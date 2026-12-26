@@ -244,7 +244,7 @@ def _build_interface(root):
     bug_check.pack(anchor='w', pady=(2, 0))
     mutable.append(bug_check)
     _wrapped(group, text=bug_fixes.description, foreground='#555555').pack(fill='x', padx=24, pady=(3, 2))
-    for key in ('culture_buildings', 'lan_multiplayer', 'ingame_help'):
+    for key in ('culture_buildings', 'navy_overhaul', 'lan_multiplayer', 'ingame_help'):
         feature = catalog[key]
         check = ttk.Checkbutton(group, text=feature.name, variable=flags[key], command=refresh)
         check.pack(anchor='w', pady=(2, 0))
@@ -379,7 +379,7 @@ def _build_interface(root):
                     result = installer.install(*values[:3], package=Path(plan['package_root']), progress=progress,
                                                food_version=requested_food)
                     if (want_shortcut and result['profile']['features']['world_settings']
-                            and (result.get('launch_mode') != 'unified' or result.get('launcher_runtime'))):
+                            and (result.get('launch_mode') not in ('unified', 'navy') or result.get('launcher_runtime'))):
                         try:
                             result['desktop_shortcut'] = installer.create_world_shortcut(values[1])
                         except Exception:

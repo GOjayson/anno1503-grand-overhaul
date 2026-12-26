@@ -25,12 +25,21 @@ every historical native package or unperformed gameplay evidence.
 
 ## Priority: modular platform and existing features
 
-The Windows beta installer offers five features and a shared
+The published v0.12.0-beta.1 Windows installer offers five features and a shared
 restoration journal. It supports six [language packs](INSTALLER.md#language-packs)
 individually or together. Setup keeps its actions visible while the form
 scrolls. These changes have automated coverage. The earlier
 [v0.11.0-beta.1 tests](BETA_011_VALIDATION.md#live-game-checks) document live gameplay.
 
+The local **v0.13.0-beta.1 candidate** adds [Navy Overhaul](NAVY_OVERHAUL.md#navy-in-setup)
+and optional in-game help. Dutch tests with all six features and Help
+covered captain recruitment, training and reloading in single-player
+and on two PCs. The co-op captain trial used a separate save with early
+shipyard access and extra bricks.
+
+- Check temporary disk space during Navy installation. The VM passed the
+  initial copy check but ran out of space while preparing Navy.
+- Verify captain cargo and troop limits across transfers and reloads in multiplayer.
 - Broaden build coverage using verified game files.
 - Test installation, translated menus and gameplay with the English, French,
   German, Italian and Spanish retail packs individually and in combination.
@@ -76,15 +85,18 @@ all remaining unsupported profiles explicitly.
 
 ## Local-host multiplayer
 
-The Windows beta includes experimental LAN and direct IPv4 play. Two-player
-LAN tests for v0.11.0-beta.1 covered separate flags on classic and generated
-maps. See the [LAN guide](MULTIPLAYER.md) for current setup and save recovery.
+The Windows beta includes experimental LAN and direct IPv4 play. In the
+local candidate, Anno uses each PC's selected profile for multiplayer saves.
+[Two-player LAN tests](MULTIPLAYER.md#navy-overhaul-in-the-local-build)
+covered reloads on generated maps with separate flags and in co-op. The
+project owner also reported extended multiplayer testing.
 
 - Test two-player matches and reloads across different game languages.
-- Investigate the intermittent profile error during a generated-world reload.
+- Check save recovery after a cold start or disconnect and repeated mode changes.
 - Improve discovery of saves in earlier local profile folders.
-- Check cold starts, disconnect recovery, repeated mode changes and extended play.
-- Test co-op and larger rooms independently before expanding compatibility claims.
+- Investigate why exit screens sometimes differ by one or two gold when
+  both PCs agree on the balance in manual saves.
+- Test simultaneous captain orders in co-op and verify larger rooms separately.
 - Verify more cultural buildings, upgrades and food progression on both peers.
 
 ## Smarter AI and increased capacity

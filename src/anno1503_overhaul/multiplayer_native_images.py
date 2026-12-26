@@ -12,7 +12,9 @@ from .multiplayer_lobby_roster_frame import LOBBY_ROSTER_CALLS, verify_lobby_ros
 from .multiplayer_menu_coop import verified_menu_coop_calls
 from .multiplayer_menu_frame import MENU_CALLBACKS, callback_load
 from .multiplayer_menu_lifecycle import lifecycle_arguments, verified_menu_lifecycle_calls
-from .multiplayer_save_paths import PROFILE_GETTER, save_profile_arguments, verified_save_path_calls
+from .multiplayer_save_paths import (
+    PROFILE_GETTER, save_profile_arguments, verified_frame_save_paths, verified_save_path_calls,
+)
 from .multiplayer_scene_frame import verified_shadow_calls
 from .multiplayer_saved_game import saved_game_arguments, verified_saved_game_calls
 from .world_runtime_build import PE, STOCK_SHA256
@@ -115,7 +117,7 @@ def _derive_imports(original, calls, *, edit_call=None):
         # The two roster sites replace a stock copy from the roster node in
         # RBX into the native caps string at RBP-0x38.
         arguments = bytes.fromhex("488bcb488d55c8") if rva in (0x563F0, 0x565D6) else lifecycle_arguments(rva)
-        arguments = arguments or save_profile_arguments(rva) or saved_game_arguments(rva)
+        arguments = arguments or save_profile_arguments(rva, before) or saved_game_arguments(rva)
         displacement = iat + 8 * index - (rva + len(arguments) + 6)
         # Both leaf replacements use the caller's return address and home space.
         opcode = b"\xff\x25" if rva in (0x4FCF0, PROFILE_GETTER) else b"\xff\x15"
@@ -235,6 +237,7 @@ def derive_multiplayer_modules(source, effective, stock, *, shared_factory: bool
         *LOBBY_ROSTER_CALLS, *verified_internet_room_calls(stock_frame),
         *COOP_LOBBY_FLAG_CALLS,
         *verified_saved_game_calls(stock_frame),
+        *verified_frame_save_paths(before[FRAME]),
         (0x705D7, bytes.fromhex("ff15e3e00200"), "AnnoTrialDirectSocket"),
         (0x70636, bytes.fromhex("ff154ce00200"), "AnnoTrialPeerPort"),
         *verified_shadow_calls(FRAME, stock_frame),

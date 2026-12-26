@@ -1,4 +1,4 @@
-/* Only the single-player Navy + World runtime includes this file.
+/* The Navy + World Settings runtimes share this observer in both menus.
  * The transaction verifies NavyOverhaul.dll alongside its host modules.
  * Resolve a read-only function from the already loaded runtime. No cached
  * hull or captain pointers cross snapshots, transfers or loads. */

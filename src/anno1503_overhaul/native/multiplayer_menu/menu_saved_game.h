@@ -20,7 +20,7 @@ _Static_assert(MENU_SAVED_HEADS + MENU_HEAD_LIMIT * MENU_HEAD_SIZE == MENU_LOBBY
 
 static bool menu_saved_pair(const TrialSettings *plan)
 {
-    return plan && !menu_room_transport(plan) && !menu_coop_plan(plan) &&
+    return plan && !menu_room_transport(plan) &&
            (plan->role == TRIAL_HOST || plan->role == TRIAL_GUEST);
 }
 
@@ -32,10 +32,9 @@ static bool menu_saved_edition(unsigned char *frame, const char *profile)
     const char *const filename = (const char *)frame + MENU_COOP_SCENARIO_NAME;
     const char *const directory = (const char *)frame + MENU_DOCUMENTS;
     char path[MAX_PATH];
-    const size_t length = strnlen(filename, MAX_PATH);
-    if (length <= 4 || length == MAX_PATH || _stricmp(filename + length - 4, ".sav") ||
-        strpbrk(filename, "\\/:*?\"<>|") || !profile || !*profile)
+    if (!menu_save_filename(filename) || !profile || !*profile)
         return false;
+    const size_t length = strlen(filename);
     const size_t root = strnlen(directory, MAX_PATH);
     if (!root || root + sizeof("\\SaveGame\\") + strlen(profile) + 1 + length > sizeof path)
         return false;
@@ -84,15 +83,7 @@ __declspec(dllexport) void AnnoMenuReceiveSelection(const void *payload, unsigne
         menu_receive_selection(frame, payload, length, named_direct_session(frame));
 }
 
-static bool menu_live_pair(unsigned char *roster, unsigned char *nodes[2])
-{
-    static const unsigned char zero[16] = {0};
-    return menu_two_player_roster(roster, &nodes[0], &nodes[1]) &&
-           memcmp(nodes[0] + 0x10, nodes[1] + 0x10, 16) != 0 &&
-           memcmp(nodes[0] + 0x10, zero, 16) != 0 && memcmp(nodes[1] + 0x10, zero, 16) != 0;
-}
-
-/* HEAD GUIDs can be zero in fresh LAN saves. Match the two named human
+/* HEAD GUIDs can be zero in fresh LAN saves. Match the occupied human
  * records, never their archive order, their current seat or a guessed flag.
  * A stock refresh may have copied a name into a vacant 0xff placeholder. */
 static bool menu_saved_players(unsigned char *lobby, const TrialSettings *plan, unsigned char *heads[2])
@@ -117,6 +108,10 @@ static bool menu_saved_players(unsigned char *lobby, const TrialSettings *plan, 
             return false;
         heads[id] = head;
     }
+    /* A co-op save records only the host's nation. Never convert a
+       two-nation save by dropping the guest or choosing a vacant seat. */
+    if (menu_coop_plan(plan))
+        return heads[0] && !heads[1];
     return heads[0] && heads[1] && heads[0][MENU_HEAD_FLAG] != heads[1][MENU_HEAD_FLAG];
 }
 
@@ -130,8 +125,9 @@ static bool menu_saved_bind(unsigned char *frame, unsigned char *lobby, const Tr
         !menu_saved_players(lobby, plan, heads))
         return false;
     for (unsigned int i = 0; i < 2; ++i) {
-        if (nodes[i][NODE_COLOR] != heads[i][MENU_HEAD_FLAG]) {
-            nodes[i][NODE_COLOR] = heads[i][MENU_HEAD_FLAG];
+        const unsigned char flag = heads[menu_coop_plan(plan) ? 0 : i][MENU_HEAD_FLAG];
+        if (nodes[i][NODE_COLOR] != flag) {
+            nodes[i][NODE_COLOR] = flag;
             frame[MENU_COOP_ROSTER_DIRTY] = 1;
         }
     }
@@ -150,7 +146,8 @@ static void menu_update_start_control(unsigned char *frame, unsigned char *lobby
     update(lobby);
     if (bound) {
         memcpy(heads[0] + MENU_HEAD_NAME, plan->host_name, strlen(plan->host_name) + 1);
-        memcpy(heads[1] + MENU_HEAD_NAME, plan->guest_name, strlen(plan->guest_name) + 1);
+        if (heads[1])
+            memcpy(heads[1] + MENU_HEAD_NAME, plan->guest_name, strlen(plan->guest_name) + 1);
     }
 }
 
@@ -166,14 +163,21 @@ __declspec(dllexport) void AnnoMenuRosterStartControl(unsigned char *lobby)
 static bool menu_resume_local_id(unsigned char *frame, const TrialSettings *plan, void *destination)
 {
     unsigned char *nodes[2];
+    unsigned char *const roster = *(unsigned char **)(frame + ROSTER_GLOBAL);
     if (!menu_saved_pair(plan) || frame[MENU_COOP_SCENARIO_MODE] != 1 ||
-        !menu_live_pair(*(unsigned char **)(frame + ROSTER_GLOBAL), nodes))
+        !menu_live_pair(roster, nodes))
         return false;
     const unsigned int local = get32(frame + MENU_LOBBY_LOCAL_ID);
-    if (local != (plan->role == TRIAL_GUEST ? 1u : 0u) || nodes[0][NODE_COLOR] == nodes[1][NODE_COLOR] ||
+    const bool shared = menu_coop_plan(plan);
+    if (local != (plan->role == TRIAL_GUEST ? 1u : 0u) ||
+        (nodes[0][NODE_COLOR] == nodes[1][NODE_COLOR]) != shared ||
         !menu_native_flag(nodes[0][NODE_COLOR]) || !menu_native_flag(nodes[1][NODE_COLOR]))
         return false;
-    memcpy(destination, nodes[local] + 0x10, 16);
+    /* Frame +560cc assigns the first matching node in linked-list order.
+       Both connections must look up that same World GUID in co-op. The
+       roster itself keeps both connection GUIDs and socket IDs intact. */
+    const unsigned char *const owner = shared ? *(unsigned char **)(roster + 0x20) : nodes[local];
+    memcpy(destination, owner + 0x10, 16);
     return true;
 }
 

@@ -1,6 +1,6 @@
 # Navy Overhaul
 
-**Academy 0.2.0-dev.12 · Anno 1503 History Edition for 64-bit Windows · single-player Add-On**
+**Academy 0.2.0-dev.12 · Anno 1503 History Edition for 64-bit Windows · v0.13.0-beta.1 candidate**
 
 Navy Overhaul adds transferable captains and **43 skills across eight tabs**. An Admiral can learn **10 regular skills and one legendary specialization**. The officer’s career travels with the save.
 
@@ -8,14 +8,68 @@ At your shipyard, recruit a new captain for **5,000 gold**, transfer or swap cap
 
 All three warship classes sail faster. Train **Pursuit** to close on a fleeing ship. Each ship-to-ship cannonball has a **70% chance to hit**, rising to **80%** with Aim and **90%** with Marksman.
 
-This development submod runs in its own copy with English controls and tooltips. The public feature selector keeps it off. A second development copy combines Navy with World Settings, including Terra Incognita. See [dev.12 checks](#dev12-checks) for the latest changes and [dev.11 trials](#in-game-results-for-dev11) for the previous live results. Food, other submods, Classic and multiplayer remain outside this trial.
+The **v0.13.0-beta.1 candidate** includes Navy as an optional feature. The v0.12.0-beta.1 ZIP predates this integration. The separate development launchers remain available for earlier single-player trials.
 
-[Playing](#playing-the-development-build) · [Ranks and XP](#ranks-and-xp) · [Skill guide](#skill-guide) · [Speeds](#sailing-speeds) · [Cannon fire](#ship-to-ship-cannon-fire) · [Saving](#saving) · [Verification](#build-and-verification)
+[Setup](#navy-in-setup) · [Playing](#playing-the-development-build) · [Ranks and XP](#ranks-and-xp) · [Skill guide](#skill-guide) · [Speeds](#sailing-speeds) · [Cannon fire](#ship-to-ship-cannon-fire) · [Saving](#saving) · [Verification](#build-and-verification)
+
+## Navy in Setup
+
+Close Anno, open the current local **Anno1503OverhaulSetup.exe** and choose
+a fresh modded copy. Select **Navy Overhaul**. Clear **World Settings** for
+Navy alone, or combine Navy with any of the five other gameplay features.
+Use **Check installation**, **Install selected features** and **Start Anno**.
+The [installer guide](INSTALLER.md#navy-overhaul-in-development) covers
+profiles, Help, language packs and restoration.
+
+| Selection with Navy | What to expect |
+| --- | --- |
+| World Settings | Choose **Custom world** in single-player or prepare a World Settings map on the host. In Terra Incognita, ship chart range starts at 48 tiles and reaches 72 with Lookout, Nest and Explore. Survey lets captains discover deposits from sea. |
+| Food overhaul | Start a new endless world with the five foods and three Tavern drinks. Keep previous worlds with their original installation. |
+| Culture Buildings and Bug Fixes | Both remain optional. Setup preserves the existing building icons when adding captain controls. With Food and Bug Fixes, the city statistics correction also applies. |
+| Local-host multiplayer | Use the same build and gameplay options on both PCs. Both modes use one game launch. With World Settings, the host and guest still follow the [custom map steps](MULTIPLAYER.md#start-a-two-player-lan-match). |
+| In-game help | Press **F1** and open **Grand Overhaul**. Each player can choose Help independently. The [localized articles](#optional-in-game-help) explain the options selected for that copy. |
+
+**Use a new manual save slot.** Keep older copies and their saves together.
+For multiplayer, keep each PC’s own save from the same checkpoint and use
+the same LAN names. See [saving](#saving) before loading a Navy career.
+
+### Multiplayer orders
+
+The local build queues recruitment, training, transfers, swaps and skill
+resets for the next synchronized game update. Wait for the Captain panel to
+update before repeating a command. In same-flag co-op, both players control
+one fleet. A teammate’s change can invalidate a pending order. In Terra
+Incognita, each flag sees its own discoveries. The extra range alone cannot
+reveal undiscovered islands or mineral deposits.
+
+### What has been tested
+
+Automated checks cover the [combined game files and interface](../tests/test_navy_layers.py),
+[Setup controls](../tests/test_selector_layout.py) and [localized Help](../tests/test_ingame_help.py).
+The Help tests render 63 gameplay combinations in each of six languages.
+Separate offline checks generated Help from Dutch retail files for all 32
+selections that include Navy. Tests with simulated multiplayer views cover
+the four chart radii. These checks do not establish live gameplay or save
+compatibility.
+
+The [earlier live trials](#dev12-checks) used Dutch single-player **Add-On**
+development copies. Later tests on the integrated build covered captain
+recruitment, training and reloading in single-player. A Dutch Classic
+[two-player LAN test](MULTIPLAYER.md#navy-overhaul-in-the-local-build)
+with prepared fleets covered separate orders, repairs, combat XP and two
+reloads. On generated maps, two players reloaded games with separate
+flags and with one shared flag. In a separate co-op test with early
+shipyard access and extra bricks, the guest recruited a captain and the
+host trained Rigging. Both players saw the same captain and skill after
+reloading. See the
+[co-op reload instructions](MULTIPLAYER.md#resume-co-op-in-the-development-build).
+The project owner also reported extended multiplayer play. Simultaneous
+captain orders and mixed-language multiplayer remain unverified.
 
 ## Playing the development build
 
-1. Save your existing session and close Anno normally. Open [NAVY_OVERHAUL.cmd](../NAVY_OVERHAUL.cmd) for Navy alone or [NAVY_WORLD_SETTINGS.cmd](../NAVY_WORLD_SETTINGS.cmd) for both mods. For the combined game, wait for the launcher to report that World Settings is ready at the main menu. Choose Terra Incognita when creating a new world to try the extra chart range. The development launcher verifies the files and uses the existing Grand Overhaul Ubisoft launch flow.
-2. Start a single-player Add-On game or load an earlier Navy career in Academy. **Use a new manual save slot.** An independent installation can still share Anno’s save folders and autosave slots.
+1. For the current integration, use [Setup](#navy-in-setup). For the older single-player trials, close Anno and [build the separate copy](#separate-single-player-builds) first. Use [NAVY_OVERHAUL.cmd](../NAVY_OVERHAUL.cmd) for Navy alone or [NAVY_WORLD_SETTINGS.cmd](../NAVY_WORLD_SETTINGS.cmd) for both mods. With World Settings, wait for activation at the main menu.
+2. Start an Add-On game. Choose Terra Incognita in a new custom world to try the extra chart range. **Use a new manual save slot.** An independent installation can still share Anno’s save folders and autosave slots.
 3. Select one ship you own. Open the **Captain** scroll immediately below the automatic trade route arrow on the left edge of the ship panel.
 4. Let the ship stop beside one of your shipyards. If it has an active route, order or repair, let it finish or stop it first. In the **Shipyard** section of the Captain panel, choose **Recruit 5,000 gold** and confirm on the same row. Each new Ensign costs 5,000 gold and starts at level 1 with one skill point.
 5. Pick one of the eight illustrated tabs below the officer’s name. Hover over a tab to identify the discipline or a skill to read its full effect. Clicking a gold plus spends a point. Training is available at sea.
@@ -221,7 +275,7 @@ The sailing change keeps the saved fraction of the next XP. A level 2 captain wh
 
 **Use dev.12 for existing dev.9 through dev.11 careers and new saves.** Versions before dev.9 do not recognize the two new skill bits. Vanilla can discard the captain, cut each slot back to 50 tons or fail to handle extra passengers. Keep combined worlds and their chart data in the combined profile.
 
-New Terra Incognita worlds start with the player’s inherited deposit flags cleared. A mineral icon needs both charted ground and a discovery by that player. Older saves keep the discovery flags already recorded, including any inherited marks that the game cannot distinguish from genuine discoveries. A symbol that appeared only because of the old drawing rule disappears until someone discovers the deposit for your player.
+New single-player Terra Incognita worlds start with the player’s inherited deposit flags cleared. In multiplayer, the display reads each player’s discoveries without changing the shared map. A mineral icon needs both charted ground and a discovery by that player. Older saves keep the discovery flags already recorded, including any inherited marks that the game cannot distinguish from genuine discoveries. A symbol that appeared only because of the old drawing rule disappears until someone discovers the deposit for your player.
 
 The [save wrapper](../src/anno1503_overhaul/native/navy/save.c) inserts a 76-byte `NAVY` child at the beginning of each commanded ship’s `PRIVAT` record. The original game writes the ship’s own fields and enclosing length. Ships with empty posts follow the ordinary path. The eight-byte child header precedes a 68-byte [career record](../src/anno1503_overhaul/native/navy/captains.c).
 
@@ -237,7 +291,13 @@ The reader also accepts the 48-byte version 1 payload. It rejects invalid length
 
 ### Optional in-game help
 
-When building either Navy development copy from source, add `--ingame-help`
+In local Setup, check **In-game help** alongside Navy. Help follows each
+installed game language, including installations with several packs. Dutch,
+English, French, German, Italian and Spanish have localized articles and
+index entries. Captain controls, tooltips and skill names remain in English.
+Setup backs up the original pages in the same journal as the other features.
+
+When building either separate single-player copy from source, add `--ingame-help`
 to the **build** command. Use a fresh destination. If you specify `--copy`,
 use that same folder for **verify** and **start**. For example, from the
 repository root in PowerShell, with the build prerequisites below installed, run
@@ -255,11 +315,18 @@ in all three commands and choose a different folder.
 Open Help in Anno and look up **Grand Overhaul**. Follow the Navy link to
 find recruitment, XP, transfers, fleet pursuit, cannon accuracy and surveying
 from sea. The combined build also describes the effect of captain skills on
-Terra Incognita. Help follows each installed game language. The Captain
-panel keeps its English button names. Original pages remain inside the new
+Terra Incognita. The separate launchers keep original pages inside the new
 copy under `.navy-original/help`.
 
 ## Build and verification
+
+The [Setup integration](../src/anno1503_overhaul/navy_install.py) verifies
+the selected game files, captain library and World runtime before launch.
+The [Navy file checks](../src/anno1503_overhaul/navy_layers.py) verify the
+input and output of each supported combination. The installer records
+the final changes in its normal restoration journal.
+
+### Separate single-player builds
 
 Use a source checkout with Python 3.10 or later, the project’s pinned Windows Zig 0.16.0 toolchain and a reviewed stock HE copy. The build refuses an existing output folder and writes only to a new clone. Original DLLs are retained inside that clone in `.navy-original`. No original or modified game binary belongs in the repository.
 
@@ -285,7 +352,7 @@ The default stock reference is `.local/game-copies/Grand Overhaul`. It supplies 
 
 The [skill definitions](../src/anno1503_overhaul/native/navy/tree.c) bind each tile to a persistent bit, prerequisites, tooltip and summary. The [UI builder](../src/anno1503_overhaul/navy_atlas.py) appends 27 frames to the copy’s regular, low-resolution and installed localized UI sheets. These comprise four status badges, six arrows, 16 tab images and a frame for clearing unused cells. The [panel](../src/anno1503_overhaul/native/navy/panel.c) resolves the existing illustrations by resource name. Verification regenerates the expected sheets from the checked originals in `.navy-original` and compares them with the copy. Existing art retains its original frame numbers.
 
-[Native code](../src/anno1503_overhaul/native/navy/) uses the existing ship view and game simulation. [The builder](../src/anno1503_overhaul/navy.py) checks source and output fingerprints. [The linker](../src/anno1503_overhaul/navy_native.py) adds imports to the three derived modules (View, AnnoScene and AnnoWelt) and retains their existing relocation and unwind tables. The launcher leaves the executable alone. Runtime checks use the project’s active network globals. Multiplayer is unsupported.
+[Native code](../src/anno1503_overhaul/native/navy/) uses the existing ship view and game simulation. [The builder](../src/anno1503_overhaul/navy.py) checks source and output fingerprints. [The linker](../src/anno1503_overhaul/navy_native.py) adds imports to the three derived modules (View, AnnoScene and AnnoWelt) and retains their existing relocation and unwind tables. The launcher leaves the executable alone. These separate builds remain single-player only. The local Setup build selects the multiplayer captain library when you enable Local-host multiplayer.
 
 ```powershell
 python -B -m unittest discover -s tests -p "test_navy*.py" -v

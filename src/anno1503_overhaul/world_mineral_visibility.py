@@ -1,7 +1,7 @@
 """Keep Terra Incognita's explored terrain separate from ore discovery.
 
-Stage these changes only for the current single-player builders. The original
-import and historical runtimes must remain reproducible.
+Stage these changes for the current standalone single-player builder and
+the Navy variants. Keep the import and historical runtimes reproducible.
 """
 from .world_options import PRIVATE, replace
 

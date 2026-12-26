@@ -92,16 +92,28 @@ int navy_singleplayer(void *world) {
            && !menu_network_active(f);
 }
 
+#ifdef ANNO_NAVY_OVERHAUL
+static NavyQueue queue_order;
+int navy_network(void) {
+    return queue_order && menu_network_active(frame());
+}
+int navy_simulation(void *world) {
+    unsigned char *w=welt();
+    return navy_singleplayer(world) ||
+        (w && world && (PTR(world,0)==w+0xff650 || PTR(world,0)==w+0xff1d8) && navy_network());
+}
+#endif
+
 /* The viewer check in the native page is additional to the actual ownership
  * check. Neither the ship's name nor its reusable numeric ID grants control. */
 static int owned(void *ship) {
     unsigned char *w = welt();
     if (!ship || !w || PTR(ship,0) != w+0xee000) return 0;
     void *world = PTR(ship,0x20), *owner = PTR(ship,0x270);
-    if (!navy_singleplayer(world) || !owner || PTR(owner,0) != w+0xfabe0 ||
-        PTR(owner,0x10) != world || AT(uint32_t,owner,8) != 0) return 0;
+    if (!navy_simulation(world) || !owner || PTR(owner,0) != w+0xfabe0 ||
+        PTR(owner,0x10) != world || AT(uint32_t,owner,8)>=navy_player_limit()) return 0;
     void *table = PTR(world,0x210);
-    return table && PTR(table,0) == w+0xfdbc0 && PTR(table,8) == owner;
+    return table && PTR(table,0) == w+0xfdbc0 && PTR(table,8+8*AT(uint32_t,owner,8)) == owner;
 }
 
 static Post *post(void *ship) {
@@ -131,7 +143,7 @@ static Post *active(void *ship) {
         navy_forget(ship);
         return NULL;
     }
-    return navy_singleplayer(p->world) ? p : NULL;
+    return navy_simulation(p->world) ? p : NULL;
 }
 
 uint64_t navy_skills(void *ship) {
@@ -142,7 +154,7 @@ uint64_t navy_skills(void *ship) {
 uint64_t navy_chart_skills(void *ship) {
     const Post *p=post(ship);
     return p && PTR(ship,0x20)==p->world && PTR(ship,0x270)==p->owner &&
-           navy_singleplayer(p->world) ? p->captain.mask : 0;
+           navy_simulation(p->world) ? p->captain.mask : 0;
 }
 static void award(Captain *c, uint32_t amount, uint32_t limit) {
     if (c->xp >= limit) return;
@@ -216,7 +228,7 @@ int navy_near(void *ship, void *other, unsigned tiles) {
 }
 uint64_t navy_allies(void *ship, unsigned tiles) {
     uint64_t flags=0;
-    if (!ship || !used || !navy_singleplayer(PTR(ship,0x20))) return 0;
+    if (!ship || !used || !navy_simulation(PTR(ship,0x20))) return 0;
     for (unsigned i=0; i<used; ++i) {
         Post *p=&fleet[i];
         if (p->ship!=ship && PTR(ship,0x20)==p->world && PTR(ship,0x270)==p->owner &&
@@ -430,8 +442,8 @@ int navy_decode(void *ship, const unsigned char *in, unsigned len) {
     /* Native load has bound the ship and player but may still be assembling
      * the world's player table. The UI requires the fully registered owner. */
     void *owner = PTR(ship,0x270), *world = PTR(ship,0x20);
-    if (!navy_singleplayer(world) || !owner || PTR(owner,0)!=welt()+0xfabe0 ||
-        PTR(owner,0x10)!=world || AT(uint32_t,owner,8)) return 0;
+    if (!navy_simulation(world) || !owner || PTR(owner,0)!=welt()+0xfabe0 ||
+        PTR(owner,0x10)!=world || AT(uint32_t,owner,8)>=navy_player_limit()) return 0;
     if (len==NAVY_SAVE_BYTES) {
         c.volley=in[62];
         if (c.volley && !(c.mask&NAVY_VOLLEY)) return 0;
@@ -602,8 +614,24 @@ static void training(NavyPanel *panel, void *ship, const Captain *c, int guns) {
     }
 }
 
+static void learn(void *ship,Captain *c,const NavySkill *s) {
+    c->mask |= s->bit;
+    if (s->bit & (NAVY_CARGO|NAVY_RUDDER|NAVY_RIGGING|NAVY_NAVIGATOR|NAVY_PURSUIT|NAVY_EXPLORER|NAVY_HOLDS))
+        refresh(ship);
+}
+
+#ifdef ANNO_NAVY_OVERHAUL
+#include "sync.inc"
+#endif
+
 int navy_ui(void *ship, int command, NavyPanel *panel) {
     if (!panel || !owned(ship)) { shown=(Selection){0}; return 0; }
+#ifdef ANNO_NAVY_OVERHAUL
+    if (navy_network() && AT(uint32_t,PTR(ship,0x20),0x1e4)!=AT(uint32_t,PTR(ship,0x270),8)) {
+        shown=(Selection){0};
+        return 0;
+    }
+#endif
     *panel = (NavyPanel){0};
     Candidates list={0};
     candidates(ship,&list);
@@ -620,11 +648,18 @@ int navy_ui(void *ship, int command, NavyPanel *panel) {
     int32_t *gold=navy_balance(PTR(ship,0x270));
     uint32_t tick=AT(uint32_t,PTR(ship,0x20),0x1fc);
     uint64_t before=a ? a->captain.mask : 0;
+#ifdef ANNO_NAVY_OVERHAUL
+    if (navy_network() && ship==shown.ship) before=displayed_skills;
+#endif
     uint32_t since=shown.pending_since;
     YardOrder order=yard_order(command,current,a,b,&list,choice,*gold);
     YardOrder pending=NO_ORDER;
     if (order!=NO_ORDER && order==shown.pending && tick-since<6000u) {
         if (!command) pending=order;
+#ifdef ANNO_NAVY_OVERHAUL
+        else if (navy_network())
+            request_order(ship,a,order,other,b,order==MOVE_CAPTAIN ? list.yard[choice] : list.home);
+#endif
         else if (order==HIRE) {
             a=recruit(ship);
             if (a) *gold-=RECRUIT_COST;
@@ -646,9 +681,11 @@ int navy_ui(void *ship, int command, NavyPanel *panel) {
         const NavySkill *s=&navy_tree[command-20];
         Captain *c=&a->captain;
         if (skill_state(c,s,1,ship)==NAVY_LEARN) {
-            c->mask |= s->bit;
-            if (s->bit & (NAVY_CARGO|NAVY_RUDDER|NAVY_RIGGING|NAVY_NAVIGATOR|NAVY_PURSUIT|NAVY_EXPLORER|NAVY_HOLDS))
-                refresh(ship);
+#ifdef ANNO_NAVY_OVERHAUL
+            if (navy_network()) request_order(ship,a,command,NULL,NULL,NULL);
+            else
+#endif
+                learn(ship,c,s);
         }
     }
     if (a) {
@@ -669,6 +706,9 @@ int navy_ui(void *ship, int command, NavyPanel *panel) {
         strcpy(panel->progress,"Starts with 1 point");
     }
     panel->berth_change=((before^(a ? a->captain.mask : 0))&NAVY_QUARTERS)!=0;
+#ifdef ANNO_NAVY_OVERHAUL
+    displayed_skills=a ? a->captain.mask : 0;
+#endif
     training(panel,ship,a ? &a->captain : NULL,AT(uint8_t,ship,0xce));
     panel->can_cycle = a && list.count>1;
     const char *block=a && other ? blocked_swap(a,b) : NULL;

@@ -1,15 +1,113 @@
 # Changelog
 
-## Unreleased
+<a name="unreleased"></a>
+
+## 0.13.0-beta.1
+
+Changes in the release candidate since [v0.12.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.12.0-beta.1).
+
+**Install into a fresh modded copy.** Keep previous towns with their original
+installation, especially those with cultural homes. Their plots and building
+IDs have changed. Use new manual save slots for Navy. Loading a Navy game in
+the original game can lose captains or mishandle extra cargo and troops.
+
+### Navy Overhaul
+
+- [Setup](INSTALLER.md#navy-overhaul-in-development) now offers Navy as a
+  sixth optional gameplay feature. Install it alone or with World Settings,
+  Food overhaul, Bug Fixes, Culture Buildings and Local-host multiplayer.
+  Existing profiles leave Navy off. Setup checks and restores combined files
+  through the same managed copy.
+- Recruit [captains](NAVY_OVERHAUL.md) at a shipyard for 5,000 gold.
+  Transfer or swap officers for 2,500 gold. Reset training for 10,000 gold
+  while keeping rank and XP. Careers and partial sailing XP persist in saves.
+- Earn 1 XP per 16 tiles sailed up to level 5. Damaging hits on enemy ships
+  award 5 XP and a sinking hit awards 25 XP total. Reach Admiral at level 10
+  to unlock a legendary choice. Choose from 43 skills across eight tabs.
+- Train crews to repair hulls, carry more cargo or troops, spot threats and
+  fight more effectively. Watch and Signals warn of nearby or closing enemies.
+  Survey can discover mineral deposits from sea.
+- All three warship classes sail faster. Ships check moving targets again
+  when the lead shot fails, pursue during reload and spread out in a group
+  chase. Each player or AI cannonball fired at a ship has a 70% base chance
+  to hit. Aim raises it to 80% and Marksman to 90%.
+- With World Settings, Lookout, Nest and Explore can extend Terra Incognita
+  chart range from 48 to 72 tiles.
+- Multiplayer queues captain orders for synchronized updates and checks the
+  Navy build and gameplay options on each PC. Co-op partners share a fleet.
+  Keep the matching installation and **use new manual save slots**.
+
+### Culture Buildings
+
+- Each of the ten cultures has two [working house appearances](CULTURE_BUILDINGS.md#house-variations)
+  per population tier. Use the existing Functional buttons and place several
+  houses in a row. The 100 variants use 39 designs, including the Venetian
+  Town house for Pioneers and Tower house for Settlers.
+- Most working homes now use 3×3 plots. All Polynesian homes and Mongolian
+  Aristocrat homes use 4×4. Upgrades stay within the plot. Decorative sizes,
+  housing costs, capacity and requirements are unchanged.
+- Reloading clears stale icons from the culture menus and restores the
+  buttons on the bottom row.
+
+### World Settings
+
+- In [Terra Incognita](WORLD_VISIBILITY_VALIDATION.md#mineral-discovery-in-terra-incognita),
+  a mineral deposit appears only when the player has charted the ground
+  and discovered the deposit. Fresh single-player worlds clear inherited
+  discoveries. Loading preserves saved discoveries.
+- This applies to single-player World Settings without Food, with or without
+  Culture Buildings, and to all Navy combinations with World Settings.
+  Food and multiplayer builds without Navy retain their previous rules.
+
+### Multiplayer saves
+
+- [Resume a two-player co-op save](MULTIPLAYER.md#resume-co-op-in-the-development-build)
+  with the host's shared flag. Both players enable co-op and pair without
+  selecting a new map, including for a saved World Settings game.
+- The LAN lobby and in-game save screen use the local profile selected in
+  Anno's main menu. Reconnecting with a different overlay name no longer
+  redirects file searches to another profile. Older saves stay in place.
+  See [resuming a LAN match](MULTIPLAYER.md#save-and-resume-a-two-player-lan-match).
+
+### In-game help
+
+- Select **In-game help** with any gameplay feature. Press **F1** and open
+  **Grand Overhaul** to find relevant articles, links, production chains
+  and tips. Setup updates every installed supported language pack. The
+  Captain panel, tooltips and skill names remain in English. Help and
+  languages can differ between players.
 
 ### Food overhaul
 
 - Taverns show the stock, capacity and current selling price of each drink.
-  Vodka, Beer and Rum start at 50, 55 and 60 coins per tonne.
+  Vodka, Beer and Rum start at 50, 55 and 60 coins per tonne. Displayed
+  prices include climate and world bonuses.
 - Large Taverns charge five more coins per tonne and hold 30 t of each
-  drink. Small and functional Pirate Taverns still hold 20 t per drink.
-- Existing three-drink saves keep their Tavern stock. Saving between a
-  purchase and the next income payment preserves unpaid drink sales.
+  drink. Their porter can bring up to 30 t per trip. Small and functional
+  Pirate Taverns still hold 20 t per drink.
+- Compatible three-drink saves keep their Tavern stock. Large Taverns gain
+  the extra space without rebuilding. Unpaid sales carry over to the next
+  income payment after reloading. Start a new endless world when first
+  enabling Food or upgrading from a single Alcohol good.
+
+### Testing and limitations
+
+Automated checks cover combined game files, Setup controls and Help using
+fixtures for all six languages. All 32 Navy Help combinations were also
+checked with Dutch retail files. The [earlier Add-On trials](NAVY_OVERHAUL.md#dev12-checks)
+used separate single-player builds. A later integrated build passed
+single-player captain recruitment, training and reload checks. In a Dutch
+Classic LAN game, both players saved and reloaded prepared fleets after
+repairs and combat. On [custom LAN maps](MULTIPLAYER.md#navy-overhaul-in-the-local-build),
+two players resumed games with separate and shared flags. A co-op test
+with early shipyard access and extra bricks confirmed that a captain
+recruited by the guest and trained by the host kept her skill after
+reloading. The exit screens sometimes differed by one or two gold even
+though manual saves agreed. The project owner also reported extended
+multiplayer play. Simultaneous co-op captain orders remain unverified.
+
+Setup can pass the copy space check and still run out of temporary space
+while preparing Navy. See the [installation guide](INSTALLER.md#if-compilation-fails).
 
 ## 0.12.0-beta.1
 

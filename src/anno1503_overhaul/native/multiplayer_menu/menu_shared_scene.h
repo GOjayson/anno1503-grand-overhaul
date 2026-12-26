@@ -28,6 +28,14 @@ __declspec(dllexport) int32_t AnnoMenuRouteScene(
         ? (MenuNativeSceneFactory)GetProcAddress(module, "CreateAnnoSceneInstance") : NULL;
     const MenuFactoryRoute route = factory == expected && single_player
         ? menu_scene_route(frame, factory) : MENU_FACTORY_REJECT;
-    return menu_dispatch_scene_factory(route, factory, single_player, AnnoMenuCoopScene,
-                                       mode, path, save_list, scene, metadata, index, flags);
+#ifdef ANNO_NAVY_OVERHAUL
+    const bool multiplayer = route == MENU_FACTORY_NATIVE || route == MENU_FACTORY_COOP;
+    if (multiplayer && !navy_prepare_session(frame)) return E_FAIL;
+#endif
+    const int32_t result = menu_dispatch_scene_factory(route, factory, single_player, AnnoMenuCoopScene,
+                                                       mode, path, save_list, scene, metadata, index, flags);
+#ifdef ANNO_NAVY_OVERHAUL
+    if (multiplayer && SUCCEEDED(result)) navy_snapshot_players(frame);
+#endif
+    return result;
 }

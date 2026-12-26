@@ -63,7 +63,9 @@ def prepare_activation(game, metadata):
         raise ValueError("World Settings and Multiplayer must belong to this installed profile.")
     food = flags["food_overhaul"]
     drinks = dict(alcohol="alcohol_version" in record, version=record.get("alcohol_version"))
-    if config["world_pin"] != runtime_pin(food, flags["bug_fixes"], flags["culture_buildings"], **drinks):
+    navy = flags.get("navy_overhaul", False)
+    if config["world_pin"] != runtime_pin(food, flags["bug_fixes"], flags["culture_buildings"],
+                                          **drinks, **({"navy": True} if navy else {})):
         raise ValueError("The installed runtime does not support both modes for this selection.")
     engine_pin = engine_plan_hash(flags["bug_fixes"], **drinks) if food else WORLD_ONLY_ENGINE_PLAN_SHA256
     private = OUTPUT_SHA256 if food else beta_inputs._CURRENT_AI
@@ -85,6 +87,9 @@ def prepare_activation(game, metadata):
                   runtime_sha256=config["world_pin"], spec_sha256=metadata["profile_sha256"])
     transaction = _transaction()
     transaction["REQUIRED_NATIVE"].update({ADAPTER_NAME.lower(), "annodisplay.dll"})
+    if navy:
+        from .navy_native import LIBRARY
+        transaction["REQUIRED_NATIVE"].add(LIBRARY.lower())
     transaction.update(DLL=runtime, ENGINE_PLAN=plan,
                        managed_specification=dict(expanded_engine_plan_sha256=engine_pin,
                                                   expanded_engine_patch_count=173))

@@ -1,4 +1,4 @@
-/* Keep two transport IDs while assigning one World player during fresh New Earth creation. */
+/* Keep two transport IDs while creating or resuming one shared World player. */
 enum {
     MENU_COOP_SCENE_FACTORY = 0x9e300,
     MENU_COOP_SCENARIO_DIRECTORY = 0xc7150,
@@ -32,6 +32,21 @@ static bool menu_two_player_roster(unsigned char *roster, unsigned char **host, 
 static bool menu_native_flag(unsigned int colour)
 {
     return colour >= 1u && colour <= MENU_NATIVE_FLAG_COUNT;
+}
+
+static bool menu_live_pair(unsigned char *roster, unsigned char *nodes[2])
+{
+    static const unsigned char zero[16] = {0};
+    return menu_two_player_roster(roster, &nodes[0], &nodes[1]) &&
+           memcmp(nodes[0] + 0x10, nodes[1] + 0x10, 16) != 0 &&
+           memcmp(nodes[0] + 0x10, zero, 16) != 0 && memcmp(nodes[1] + 0x10, zero, 16) != 0;
+}
+
+static bool menu_save_filename(const char *filename)
+{
+    const size_t length = strnlen(filename, MAX_PATH);
+    return length > 4 && length < MAX_PATH && !_stricmp(filename + length - 4, ".sav") &&
+           !strpbrk(filename, "\\/:*?\"<>|");
 }
 
 static bool menu_wire_flag_pair(unsigned int first, unsigned int second, bool shared_flag)
@@ -186,18 +201,35 @@ static HRESULT menu_coop_create_scene(MenuSceneFactory factory, unsigned char *f
 {
     const bool coop = menu_coop_active();
 #endif
-    unsigned char *host = NULL, *guest = NULL;
-    if (coop && (!menu_coop_new_earth(frame) || !named_direct_session(frame) ||
-        !menu_two_player_roster(*(unsigned char **)(frame + ROSTER_GLOBAL), &host, &guest) ||
-        !menu_native_flag(host[NODE_COLOR])))
-        return E_FAIL;
+    unsigned char *nodes[2] = {NULL, NULL};
+    if (coop) {
+        unsigned char *const roster = *(unsigned char **)(frame + ROSTER_GLOBAL);
+        if (!named_direct_session(frame))
+            return E_FAIL;
+        if (frame[MENU_COOP_SCENARIO_MODE] == 1) {
+            if (anno_shadow_is_armed() ||
+                !menu_save_filename((const char *)frame + MENU_COOP_SCENARIO_NAME) ||
+                !menu_live_pair(roster, nodes) || nodes[0][NODE_COLOR] != nodes[1][NODE_COLOR])
+                return E_FAIL;
+        } else if (!menu_coop_new_earth(frame) || !menu_two_player_roster(roster, &nodes[0], &nodes[1])) {
+            return E_FAIL;
+        }
+        if (!menu_native_flag(nodes[0][NODE_COLOR]))
+            return E_FAIL;
+    }
 
+#if defined(ANNO_NAVY_OVERHAUL) && !defined(WS_UNIFIED_WORLD)
+    if (menu_network_active(frame) && !navy_prepare_session(frame)) return E_FAIL;
+#endif
     const HRESULT result = factory(unused, path, context, scene, view, game_mode, flags);
     if (SUCCEEDED(result) && coop) {
         /* Frame copies the roster into its socket-to-World seat table next.
            Its ordered tick and checksum traffic continues to use the socket IDs. */
-        guest[NODE_COLOR] = host[NODE_COLOR];
+        nodes[1][NODE_COLOR] = nodes[0][NODE_COLOR];
     }
+#if defined(ANNO_NAVY_OVERHAUL) && !defined(WS_UNIFIED_WORLD)
+    if (SUCCEEDED(result) && menu_network_active(frame)) navy_snapshot_players(frame);
+#endif
     return result;
 }
 

@@ -16,8 +16,10 @@ Edition. Sign in through Ubisoft Connect as usual.
    after choosing **Restore original game** in its existing Setup. Keep a
    compatible copy for older saves.
 3. Choose one or more features. Only **World Settings** starts checked.
-   You can enable all five gameplay features together and add **In-game help**.
-   For multiplayer, use the same build and gameplay features on each PC.
+   The v0.12.0-beta.1 ZIP offers five gameplay features. The
+   [v0.13.0-beta.1 candidate](#navy-overhaul-in-development) adds **Navy Overhaul**
+   and **In-game help**. For multiplayer, use the same build and gameplay
+   features on each PC.
 4. Click **Check installation** and review the detected languages, destination,
    selected features and copy size. Click **Install selected features**.
 5. After installation, click **Start Anno**. If you enabled World Settings,
@@ -32,7 +34,7 @@ control into view. Long error messages scroll separately.
 
 ### Language packs
 
-Since **v0.11.0-beta.2**, all five features support **Dutch, English, French,
+Since **v0.11.0-beta.2**, the original five features support **Dutch, English, French,
 German, Italian and Spanish**. You can install one or several packs in
 Ubisoft Connect. Leave the game folders and filenames as installed.
 
@@ -58,6 +60,13 @@ for coverage of the other languages. The preserved Food 0.5 development
 profile keeps its original requirements.
 
 ### If compilation fails
+
+If Setup reports **No space left on device**, check free space on the
+drive containing the modded copy and the drives holding `%TEMP%` and
+`%LOCALAPPDATA%`. Preparing Navy can use more temporary space than the
+initial copy check allows for. Keep older game copies and saves intact.
+Once space is available, run **Check installation** again. If Setup
+cannot verify the partially prepared copy, choose a new empty folder.
 
 Food can compile during **Check installation**. With Local-host multiplayer
 selected, Setup builds the multiplayer components during **Install selected
@@ -91,13 +100,38 @@ switch modes. The two modes keep separate saves.
 | Tiered diets and the household Food bar | **Food overhaul**. Start a **new endless world**. Leave Food unchecked for the original economy. |
 | Themed homes and decorations | **Culture Buildings**. Open **Ornaments → Cultural Buildings** in the game. Keep a compatible installation for these saves. |
 | Quest and sound corrections | **Bug Fixes**. With Food 0.6 this also includes the city statistics fix. |
-| Help that matches your installation | **In-game help** with any of the features above. |
+| Ship captains and training (v0.13) | **Navy Overhaul**. Open **Captain → Shipyard** beside your shipyard. |
+| Help that matches your installation (v0.13) | **In-game help** with any of the gameplay features above. |
 
 Food 0.6, Culture Buildings and Bug Fixes can each be installed alone or
 combined with the other choices. Both Windows Setup and the source installer
 automatically use the latest supported Food version, currently 0.6, whenever
 **Food overhaul** is selected. This also applies when you load a saved
 feature profile. Keep older saves with their matching installation.
+
+### Navy Overhaul in development
+
+The local Setup build offers **Navy Overhaul** as a sixth gameplay option.
+It starts unchecked, including when you load a profile that predates Navy.
+Clear **World Settings** to install Navy alone, or select any combination of
+World Settings, Food overhaul, Bug Fixes, Culture Buildings and Local-host
+multiplayer. **In-game help** is optional with all of them.
+
+1. Pick a fresh **Modded copy folder**. Leave **Advanced** empty. Use the
+   regular check and install buttons. Keep existing copies for their saves.
+2. Start a new Add-On game for the first trial. With Food, start a new
+   endless world. Select an idle ship at one of your shipyards, open
+   **Captain → Shipyard** and confirm recruitment for 5,000 gold.
+3. **Save to a new manual slot.** Anno can share save locations across copies.
+   Keep the same Navy build and gameplay features when reloading. The
+   original game can lose captains or mishandle extra cargo and troops.
+
+For multiplayer, install the same local Windows Setup build and gameplay
+options on both PCs. A copy with Navy, World Settings and Local-host
+multiplayer uses one launch for both modes. The [Navy guide](NAVY_OVERHAUL.md#navy-in-setup)
+explains order timing, saves and test coverage. [Two-player LAN tests](MULTIPLAYER.md#navy-overhaul-in-the-local-build)
+covered Classic reloads with separate flags and custom world reloads
+with both separate and shared flags.
 
 ### In-game help
 
@@ -116,8 +150,10 @@ Select a red link to read a topic and use the back arrow to return.
   With Food enabled, the Tavern page also explains the functional Pirate Tavern.
 - **World Settings** adds **Terra Incognita** and visibility guidance. With
   multiplayer, the host and guest get instructions for joining a custom map.
-- The [Navy development builds](NAVY_OVERHAUL.md#optional-in-game-help) have
-  their own Help option for captains, combat and exploration.
+- [Navy Overhaul](NAVY_OVERHAUL.md#optional-in-game-help) adds captain
+  training, transfers, combat and mineral surveys. With World Settings it
+  explains chart range. With multiplayer it covers order timing and co-op.
+  The Captain panel, tooltips and skill names stay in English in every pack.
 
 Setup generates help in **Dutch, English, French, German, Italian and Spanish**.
 It updates every language pack it detects in the original game folder in one
@@ -134,7 +170,7 @@ files whose fingerprints matched the game's fallback articles.
 
 ### Food and drinks
 
-In v0.12.0-beta.1, selecting **Food overhaul** automatically
+Since v0.12.0-beta.1, selecting **Food overhaul** automatically
 includes [Vodka, Beer and Rum](FOOD_OVERHAUL.md#tavern-drinks). There is no
 extra option to select. Even if you already played Food 0.6 with a single
 Alcohol good, choose a fresh **Modded copy folder** and start a new endless
@@ -155,9 +191,15 @@ map** unchecked. The host highlights the save under **Load Game**. The
 guest joins the listed session before the host confirms with **OK**.
 Wait for both saved flags before starting.
 
-One custom-world join showed a profile error on both PCs. Pairing again
-worked with the same files. Earlier saves may also be in a different
-local profile folder. See the [LAN guide](MULTIPLAYER.md#save-and-resume-a-two-player-lan-match)
+In the local development build, [co-op reloads](MULTIPLAYER.md#resume-co-op-in-the-development-build)
+use the same steps with **Share the host’s flag (co-op)** on both PCs.
+Wait for the host's flag to appear beside both names.
+
+The local build uses the profile selected on each PC's main menu. Keep
+that profile selected when reloading. An earlier custom-world join showed
+a profile error on both PCs. Pairing again worked with the same files.
+Earlier saves may also be in a different local profile folder.
+See the [LAN guide](MULTIPLAYER.md#save-and-resume-a-two-player-lan-match)
 for the tested steps, recovery advice and limits.
 
 ### Release checklist for the packaged installer
@@ -175,12 +217,32 @@ for those sessions and the separate beta.2 and beta.3 installer checks.
       build orders, a fresh custom world, Pioneer diets, Tavern restocking
       and a same-session reload. See the [test results](CHANGELOG.md#0120-beta1).
 - [ ] Test Beer, Rum and the later residence tiers in a fresh game.
+- [x] On the Dutch development build with all six features and Help, save
+      and resume a generated LAN world with separate flags and different
+      local profiles. Start a second custom world in co-op, give ship
+      orders from both PCs and check both manual save locations.
+- [x] In the Dutch v0.13.0-beta.1 development builds, install all six
+      gameplay features and Help on two computers. In single-player,
+      recruit, train, save and reload a captain. Use prepared fleets for
+      transfers, swaps, resets, repairs, combat XP and moving targets.
+- [x] On two PCs with separate flags, train captains, check repairs and
+      combat XP, then compare the prepared fleets across Classic reloads.
+- [x] In [two-player co-op](MULTIPLAYER.md#navy-overhaul-in-the-local-build),
+      save and reload a new custom world. Move the shared ship from both
+      PCs. In a separate save with early shipyard access and extra bricks,
+      recruit on the guest, train on the host and verify both checkpoints
+      and captain panels after reloading.
+- [x] Extended multiplayer session completed by the project owner.
+- [ ] Check simultaneous captain orders, transfers, extra cargo, troops
+      and chart range across multiplayer reloads.
+- [ ] Check temporary disk use during Navy preparation on a nearly full
+      drive. Setup can pass its initial space check and still run out.
 - [ ] Switch from single-player to two-player LAN and back in one launch
       with the new Food and Culture Buildings options.
 - [ ] Repeat both join orders with unchanged saves. Check cold starts,
       exit autosaves, missing files and recovery from older profile folders.
-- [ ] Verify guest ship orders, custom visibility and disasters after reload,
-      and longer sessions with developed settlements on generated maps.
+- [ ] Verify custom visibility and disasters after reload in developed
+      settlements on generated maps.
 - [ ] Check the remaining culture themes, construction costs, ownership and
       upgrades on both PCs. Repeat assisted placements with automated input.
 - [ ] Check the packaged Setup on a physical 1024 × 768 display and verify
@@ -192,7 +254,7 @@ for those sessions and the separate beta.2 and beta.3 installer checks.
 
 `INSTALLER.cmd` opens the Windows installer. `FEATURE_SELECTOR.cmd` and
 `python -m anno1503_overhaul gui` open the same interface. Python 3.10 or newer
-and Tk support are required when running from source. Food and World Settings
+and Tk support are required when running from source. Food, Navy and World Settings
 preparation also need the reviewed Zig 0.16.0 compiler. The beta bundle supplies these
 tools. World Settings activation requires 64-bit Python and the inspected AMD64
 History Edition game build.
@@ -200,9 +262,15 @@ History Edition game build.
 ## Choose features and folders
 
 Select any combination of World Settings, Food overhaul, Bug Fixes,
-Culture Buildings and Local-host multiplayer. Leaving Food unchecked keeps
+Culture Buildings, Navy Overhaul and Local-host multiplayer. Leaving Food unchecked keeps
 the stock food economy. Better AI and Knowledge overhaul remain research
 modules.
+
+Use `--navy` with `check-install` and `install` to add Navy to the selected
+features. With the default profile, this selects Navy and World Settings.
+For Navy alone, save a profile with only `navy_overhaul` enabled and pass it
+with `--profile`. The current recipes build the captain library during
+installation. The historical baseline option cannot prepare this selection.
 
 **Bug Fixes** starts disabled. It corrects both King of Ore quest entries in
 each installed supported language (Dutch, English, French, German, Italian
@@ -312,8 +380,11 @@ The startup path depends on the selected features.
   It uses the independent managed executable and normal-client handoff. Bug
   Fixes may be added as a separately verified asset recipe.
 - With **Local-host multiplayer and World Settings**, Setup checks the chosen
-  food economy and Culture Buildings selection before activating World
+  food economy, Culture Buildings and Navy selections before activating World
   Settings for both modes in the same game copy.
+- With **Navy Overhaul and World Settings**, the local build verifies the
+  combined game files before activating the corresponding World runtime.
+  Each ship’s trained captain can extend its Terra Incognita chart range.
 - Existing **Food 0.5 and World Settings** copies still require the exact
   original Food 0.5 source files, combined copy and historical runtime.
 

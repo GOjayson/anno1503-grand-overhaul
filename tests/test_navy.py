@@ -21,7 +21,7 @@ class NavyTests(unittest.TestCase):
     def test_not_implicitly_enabled(self):
         feature = default_catalog()['navy_overhaul']
         self.assertFalse(feature.default_enabled)
-        self.assertFalse(feature.available)
+        self.assertTrue(feature.available)
 
     def test_refuse_unknown_or_already_edited_input(self):
         for name in ('View.dll', 'AnnoWelt.dll', 'Anno1503.exe'):

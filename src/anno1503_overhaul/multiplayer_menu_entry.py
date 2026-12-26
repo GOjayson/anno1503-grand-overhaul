@@ -122,10 +122,12 @@ def _installed_profile(
     if (installed_launch_kind(record) not in ("multiplayer", "unified")
             or record.get("source_root") != marker["source_root"]
             or not isinstance(flags, dict) or flags.get("lan_multiplayer") is not True
-            or any(type(value) is not bool or (value and name not in _FEATURES and name != "ingame_help")
+            or any(type(value) is not bool or (value and name not in _FEATURES | {"ingame_help", "navy_overhaul"})
                    for name, value in flags.items())):
         raise LanRoomError("Install Multiplayer on this selected Grand Overhaul copy.")
     selection = {name: flags.get(name, False) for name in _FEATURES}
+    if flags.get("navy_overhaul"):
+        selection["navy_overhaul"] = True
     if selection != config_features:
         raise LanRoomError("The multiplayer configuration differs from the installed submod selections.")
     if selection["world_settings"] != (world_pin is not None):
@@ -165,6 +167,8 @@ def _installed_profile(
                       bug_fixes_version=record.get("bug_fixes_version"))
     if "alcohol_version" in record:
         profile_id["alcohol_version"] = record["alcohol_version"]
+    if selection.get("navy_overhaul"):
+        profile_id["navy_version"] = record["navy_version"]
     return gameplay_inputs, profile_id
 
 
@@ -388,11 +392,18 @@ def _managed_config(game: Path) -> tuple[dict, str]:
                 and all(relative_name(name) == name and is_digest(digest) for name, digest in pins.items()))
 
     features = config["features"]
-    if (not isinstance(features, dict) or features.keys() != _FEATURES
+    if (not isinstance(features, dict)
+            or features.keys() != (_FEATURES | ({"navy_overhaul"} if features.get("navy_overhaul") else set()))
             or any(type(value) is not bool for value in features.values())
             or not features["lan_multiplayer"]):
         raise ValueError("The installed multiplayer configuration has invalid submod selections.")
     pins, world, faction_ai = config["pins"], config["world_pin"], config["faction_ai_pins"]
+    if features.get("navy_overhaul"):
+        from .navy_install import expected_host
+        expected = expected_host(features)
+        if not isinstance(pins, dict) or any(pins.get(name) != expected[name]
+                                             for name in ("NavyOverhaul.dll", "View.dll")):
+            raise ValueError("The installed Navy multiplayer inputs do not match this profile.")
     if (not valid_pins(pins) or "AnnoDisplay.dll" not in pins
             or features["world_settings"] != (world is not None)
             or (world is not None and not is_digest(world))

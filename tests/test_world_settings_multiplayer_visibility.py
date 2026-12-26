@@ -591,6 +591,12 @@ done:
 
 @unittest.skipUnless(os.name == "nt", "Requires a synthetic native Windows rendering fixture.")
 class MultiplayerVisibilityNativeTests(unittest.TestCase):
+    @staticmethod
+    def stage_fixture():
+        files = staged_visibility_sources()
+        add_visibility(files, peaceful_ai=True)
+        return files, FIXTURE, NATIVE_CASES
+
     @classmethod
     def setUpClass(cls):
         configured = os.environ.get("ANNO_VISIBILITY_TEST_ZIG")
@@ -600,13 +606,12 @@ class MultiplayerVisibilityNativeTests(unittest.TestCase):
         temporary = TemporaryDirectory(prefix="anno-multiplayer-visibility-")
         cls.addClassCleanup(temporary.cleanup)
         folder = Path(temporary.name)
-        files = staged_visibility_sources()
-        add_visibility(files, peaceful_ai=True)
+        files, fixture, cases = cls.stage_fixture()
         for path, source in files.items():
-            if path.startswith(PRIVATE) and path.endswith(".inc"):
+            if path.startswith(PRIVATE) and path.endswith((".inc", ".h")):
                 (folder / Path(path).name).write_bytes(source)
         source = folder / "fixture.c"
-        fixture = FIXTURE.replace('#include "start_visibility_runtime.inc"', r'''
+        fixture = fixture.replace('#include "start_visibility_runtime.inc"', r'''
 static void spyActivityTiles(void *, const void *, uint32_t, uint32_t, void *);
 static uintptr_t spyDiplomacy(void *, uint32_t, uint32_t, void *, void *);
 #define WS_MP_NATIVE_ACTIVITY_TILES(module) spyActivityTiles
@@ -614,7 +619,7 @@ static uintptr_t spyDiplomacy(void *, uint32_t, uint32_t, void *, void *);
 #define WS_MP_NATIVE_DIPLOMACY(module) spyDiplomacy
 #include "start_visibility_runtime.inc"
 ''')
-        source.write_text(fixture + NATIVE_CASES, encoding="utf-8")
+        source.write_text(fixture + cases, encoding="utf-8")
         runtime = folder / "fixture.dll"
         result = subprocess.run([str(zig), "cc", "-std=c11", "-target", "x86_64-windows-gnu",
                                  "-shared", "-O2", "-Wall", "-Wextra", "-Werror", "-I", str(NATIVE),

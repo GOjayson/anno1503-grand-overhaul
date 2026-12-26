@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from anno1503_overhaul import alcohol, beta_paths, installer, selector
+from anno1503_overhaul import alcohol, beta_paths, installer, navy, selector
 
 
 WORK_AREAS = ((1024, 768, 1), (960, 540, 2), (800, 520, 1.5), (800, 520, 2))
@@ -170,6 +170,59 @@ class SelectorLayout(unittest.TestCase):
             self.assertFalse(buttons[ACTIONS[1]].instate(['disabled']))
             option.invoke()
             self.assertTrue(buttons[ACTIONS[1]].instate(['disabled']))
+
+    def test_navy_selection_round_trip_with_other_mods_and_help(self):
+        names = {
+            'World Settings': 'world_settings', 'Food overhaul': 'food_overhaul',
+            'Bug Fixes': 'bug_fixes', 'Culture Buildings': 'culture_buildings',
+            'Local-host multiplayer': 'lan_multiplayer', 'Navy Overhaul': 'navy_overhaul',
+            'In-game help': 'ingame_help',
+        }
+
+        def result(source, target, profile, **options):
+            return dict(profile=profile, copy_root=str(target), package_root='prepared',
+                        creates_copy=False, help_pages=18, launch_mode=installer._install_mode(profile['features']),
+                        navy_version=navy.VERSION, food_version=options.get('food_version'))
+
+        for packaged, width, height, scale in ((False, 1024, 768, 1), (True, 800, 520, 2)):
+            with (self.subTest(packaged=packaged), patch.object(sys, 'frozen', packaged, create=True),
+                  self.setup_window(width, height, scale) as (root, buttons, canvas, summary),
+                  patch.object(installer, 'check_install', side_effect=result) as check,
+                  patch.object(installer, 'install', side_effect=result) as install,
+                  patch.object(installer, 'create_world_shortcut', return_value={'path': 'shortcut'})):
+                controls = {w.cget('text'): w for w in descendants(canvas) if w.winfo_class() == 'TCheckbutton'}
+                for label in names:
+                    box = controls[label]
+                    box.event_generate('<FocusIn>')
+                    root.update()
+                    self.assert_visible(box, canvas)
+                    self.assertGreaterEqual(box.winfo_width(), box.winfo_reqwidth())
+                    self.assertEqual(box.instate(['selected']), label == 'World Settings')
+                    if label != 'World Settings':
+                        box.invoke()
+                        root.update()
+
+                def invoke(caption, api):
+                    self.assertFalse(buttons[caption].instate(['disabled']))
+                    buttons[caption].invoke()
+                    deadline = time.monotonic() + 3
+                    while buttons[ACTIONS[0]].instate(['disabled']) and time.monotonic() < deadline:
+                        root.update()
+                        time.sleep(0.01)
+                    self.assertFalse(buttons[ACTIONS[0]].instate(['disabled']), summary.get('1.0', 'end'))
+                    api.assert_called_once()
+                    actual = api.call_args.args[2]['features']
+                    self.assertEqual({key for key, value in actual.items() if value}, set(names.values()))
+                    api.reset_mock()
+
+                invoke(ACTIONS[0], check)
+                self.assertIn('Navy Overhaul', summary.get('1.0', 'end'))
+                self.assertIn('18 files', summary.get('1.0', 'end'))
+                controls['Navy Overhaul'].invoke()
+                self.assertTrue(buttons[ACTIONS[1]].instate(['disabled']))
+                controls['Navy Overhaul'].invoke()
+                invoke(ACTIONS[0], check)
+                invoke(ACTIONS[1], install)
 
     def test_long_error_scrolls_independently_of_the_actions(self):
         message = 'Unexpected objective markup\n' + 'Long file path ' * 60

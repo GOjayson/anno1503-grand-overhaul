@@ -2,6 +2,15 @@
 
 ## Mineral discovery in Terra Incognita
 
+The v0.13.0-beta.1 [Setup candidate](NAVY_OVERHAUL.md#navy-in-setup) uses the
+mineral display check for **Navy + World Settings** with every combination
+of Food, Bug Fixes, Culture Buildings and Local-host multiplayer. Only fresh
+single-player worlds clear inherited player-zero deposit flags. Multiplayer
+reads the active player’s native discovery flags without changing shared
+map data. The [multiplayer visibility tests](../tests/test_world_settings_multiplayer_visibility.py)
+use simulated views at 48, 56, 64 and 72 tiles. Live multiplayer confirmation
+is pending.
+
 For new single-player World Settings builds with or without Culture Buildings
 and for Navy + World Settings from dev.11 onward, seeing land no longer reveals every
 deposit on it. The [staged change](../src/anno1503_overhaul/world_mineral_visibility.py)
@@ -27,7 +36,8 @@ islands and real memory protections. The [drawing tests](../tests/test_world_ter
 cover viewers 0 and 3, both enemy visibility options, uncharted ground and
 a discovery revoked between actor and sprite submission. These are isolated
 checks. The older live trials below used previous drawing rules. Imported
-sources, historical builders, Food and multiplayer profiles are unchanged.
+sources, historical builders and Food or multiplayer profiles without Navy
+retain their previous behavior.
 
 ## 0.6.0-dev.9 replacement-world loading
 

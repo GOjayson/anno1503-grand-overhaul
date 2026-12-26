@@ -79,9 +79,53 @@ def transform(name: str, original: bytes) -> bytes:
     """Return a derivative for a new Navy-only copy. No game files are opened."""
     if name not in IMPORTS or hashlib.sha256(original).hexdigest() != STOCK_SHA256[name]:
         raise ValueError(f'Navy requires the reviewed stock History Edition {name}.')
+    return _transform_reviewed(name, original)
+
+
+def _expand_headers(pe):
+    """Make room for two distinct RW and RX sections without moving any RVA.
+
+    The Food + Culture View and Food + multiplayer World images have only
+    one section slot left. Move their raw data one file-alignment unit.
+    The debug table's file offsets must move with it, unlike its RVAs.
+    """
+    start = pe.optional + 240 + 40 * len(pe.sections)
+    if start + 80 <= pe.header_size:
+        return pe
+    if (pe.header_size != 1024 or start != 984 or pe.directory(4) != (0, 0)
+            or pe.unpack('<II', pe.pe+12) != (0, 0)
+            or min(s['rva'] for s in pe.sections) < pe.header_size + 512):
+        raise ValueError('Unexpected combined Navy header layout.')
+    image = bytearray(pe.data)
+    for i, section in enumerate(pe.sections):
+        at = pe.optional + 240 + 40 * i
+        if section['raw'] < pe.header_size or pe.bytes(at+24, 12) != bytes(12):
+            raise ValueError('Unexpected combined Navy section layout.')
+        struct.pack_into('<I', image, at+20, section['raw'] + 512)
+    debug, size = pe.directory(6)
+    if size != 3 * 28:
+        raise ValueError('Unexpected combined Navy debug table.')
+    for i in range(0, size, 28):
+        offset = pe.offset(debug+i, 28)
+        length, rva, raw = pe.unpack('<III', offset+16)
+        if raw != pe.offset(rva, length):
+            raise ValueError('Unexpected combined Navy debug payload.')
+        struct.pack_into('<I', image, offset+24, raw + 512)
+    struct.pack_into('<I', image, pe.optional+60, pe.header_size + 512)
+    image[pe.header_size:pe.header_size] = bytes(512)
+    expanded = PE(bytes(image))
+    if expanded.sections != [dict(s, raw=s['raw']+512) for s in pe.sections]:
+        raise ValueError('Navy header expansion changed the mapped image.')
+    return expanded
+
+
+def _transform_reviewed(name: str, original: bytes) -> bytes:
+    """Link an image after the stock or composed recipe verified its exact pin."""
     pe = PE(original)
     if pe.unpack('<II', pe.optional+32) != (4096, 512):
         raise ValueError('Unexpected HE section alignment.')
+    pe = _expand_headers(pe)
+    original = pe.data
     sections, imports, stubs = _link(pe, IMPORTS[name])
     # A stock Authenticode overlay cannot certify a derived DLL. The original
     # file remains byte-identical in the source installation and in the backup.

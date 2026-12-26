@@ -23,14 +23,14 @@ from anno1503_overhaul.multiplayer_menu_coop import MENU_COOP_CALLS
 REPO = Path(__file__).resolve().parents[1]
 LEGACY = REPO / "legacy/world_settings"
 STANDALONE_STOCK = {
-    multiplayer.FRAME: "1f151419225bec343ff80e5b4708a72bd8f974cf2f9748befae1f95a59f4feb7",
+    multiplayer.FRAME: "88797c640b02b5610bcc25f0755c64fd9adcbe322b261f1fd658c8ae3dedcd80",
     multiplayer.WORLD: "9a45d92cfe16c3b25f14cb64461afb3d42303f666991b12308fec7e886238bea",
     multiplayer.SCENE: "e4e7c6eeb4a22af97aabccc026b202cc448e0ed9a215c2ae88a7c49e1ef29580",
     multiplayer.DISPLAY: "7a6e4413d86f223343bb71c512dcf7564485eae844b23531e27531351278d733",
 }
 STANDALONE_GUARDED_FOOD = {
     **STANDALONE_STOCK,
-    multiplayer.FRAME: "c4261a68785be0cc28ec22b0ae3640171fed77c155e81478fa3cd904c8c407e1",
+    multiplayer.FRAME: "25db856c7266e2401114ca755460ebd6b876875a9a24b53dc0b05f401e77a998",
     multiplayer.WORLD: "a66ec2907ac64b39aac9f092a91395baabb1cc35f25d91a5eab9ffd191e46de2",
 }
 
@@ -79,7 +79,8 @@ class SharedFactorySelectionTests(unittest.TestCase):
                         entries = alcohol.file_policy(root, culture_buildings=culture, city_statistics_guard=guard,
                                                       version=version)
                         pins = {name: pin["after_sha256"] for name, pin in entries.items() if name.endswith(".dll")}
-                        pins.update(recipe._LAN_FOOD)
+                        previous = version == alcohol.PREVIOUS_VERSION
+                        pins.update(recipe._PREVIOUS_LAN_FOOD if previous else recipe._LAN_FOOD)
                         pins[multiplayer.WORLD] = worlds[guard]
                         for name in (multiplayer.WORLD, multiplayer.FRAME):
                             entries[name].update(after_sha256=pins[name], after_size=sizes[name])
@@ -127,7 +128,7 @@ class SharedFactorySelectionTests(unittest.TestCase):
             alcohol.PREVIOUS_VERSION: (recipe._PREVIOUS_DRINK_WORLDS[False],
                                        "15ceeee281dd37fd4214c1314964c29a3e0c2418207adf42a5d8da68cd99a368"),
             alcohol.VERSION: (recipe._DRINK_WORLDS[False],
-                              "71f58a67060df776580a29b0bbc2b9f01e9c085cd3daa1d259c43ef8f0594278"),
+                              "3eed518bef0b696baf5341d5398edba55ef3f97a3f0ded8679dd2e423a8886cd"),
         }
         for version, (world, adapter) in versions.items():
             with self.subTest(version=version):
@@ -135,7 +136,11 @@ class SharedFactorySelectionTests(unittest.TestCase):
                 pins.pop("Anno1503.exe")
                 pins.update(recipe._LAN_FOOD)
                 pins.update(OUTPUT_SHA256)
-                pins[multiplayer.FRAME] = "4a195a45bfc671992197af23bec77a3a78aebc1cad5da677b4a25ce35a5d9a98"
+                pins[multiplayer.FRAME] = (
+                    "4a195a45bfc671992197af23bec77a3a78aebc1cad5da677b4a25ce35a5d9a98"
+                    if version == alcohol.PREVIOUS_VERSION else
+                    "1cff7253e2b355371db689a4918e40d3998e981d3712c237c8d0bcf1a4690112"
+                )
                 pins[multiplayer.WORLD] = world
                 pins[recipe.ADAPTER_NAME] = adapter
                 unified_world.verify_startup(pins, flags, alcohol=True, version=version)
@@ -188,6 +193,8 @@ class SharedFactoryLicensedTests(unittest.TestCase):
                         self.assertEqual(profile, "food06-city-statistics" if guard else "food06")
                         self.assertEqual(MENU_COOP_CALLS[0] in calls, not shared)
                         frame, world = images[multiplayer.FRAME], images[multiplayer.WORLD]
+                        sizes = recipe._SHARED_DRINK_SIZES if shared else recipe._DRINK_SIZES
+                        self.assertEqual(len(frame), sizes[multiplayer.FRAME])
                         self.assertEqual(sha256(world).hexdigest(), recipe._DRINK_WORLDS[guard])
                         self.assertEqual(len(world), recipe._DRINK_SIZES[multiplayer.WORLD])
                         before, after = runtime.PE(inputs[multiplayer.WORLD]), runtime.PE(world)
@@ -267,7 +274,7 @@ class SharedFactoryLicensedTests(unittest.TestCase):
         )
         self.assertEqual(profile, "food06-city-statistics")
         self.assertNotIn(MENU_COOP_CALLS[0], calls)
-        self.assertEqual(len(calls), 57)
+        self.assertEqual(len(calls), 65)
 
         stock_frame, frame = runtime.PE(self.stock_image(multiplayer.FRAME)), runtime.PE(images[multiplayer.FRAME])
         site, before, _ = MENU_COOP_CALLS[0]

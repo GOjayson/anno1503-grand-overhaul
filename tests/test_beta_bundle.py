@@ -47,6 +47,11 @@ class BetaBundle(unittest.TestCase):
                      'src/anno1503_overhaul/multiplayer_saved_game.py',
                      'src/anno1503_overhaul/native/multiplayer_menu/menu_save_profile.h',
                      'src/anno1503_overhaul/native/multiplayer_menu/menu_saved_game.h',
+                     'src/anno1503_overhaul/native/multiplayer_menu/navy_orders.h',
+                     'src/anno1503_overhaul/native/navy/sync.inc',
+                     'src/anno1503_overhaul/native/navy_world/observer.inc',
+                     'src/anno1503_overhaul/navy_install.py',
+                     'src/anno1503_overhaul/navy_layers.py',
                      'legacy/food_overhaul/assets/potatoes_icon.json',
                      'legacy/world_settings/developer/source/engine_resume/ai_food/make_market_candidate.py',
                      'legacy/world_settings/developer/source/runtime_dev3/compiled_hooks.c'):
@@ -79,18 +84,19 @@ class BetaBundle(unittest.TestCase):
         from anno1503_overhaul.food_diet import VERSION as food_version
         from anno1503_overhaul.food_world_bug_fixes import VERSION as fixes_version
         from anno1503_overhaul.world_options import VERSION as world_version
+        from anno1503_overhaul.navy import VERSION as navy_version
         files = {'fixture.py': 'a' * 64}
         index = builder.release_index(files)
         from anno1503_overhaul import __version__
         from anno1503_overhaul.features import default_catalog
-        self.assertEqual(index['version'], '0.12.0-beta.1')
+        self.assertEqual(index['version'], '0.13.0-beta.1')
         self.assertEqual(index['version'].replace('-beta.', 'b'), __version__)
         self.assertIn(f'version = "{__version__}"', (ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
         self.assertCountEqual(index['available_features'], [
             f.id for f in default_catalog().features if f.available
         ])
         self.assertEqual(index['feature_versions'], dict(food_overhaul=food_version,
-            bug_fixes=fixes_version, world_settings=world_version))
+            bug_fixes=fixes_version, world_settings=world_version, navy_overhaul=navy_version))
         self.assertIs(index['files'], files)
         self.assertFalse(index['game_files_distributed'])
         self.assertTrue(index['food_requires_new_world'])

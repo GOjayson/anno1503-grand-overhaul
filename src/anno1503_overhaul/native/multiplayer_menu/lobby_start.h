@@ -15,10 +15,14 @@ static const WCHAR *menu_resume_problem(unsigned char *frame, unsigned char *lob
     unsigned char *heads[2];
     if (!plan || !disconnects || *(void *const *)disconnects != *(void *const *)(disconnects + 8))
         return L"Both players must be connected before resuming the game.";
+    if (menu_coop_plan(plan) && anno_shadow_is_armed())
+        return L"To resume co-op, pair again with no map preview and Join a World Settings map off.";
     if (!menu_saved_bind(frame, lobby, plan, heads))
-        return L"Use the two different player names from this save and reconnect with the same game files.";
+        return menu_coop_plan(plan) ?
+            L"Choose a shared-flag save and use the original host's LAN name. Both players need distinct names." :
+            L"Use the two saved player names. For a shared-flag save, enable co-op on both PCs.";
     if (frame[MENU_COOP_ROSTER_DIRTY])
-        return L"Wait for both saved flags to appear before resuming the game.";
+        return L"Wait for both players' flags to appear before resuming the game.";
     return NULL;
 }
 

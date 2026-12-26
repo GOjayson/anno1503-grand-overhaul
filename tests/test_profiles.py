@@ -80,7 +80,7 @@ class ProfileTests(unittest.TestCase):
 
     def test_every_combination_preserves_selected_flags(self):
         module_ids = ("world_settings", "food_overhaul", "bug_fixes", "culture_buildings", "lan_multiplayer",
-                      "ingame_help")
+                      "navy_overhaul", "ingame_help")
         for *selected, auto in product((False, True), repeat=len(module_ids) + 1):
             flags = dict(zip(module_ids, selected))
             with self.subTest(flags=flags, auto=auto):

@@ -1,4 +1,4 @@
-/* Internal interface of the single-player Navy Overhaul DLL. */
+/* Internal interface of the Navy Overhaul DLL. */
 #ifndef ANNO_NAVY_H
 #define ANNO_NAVY_H
 #include <stdint.h>
@@ -52,6 +52,20 @@
 #define NAVY_SAVE_BYTES 68
 
 int navy_singleplayer(void *world);
+#ifdef ANNO_NAVY_OVERHAUL
+#include "sync.h"
+int navy_simulation(void *world);
+int navy_network(void);
+static inline unsigned navy_player_limit(void) {
+    return navy_network() ? NAVY_PLAYERS : 1;
+}
+void navy_combat_begin(void);
+void navy_merchant_begin(void);
+void navy_watch_begin(void);
+#else
+#define navy_simulation navy_singleplayer
+#define navy_player_limit() 1u
+#endif
 /* HE's signed balance in whole gold. Call only with a validated player. */
 static inline int32_t *navy_balance(void *player) {
     return (int32_t *)((unsigned char *)player + 0x98);

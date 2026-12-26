@@ -6,7 +6,6 @@
 #include "multiplayer_adapter.c"
 
 static unsigned char frame[0xd0000], lobby[0x3200], roster[0x30], host[0x50], guest[0x50], kicks[16];
-static unsigned char packet[MENU_SELECTION_BYTES] = "roundtrip.sav";
 static unsigned char *first, *second;
 static TrialSettings plan = {.role=TRIAL_HOST, .host_name="North", .guest_name="South"};
 static int refreshed;
@@ -17,11 +16,13 @@ static void native_refresh(void *target)
     ++refreshed;
     /* +4b520 writes transient account names on every update. */
     memcpy(first + MENU_HEAD_NAME, "clientA", 8);
-    memcpy(second + MENU_HEAD_NAME, "clientB", 8);
+    if (second[MENU_HEAD_FLAG] != 255)
+        memcpy(second + MENU_HEAD_NAME, "clientB", 8);
 }
 
 static void edition(void)
 {
+    unsigned char packet[MENU_SELECTION_BYTES] = "roundtrip.sav";
     plan.role = TRIAL_GUEST;
     menu_set_plan(&plan);
     assert(menu_remember_save_profile("Native_1"));
@@ -93,6 +94,52 @@ static void negative_cases(void)
     assert(host[NODE_COLOR] == 255 && guest[NODE_COLOR] == 255 && !frame[MENU_COOP_ROSTER_DIRTY]);
 }
 
+static void shared_resume(void)
+{
+    unsigned char id[16], *heads[2], records[2 * ROSTER_RECORD_SIZE];
+    memcpy(plan.signature, "ANNOCOOP", 8);
+    plan.role = TRIAL_HOST;
+    frame[MENU_LOBBY_LOCAL_ID] = 0;
+    host[NODE_COLOR] = guest[NODE_COLOR] = 255;
+    assert(!menu_saved_bind(frame, lobby, &plan, heads)); /* two occupied nations */
+    second[MENU_HEAD_FLAG] = 255;
+    strcpy((char *)second + MENU_HEAD_NAME, plan.host_name);
+    assert(menu_saved_players(lobby, &plan, heads) && heads[0] == first && !heads[1]);
+    first[MENU_HEAD_NAME] ^= 1;
+    assert(menu_resume_problem(frame, lobby, &plan, kicks));
+    first[MENU_HEAD_NAME] ^= 1;
+    memcpy(plan.signature, "ANNOLAB1", 8);
+    assert(!menu_saved_bind(frame, lobby, &plan, heads)); /* one nation cannot start versus */
+    memcpy(plan.signature, "ANNOCOOP", 8);
+    menu_set_plan(&plan);
+    menu_update_start_control(frame, lobby, &plan);
+    assert(!strcmp((char *)first + MENU_HEAD_NAME, plan.host_name));
+    assert(!strcmp((char *)second + MENU_HEAD_NAME, plan.host_name));
+    assert(host[NODE_COLOR] == first[MENU_HEAD_FLAG] && guest[NODE_COLOR] == host[NODE_COLOR]);
+    assert(frame[MENU_COOP_ROSTER_DIRTY] && menu_resume_problem(frame, lobby, &plan, kicks));
+    frame[MENU_COOP_ROSTER_DIRTY] = 0;
+    assert(!menu_resume_problem(frame, lobby, &plan, kicks));
+    memcpy(records, host + 0x10, ROSTER_RECORD_SIZE);
+    memcpy(records + ROSTER_RECORD_SIZE, guest + 0x10, ROSTER_RECORD_SIZE);
+    for (unsigned int role = 0; role < 2; ++role) {
+        plan.role = role ? TRIAL_GUEST : TRIAL_HOST;
+        frame[MENU_LOBBY_LOCAL_ID] = role;
+        menu_set_plan(&plan);
+        for (unsigned int reverse = 0; reverse < 2; ++reverse) {
+            unsigned char *a = reverse ? guest : host, *b = reverse ? host : guest;
+            *(void **)(roster + 0x20) = a;
+            *(void **)(a + 8) = b;
+            *(void **)(b + 8) = NULL;
+            guest[NODE_COLOR] = 255;
+            assert(!menu_resume_local_id(frame, &plan, id));
+            assert(reconcile_guest_colors(a, b, records, sizeof records));
+            assert(menu_resume_local_id(frame, &plan, id) && !memcmp(id, a + 0x10, 16));
+            assert(host[0x10] == 1 && guest[0x10] == 2 && !host[0x20] && guest[0x20] == 1);
+        }
+    }
+    edition(); /* Both the ordinary and co-op client select their own save folder. */
+}
+
 int main(int argc, char **argv)
 {
     edition();
@@ -151,6 +198,7 @@ int main(int argc, char **argv)
     assert(!menu_resume_problem(frame, lobby, &plan, kicks));
     kicks[8] = 1;
     assert(menu_resume_problem(frame, lobby, &plan, kicks));
+    kicks[8] = 0;
     unsigned char id[16];
     assert(menu_resume_local_id(frame, &plan, id) && !memcmp(id, host + 0x10, 16));
     plan.role = TRIAL_GUEST;
@@ -161,5 +209,6 @@ int main(int argc, char **argv)
     assert(!menu_resume_local_id(frame, &plan, id)); /* wrong local id */
     frame[MENU_LOBBY_LOCAL_ID] = 1;
     assert(menu_resume_local_id(frame, &plan, id) && !memcmp(id, guest + 0x10, 16));
+    shared_resume();
     return 0;
 }

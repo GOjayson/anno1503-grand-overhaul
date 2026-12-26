@@ -156,6 +156,7 @@ static bool local_session_ready(unsigned char *frame)
 
 #if defined(ANNO_DIRECT_TRIAL)
 #include "scene_shadow.h"
+#include "menu_save_profile.h"
 #include "menu_dialog.h"
 
 __declspec(dllexport) SOCKET WSAAPI AnnoTrialDirectSocket(int family, int type, int protocol)
@@ -266,8 +267,6 @@ __declspec(dllexport) int AnnoTrialLocalProfileName(unsigned char *player, unsig
     }
     return set_caps(player, capability, caps);
 }
-
-#include "menu_save_profile.h"
 
 /* The stock CapsGet switch enters its 0x3d leaf with these four registers.
    The tail jump preserves the original Frame/View caller's return address. */
@@ -840,6 +839,11 @@ __declspec(dllexport) int WSAAPI AnnoLoopbackReceive(
 
 #include "lobby_roster.h"
 
+#ifdef ANNO_NAVY_OVERHAUL
+#include "menu_factory_types.h"
+static bool navy_prepare_session(unsigned char *frame);
+static void navy_snapshot_players(unsigned char *frame);
+#endif
 #include "menu_coop.h"
 #ifdef WS_UNIFIED_WORLD
 #include "menu_shared_scene.h"

@@ -1,12 +1,13 @@
 # Food overhaul
 
 When switching to **Food overhaul** for the first time, **start a new endless world**. Setup automatically
-installs the latest supported version, currently Food 0.6. The v0.12.0-beta.1
-installer includes five foods and [three Tavern drinks](#tavern-drinks).
+installs the latest supported version, currently Food 0.6. Since v0.12.0-beta.1
+this includes five foods and [three Tavern drinks](#tavern-drinks).
 Leaving Food unchecked keeps the standard food and alcohol economy.
 Each household's food supply affects growth, population loss and promotion.
 You can combine Food with World Settings, Bug Fixes, Culture Buildings
-and Local-host multiplayer.
+and Local-host multiplayer. The v0.13.0-beta.1 candidate also supports
+[Navy Overhaul](NAVY_OVERHAUL.md#navy-in-setup) and optional in-game help.
 
 **v0.11.0-beta.2 and newer** support any combination of the Dutch, English, French,
 German, Italian and Spanish [language packs](INSTALLER.md#language-packs)
@@ -113,6 +114,10 @@ with the updated Food build and the same feature selection. Keep the old
 installation and a backup of the save. Existing Taverns retain their stock
 and use the new selling prices immediately. Large Taverns gain extra empty
 space. You do not need to rebuild them.
+
+If the town also uses [Culture Buildings](CULTURE_BUILDINGS.md#house-variations),
+keep it with its original copy. The new house sizes and building IDs have
+separate compatibility requirements.
 
 | Drink | Production chain | Availability |
 | --- | --- | --- |

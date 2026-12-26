@@ -65,6 +65,7 @@ FIXTURE = r"""
 #include <winsock2.h>
 #include <windows.h>
 #include <assert.h>
+#include <stdio.h>
 #include <wchar.h>
 
 /* Fake module addresses and the caller of the stock profile leaf. */
@@ -97,11 +98,21 @@ static void check(unsigned char *from, const char *expected)
     assert(!memcmp(before, player, sizeof before));
 }
 
+static void check_path(const char *profile, const char *file, const char *expected)
+{
+    char path[MAX_PATH];
+    int n = menu_format_save_path(sprintf, path, "%s\\%s\\%s\\%s",
+                                  "Root", "SaveGame", profile, file);
+    assert(!strcmp(path, expected));
+    assert(n == (*expected ? (int)strlen(expected) : -1));
+}
+
 int main(void)
 {
     *(void **)(display + DISPLAY_INSTANCE) = instance;
     *(void **)(instance + 0x58) = options;
     options[3] = 1;
+    check_path("Solo", "*.sav", "Root\\SaveGame\\Solo\\*.sav");
     *(void **)player = world + 0xfabe0;
     *(const char **)(player + 0x40) = alias;
     memcpy(player + 0x48, alias, sizeof alias);
@@ -115,7 +126,35 @@ int main(void)
     peer->sin_family = AF_INET;
     peer->sin_addr.s_addr = plan.peer;
     peer->sin_port = htons(trial_host_port());
+    /* A reconnect can return a different overlay username without the
+       player changing the actual profile shown on the main menu. */
+    char *selected = (char *)frame + MENU_CURRENT_PROFILE;
+    for (unsigned attempt = 0; attempt < 2; ++attempt) {
+        menu_set_plan(&plan);
+        strcpy(selected, "Local Player");
+        assert(menu_begin_save_profile(frame));
+        strcpy(selected, "Temporary");
+        assert(menu_remember_save_profile(attempt ? "PC_1" : "Account"));
+        check_path("Temporary", "*.sav", "Root\\SaveGame\\Local Player\\*.sav");
+        check_path("PC_1", "roundtrip.sav", "Root\\SaveGame\\Local Player\\roundtrip.sav");
+        check(frame + 0x23f44, "Local Player");
+        check(view + 0x868a0, "Local Player");
+        check(frame + 0x767af, alias);
+        char oversized[MAX_PATH + 1];
+        memset(oversized, 'x', MAX_PATH);
+        oversized[MAX_PATH] = 0;
+        check_path("PC_1", oversized, "");
+        options[3] = 0;
+        check_path("Solo", "*.sav", "Root\\SaveGame\\Solo\\*.sav");
+        options[3] = 1;
+        menu_set_plan(NULL);
+        check_path("Solo", "*.sav", "Root\\SaveGame\\Solo\\*.sav");
+    }
     menu_set_plan(&plan);
+    strcpy(selected, "..");
+    assert(!menu_begin_save_profile(frame));
+    selected[0] = 0;
+    assert(menu_begin_save_profile(frame));
     assert(menu_remember_save_profile("Other_PC_1"));
     check(frame + 0x23f44, "Other_PC_1");
     check(view + 0x8bbc3, "Other_PC_1");
@@ -129,6 +168,9 @@ int main(void)
     menu_set_plan(&plan);
     char copy[50];
     assert(!menu_copy_save_profile(copy));
+    strcpy(selected, "My_PC_1");
+    assert(menu_begin_save_profile(frame));
+    check_path("Account", "*.sav", "Root\\SaveGame\\My_PC_1\\*.sav");
     *(void **)(frame + SERVER_GLOBAL) = server;
     *(void **)server = frame + SERVER_VTABLE;
     *(void **)(client + 0x30) = server;
@@ -139,7 +181,7 @@ int main(void)
     host->sin_addr.s_addr = plan.local;
     host->sin_port = 1;
     memcpy(server + 0xdd4, peer, sizeof *peer);
-    assert(menu_remember_save_profile("My_PC_1"));
+    assert(menu_remember_save_profile("Different"));
     check(frame + 0x23f44, "My_PC_1");
     check(view + 0x1f0cd, "My_PC_1");
     check(view + 0x868a0, "My_PC_1");

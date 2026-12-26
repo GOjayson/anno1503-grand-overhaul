@@ -1,4 +1,4 @@
-/* History Edition single-player. Keep order execution, hold transfers and
+/* History Edition. Keep order execution, hold transfers and
  * the counterparty's invoice in the stock engine. All money amounts here
  * are whole coins. Cargo uses 256 subunits per ton. */
 #include "navy.h"
@@ -46,8 +46,8 @@ static int is_vtable(void *item, unsigned rva) {
 static void *treasury(void *ship) {
     if (!is_vtable(ship, M_SHIP)) return NULL;
     void *owner = MPTR(ship, 0x270), *world = MPTR(ship, 0x20);
-    if (!is_vtable(owner, M_PLAYER) || MFIELD(uint32_t, owner, 8) ||
-        MPTR(owner, 0x10) != world || !navy_singleplayer(world)) return NULL;
+    if (!is_vtable(owner, M_PLAYER) || MFIELD(uint32_t, owner, 8)>=navy_player_limit() ||
+        MPTR(owner, 0x10) != world || !navy_simulation(world)) return NULL;
     return owner;
 }
 
@@ -168,6 +168,11 @@ static int mend(void *source, void *target, void *slot, uint64_t skill,
  * No object references are retained for dereferencing after the call. */
 typedef struct { uintptr_t world; uint32_t id, at; } YardVisit;
 static YardVisit visits[M_MAX_SHIPS];
+#ifdef ANNO_NAVY_OVERHAUL
+void navy_merchant_begin(void) {
+    for (unsigned i=0;i<M_MAX_SHIPS;i++) visits[i]=(YardVisit){0};
+}
+#endif
 
 static YardVisit *available(void *ship) {
     uintptr_t world = MFIELD(uintptr_t, ship, 0x20);

@@ -7,23 +7,29 @@ Restoration returns managed files to the verified vanilla baseline.
 
 ## Current and planned modules
 
+The [published v0.12.0-beta.1](CHANGELOG.md#0120-beta1) offers five gameplay
+features. The local **v0.13.0-beta.1 candidate** adds Navy Overhaul as a
+sixth option and a separate checkbox for in-game help. You can enable all
+six features together. Older profiles leave both new options unchecked.
+
 | Module | Priority | Current status | Selection constraints |
 | --- | --- | --- | --- |
 | World Settings | Default | Generate custom worlds with independent climate and island size limits | Single-player and multiplayer use the same installation. Select Local-host multiplayer for LAN games. |
-| Food overhaul | Optional | Five foods plus Vodka, Beer and Rum in v0.12.0-beta.1. Household supply affects housing growth and advancement. | Start a new world. Retain the matching installation for older saves. |
+| Food overhaul | Optional | Five foods plus Vodka, Beer and Rum. The candidate adds [Tavern prices and capacity](FOOD_OVERHAUL.md#tavern-drinks) by drink. | Start a new endless world when switching to Food or moving from one drink to three. |
 | Bug Fixes | Optional | Quest and sound corrections plus a city statistics correction with Food 0.6 | Setup checks quest and sound files in each installed pack. |
-| Culture Buildings | Optional | [Ten styles](CULTURE_BUILDINGS.md), 196 decorations and 106 functional options | Keep this feature installed for worlds using these buildings. |
-| Local-host multiplayer | Experimental | LAN and direct IPv4 play, including two-player LAN save and resume with separate flags | Match releases and feature selections on all PCs. Generated maps require World Settings. |
-| [In-game help](INSTALLER.md#in-game-help) | Optional | Update the searchable index, articles, production chains and active tips in each installed language | Select alongside any of the five gameplay features. The [Navy builds](NAVY_OVERHAUL.md#optional-in-game-help) also support it separately. |
+| Culture Buildings | Optional | Ten styles, 196 decorations and 106 functional options. The candidate adds [two appearances per housing tier](CULTURE_BUILDINGS.md#house-variations). | Use a fresh copy for the new house sizes and keep older towns with their original installation. |
+| Local-host multiplayer | Experimental | LAN and direct IPv4 play. The candidate adds two-player co-op reloads. | Match builds and gameplay features on all PCs. Generated maps require World Settings. |
+| [Navy Overhaul](NAVY_OVERHAUL.md#navy-in-setup) | Optional in v0.13 | Recruit captains, choose from 43 skills and transfer officers at a shipyard | Select Navy alone or with other gameplay features. Use a new manual save slot. |
+| [In-game help](INSTALLER.md#in-game-help) | Optional in v0.13 | Update the searchable index, articles, production chains and active tips in each installed language | Choose at least one of the six gameplay features. Each player can enable Help independently. |
 | Automatic launch | Included | Start Anno through the normal Ubisoft client | Setup checks the managed copy and startup files. |
-| [Navy Overhaul](NAVY_OVERHAUL.md) | Development | Train captains, transfer them at a shipyard and pursue moving targets | Separate single-player Add-On builds for Navy alone or with World Settings. Unavailable in Setup. |
 | Smarter AI | Planned | Existing AI adaptations do not cover the full economy | Unavailable as a separate module |
 | Knowledge overhaul | Planned | Education and research changes under consideration | Unavailable |
 
-In v0.11.0-beta.2 and newer, you can enable all five features together with any
-combination of the [six supported language packs](INSTALLER.md#language-packs).
-See the [current test results](CHANGELOG.md#0120-beta1) and the [earlier validation report](BETA_011_VALIDATION.md).
-The development history below describes earlier builds individually.
+Setup supports any combination of the [six language packs](INSTALLER.md#language-packs).
+The captain panel, tooltips and skill names remain in English. The candidate's
+[two-player LAN tests](MULTIPLAYER.md#navy-overhaul-in-the-local-build) used
+two Dutch installations. Mixed-language matches still need testing.
+See the [earlier validation report](BETA_011_VALIDATION.md) for previous builds.
 
 The installer provides **Check installation**, **Install selected features**
 and **Restore original game**. The restore action affects its independent copy
@@ -140,7 +146,7 @@ that preview.
 | Map seed | Enter or copy an unsigned 32-bit seed, including zero. The same seed, generator fingerprint and settings reproduce the validated map preview. Regenerate chooses another displayed seed. |
 | Saved presets | Save/load all 43 world choices, including seed and the new environment controls, using bounded version-5 named files. Exact preceding version-4 (0.7) and version-3 (0.6.0-dev.9) identities migrate in memory with new choices defaulted; their files are preserved. Other identities/formats are refused. |
 | Pirate reinforcement frequency | Rare doubles the native waiting threshold; Normal retains it; Frequent halves it. Native fleet caps, targets and routes still limit raids. Disabling Pirates disables this control. |
-| Pirate strength | Weak reduces newly created pirates' cannon count, Normal retains the native count, and Strong increases it within the native pirate 4Ã¢â‚¬â€œ18 range. **The unchanged native loader caps existing pirate armament at six cannons on reload.** The policy persists for future creations. Existing ships are not refilled or re-equipped; disabling Pirates disables this control. |
+| Pirate strength | Weak reduces newly created pirates' cannon count, Normal retains the native count, and Strong increases it within the native range of 4 to 18. **The unchanged native loader caps existing pirate armament at six cannons on reload.** The policy persists for future creations. Existing ships keep their equipment. Disabling Pirates disables this control. |
 | Neutral merchant trade frequency | Rare halves the native trading-fleet target with rounding up, Normal retains it, and Frequent doubles it up to 10. Routes, travel, ports and demand still determine visits; Rare can equal Normal for a one-ship target. Disabling Venetians disables this control. |
 | Island inspection | With a revealed preview, click any island, including native and special-faction islands, to inspect dimensions, climate, fertile-land estimate, planned crop/mineral masks, occupants, template ore/whale occurrences, nearby resources and starting eligibility. The estimate does not establish building or mine accessibility. |
 | Starting position | Choose a climate or, with a revealed preview, inspect an ordinary uninhabited island and explicitly prefer it. Terra incognita disables manual island selection, clears a preceding preferred island and retains climate preferences. Starting ships move to checked nearby water; native/special islands and unsafe coastal starts are refused. Inspection alone does not move the starting fleet; no settlement is built automatically. |
@@ -155,7 +161,8 @@ that preview.
 | Layout style | Evenly spread, grouped archipelagos or a central ocean. Geometry, native placement grid, ship reserves, border bounds and minimum spacing remain validated. An impossible choice fails rather than changing layout style silently. |
 | Disasters | Master enable plus individual Fire, Plague, Eruption, Earthquake and Drought checkboxes and Rare/Normal/Frequent choices. Fire/Plague keep Normal severity; the other three offer Mild/Normal/Severe for newly created events. Native prerequisites remain authoritative. |
 | Map visibility | Unexplored (terra incognita) covers uncharted land and sea with an opaque layer in the main view. Ships and settlements chart nearby eight-tile cells permanently; dev.3 also includes deployed scouts and military units. Scout exploration passed a bounded game check; other classes need wider coverage. Unknown minimap areas are uniform and show no island outlines. Geography revealed is the default and shows the terrain layout. Fully explored also unlocks island fertility information. Native island contact remains separate fertility/gameplay knowledge and does not reveal a whole island's terrain. Terra incognita covers setup geometry, details, start badges and resource summaries. |
-| Enemy activity | Strict line of sight (default) or Reveal all activity. Strict uses a fixed 48-tile radius around controllable human ships, owned settlement building-anchor rectangles and, in the dev.3 repair, eligible deployed scouts/military units. Enemy ships and units hide outside current sight. Buildings keep their last-seen appearance until revisited. Reveal all activity shows live activity within charted areas; Unexplored keeps unknown areas covered in both activity modes. |
+| Enemy activity | Strict line of sight (default) uses a base radius of 48 tiles around player ships, settlement buildings and eligible deployed scouts and military units. In the candidate, [Navy skills](NAVY_OVERHAUL.md#exploration) can extend a ship’s Terra Incognita charting and sight to 72 tiles. Enemy ships and units hide outside current sight. Buildings keep their last-seen appearance until revisited. Reveal all activity shows live activity within charted areas. Unexplored keeps unknown areas covered in both modes. |
+| Mineral discovery | In the candidate, [Terra Incognita mineral icons](WORLD_VISIBILITY_VALIDATION.md#mineral-discovery-in-terra-incognita) require both charted ground and a discovery by the viewing player. This change applies to World Settings in single-player without Food and to all Navy combinations with World Settings. Older saves retain recorded discoveries. |
 | Exploration history | Save and Save As include charted areas and remembered buildings in an automatic WSCHART extension inside the native checkpoint. History is checked against that exact checkpoint before loading. Older saves without the extension begin around current observers, with no invented historical buildings. Configuration stays in-game and requires no user-edited sidecar. |
 
 Preset files are user data and are retained during restoration. Changing
@@ -281,12 +288,16 @@ New installations automatically include the [three Tavern drinks](FOOD_OVERHAUL.
 The house panel shows the combined Tavern percentage beside the Food summary
 and individual drink fulfilment in the goods section.
 
-Food 0.6 requires a new endless world because zero-share needs are removed from
-lower tiers' records. It does not migrate old saves. Its separate combined
-World Settings profile has exact native pins, an independent host and guarded
-AI need lookups. Combined installation, restoration and bounded live checks
-passed: Huge generation with three active AI opponents, selected ship cargo,
-house Food display, market artwork and both save-loading routes. This does
+Start a new endless world when switching from vanilla, Food 0.5 or the
+single-drink version of Food 0.6. Existing three-drink Taverns keep their
+stock when updating Food in an otherwise compatible world. Keep a backup
+and the original installation, especially for older towns with cultural homes.
+
+The combined Food and World Settings profile has exact native pins, an
+independent host and guarded AI need lookups. Installation and restoration
+checks passed. Live checks covered Huge generation with three active AI
+opponents, selected ship cargo, house Food display, market artwork and
+both save-loading routes. This does
 not certify every world option, tier progression or sustained AI food planning.
 The imported Food 0.5.0 recipe, its separately guarded combined profile and the
 published World Settings beta remain preserved. Read the [Food guide](FOOD_OVERHAUL.md) for the diet table and the
@@ -319,10 +330,13 @@ Changing declaration frequency alone does not establish more capable AI.
 
 ## Local-host multiplayer
 
-Two-player LAN matches with separate flags have live save and reload checks
-on classic and generated New Earth maps. Each PC needs its own local save.
-Direct Internet play, shared-flag co-op and larger groups have different
-limits. See [multiplayer setup and coverage](MULTIPLAYER.md).
+Two players saved and resumed LAN games with separate flags on Classic and
+generated New Earth maps. In the candidate, they also resumed a generated
+world in co-op and shared a trained captain. Each PC needs its own manual
+save from the same checkpoint. When reloading a custom world, leave the
+host preview empty and **Join a World Settings map** unchecked. See the
+[LAN guide](MULTIPLAYER.md) for setup, save recovery and the separate
+limits on direct Internet play and larger groups.
 
 ## Knowledge overhaul direction
 

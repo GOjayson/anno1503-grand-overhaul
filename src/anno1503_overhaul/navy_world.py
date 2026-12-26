@@ -1,4 +1,4 @@
-"""Single-player Navy + World Settings development profile.
+"""World Settings on a verified Navy host, managed or standalone.
 
 Build a new copy only. Neither parent profile is a source of mutable files:
 Navy owns the verified host, and World Settings gets an independent runtime
@@ -15,6 +15,7 @@ from . import beta_inputs, navy, world_options_build as options, world_runtime_b
 from .compiler import compile_dll
 from .filesystem import checked_path, file_sha, read_copy_marker, safe_child, update_copy_marker
 from .food_household import _compiler
+from .frozen_runner import source_directory
 from .world_native import WORLD_ONLY_AI_SHA256, derive_public_ai_candidate
 from .world_options import PRIVATE, generator_id, replace
 from .world_mineral_visibility import stage_terra_minerals
@@ -29,7 +30,42 @@ PLAN = base.ENGINE_PLAN
 SPEC = 'world_patch.json'
 RUNTIME_SHA256 = 'c81c5de09aa2becf5e5412fcbbc600aabc759acd0bb81a0782f900518390a099'
 PINS = 'developer/source/engine_resume/ai_loader/visibility_native_pins.h'
-OBSERVER = Path(__file__).parent / 'native/navy_world/observer.inc'
+OBSERVER = source_directory() / 'native/navy_world/observer.inc'
+
+# Rows are keyed by (LAN menu, Food, city statistics guard). Each pair
+# selects Culture Buildings off, then on. No older Food variants apply.
+_MANAGED_RUNTIME = {
+    (False, False, False): (
+        RUNTIME_SHA256,
+        '5bd62a3227541ce1a804f85b04f32615876bf778606bc6165bf4440810661bc3',
+    ),
+    (False, True, False): (
+        'f305cd6db11650ec7e06176198606f135b3924779e09e4a9954422f4868c047d',
+        '2ea4670f73e4562f430017ef056c27a8c2d85cff4a58288cff00d16f4f4db494',
+    ),
+    (False, True, True): (
+        '4bc28143988d92eeeac6fa0717f0f3bb77a89475fc3cfe653a5f8d5b95a12078',
+        '8ef185494c95ab71022a621ae24a6eb21441e5f921ced95abf0a5136d10fe400',
+    ),
+    (True, False, False): (
+        '91d14e3b79107a600d100d3b6683183d9f1af5c0ee222e6b0c8885962353a684',
+        '4e0c65684fb680591a7f555e0690ab55260b2b980d0a795596f4edd077e10419',
+    ),
+    (True, True, False): (
+        '2578a8ecfd6ebd3bbd93fa05ed11a44007861137f2287ad869d4dfa54c4de39d',
+        '5a9f902ef4abdd996b4c7c11ee790c569b02e691a70681090fd0f196b479508d',
+    ),
+    (True, True, True): (
+        '486b7819796a23dc4ee9c7b3efe1614eb1431eda74d80e2ff7a0d5eeebf7a5a0',
+        '324bbf66b1f8e3d7487178343df2fcd64395005fa5ce16e445b34ea0abc4ebdb',
+    ),
+}
+
+
+def runtime_pin(food, guard, culture, *, multiplayer=False):
+    if not all(type(value) is bool for value in (food, guard, culture, multiplayer)):
+        raise base.RuntimeBuildError('Navy needs an explicit World Settings profile.')
+    return _MANAGED_RUNTIME[multiplayer, food, food and guard][culture]
 
 
 def _host():
@@ -90,9 +126,9 @@ def _chart_sources(files):
     files[chart] = replace(data, bounds, bounds.replace(b'48', b's->radius'), 'settlement scan bounds')
 
 
-def _world_blob(data):
+def _world_blob(data, previous, current):
     for name, count in (('AnnoWelt.dll', 2), ('AnnoScene.dll', 1)):
-        data = replace(data, base._c_digest(base.STOCK_SHA256[name]), base._c_digest(navy.EXPECTED[name]),
+        data = replace(data, base._c_digest(previous[name]), base._c_digest(current[name]),
                        'Navy host ' + name, count)
     return data
 
@@ -122,23 +158,115 @@ def _verify_host(stock, temp, original, files, proof):
         raise ValueError('The World engine instruction plan differs.')
     stock_blob = base.transform_sources(original[base.BLOBS], original[base.AI_LOADER],
                                         original[base.WORLD_SETTINGS], WORLD_ONLY_AI_SHA256)[base.BLOBS]
-    base.verify_native_preimages(temp, _world_blob(stock_blob), files[PLAN], expected_hashes=host)
+    _bind_host(temp, images, host, stock_blob, files, proof)
+
+
+def _bind_host(temp, images, host, original_blob, files, proof, *, food=False, guard=False):
+    prior = proof['visibility_runtime_module_pins']
+    blob = _world_blob(original_blob, prior, host)
+    proof['navy_host'] = base.verify_native_preimages(temp, blob, files[PLAN], expected_hashes=host)
     world = images['AnnoWelt.dll']
-    verify_visibility_preimages(world, host['AnnoWelt.dll'])
-    verify_rotation_native_image(world, host['AnnoWelt.dll'])
+    proof['visibility_dispatch'] = verify_visibility_preimages(world, host['AnnoWelt.dll'])
     imports = options.verify_import_visibility_preimages(images, host)
     if _scene_imports(imports) != _scene_imports(proof['visibility_import_dispatch']):
         raise ValueError('Navy changed the World Settings scene import.')
-    options.verify_visibility_call_preimages(images, host)
-    options.verify_disaster_preimages(images, host)
-    files[base.BLOBS] = _world_blob(files[base.BLOBS])
+    proof['visibility_import_dispatch'] = imports
+    proof['strict_visibility_calls'] = options.verify_visibility_call_preimages(images, host)
+    proof['disasters'] = options.verify_disaster_preimages(images, host)
+    files[base.BLOBS] = _world_blob(files[base.BLOBS], prior, host)
     pins = files[PINS]
     for name in navy.IMPORTS:
-        prior = proof['visibility_runtime_module_pins'][name]
-        pins = replace(pins, base._c_digest(prior), base._c_digest(host[name]), name + ' visibility pin')
-    # The borrowed chart callback must also belong to the exact Navy build.
-    line = b' {L"NavyOverhaul.dll",{' + base._c_digest(navy.EXPECTED[navy.LIBRARY]) + b'}},\n};'
-    files[PINS] = replace(pins, b'\n};', b'\n' + line, 'Navy runtime pin')
+        pins = replace(pins, base._c_digest(prior[name]), base._c_digest(host[name]), name + ' visibility pin')
+    files[PINS] = pins
+    proof['visibility_runtime_module_pins'] = {name: host[name] for name in prior}
+    bind_visibility(files, proof, images, blob, multiplayer=False, food=food, guard=guard)
+
+
+def bind_visibility(files, proof, images, header, *, multiplayer, food, guard):
+    """Recheck the final World image and pin its captain callback provider."""
+    host = proof['visibility_runtime_module_pins']
+    proof['island_rotation_native'] = verify_rotation_native_image(images['AnnoWelt.dll'], host['AnnoWelt.dll'])
+    if food:
+        from .food_world_runtime import _coexistence_proof
+        proof['food06_coexistence'] = _coexistence_proof(
+            images, header, files[PLAN], city_statistics_guard=guard, alcohol=True)
+    digest = navy.managed_pin(multiplayer)
+    line = b' {L"NavyOverhaul.dll",{' + base._c_digest(digest) + b'}},\n};'
+    files[PINS] = replace(files[PINS], b'\n};', b'\n' + line, 'Navy runtime pin')
+    host[navy.LIBRARY] = digest
+
+
+def bind_managed_host(files, proof, original_blob, projected, *, food, guard):
+    """Recheck the engine transaction on the final, post-Navy SP images."""
+    from . import navy_layers
+    from .food_world_runtime import engine_plan_hash
+
+    prior = proof['visibility_runtime_module_pins']
+    if any(base._sha(projected[name]) != digest for name, digest in prior.items()):
+        raise base.RuntimeBuildError('The Navy overlay does not match the World Settings host.')
+    engine_pin = engine_plan_hash(guard, alcohol=True) if food else base.WORLD_ONLY_ENGINE_PLAN_SHA256
+    if base._sha(files[PLAN]) != engine_pin:
+        raise base.RuntimeBuildError('The managed Navy engine plan differs.')
+    # The frozen preimage proof uses the pre-generator blob header. Rebind
+    # its Food 0.5 addresses to the already verified managed profile.
+    for name, count in (('AnnoFrame.dll', 5), ('AnnoWelt.dll', 2)):
+        original_blob = replace(original_blob, base._c_digest(base.FOOD_SHA256[name]),
+                                base._c_digest(prior[name]), name + ' base identity', count)
+    images = {name: projected[name] for name in prior}
+    host = dict(prior)
+    for name in navy.IMPORTS:
+        images[name] = navy_layers.compose(name, projected[name])
+        host[name] = navy_layers.output_pin(name, prior[name])[0]
+    with tempfile.TemporaryDirectory(prefix='anno-navy-verify-') as name:
+        temp = checked_path(Path(name))
+        _write(temp, images)
+        _bind_host(temp, images, host, original_blob, files, proof, food=food, guard=guard)
+
+
+def managed_payload(source, projected, compiler, scratch, features):
+    """Return one journal-ready World Settings layer for the managed SP copy."""
+    from .food_world_public import _private_ai
+    from .food_world_runtime import PROFILE
+    from .navy_install import projected_host
+    from .unified_world import WORLD_RUNTIME, ENGINE_PLAN, _stage_host
+
+    if (features['navy_overhaul'] is not True or features['world_settings'] is not True
+            or features['lan_multiplayer'] is not False or generator_id() != options.PINNED_GENERATOR):
+        raise base.RuntimeBuildError('Expected the current single-player Navy and World Settings profile.')
+    food, culture = features['food_overhaul'], features['culture_buildings']
+    guard = food and features['bug_fixes']
+    if navy._hashes(projected) != projected_host(features):
+        raise base.RuntimeBuildError('The original Navy World Settings profile does not match the selected features.')
+    inputs = scratch / 'world-inputs'
+    beta_inputs.prepare_beta_inputs(source, inputs, compiler_path=compiler)
+    public = options._public_runtime_inputs(inputs)
+    public['navy_images'] = projected
+    verified = public['verified']
+    game = verified['native_host_root']
+    if food:
+        stock = verified['stock_native_bytes']
+        game = _stage_host(scratch / 'food-host', {**projected, 'Anno1503.exe': stock['Anno1503.exe']})
+        public.update(profile=PROFILE, activity_inputs=_private_ai(stock))
+    output = scratch / 'world-compiler'
+    result = options._build_options_runtime(
+        public.get('profile', 'world-only'), game, output=output, _public_inputs=public,
+        _food06_profile=food, city_statistics_guard=guard, _culture_buildings=culture,
+        _alcohol=food, _navy_overhaul=True)
+    runtime = checked_path(output / 'package/developer/source/runtime_dev3/AnnoWorldSettings.dll').read_bytes()
+    engine = checked_path(output / 'package' / PLAN).read_bytes()
+    if (not result['matches_reviewed_runtime'] or not result['navy_overhaul']
+            or base._sha(runtime) != runtime_pin(food, guard, culture)
+            or base._sha(engine) != result['engine_plan_sha256']):
+        raise base.RuntimeBuildError('The managed Navy World Settings compilation outputs changed.')
+    payload = {WORLD_RUNTIME: runtime, ENGINE_PLAN: engine}
+    for name, relative in verified['manifest']['introduced_files'].items():
+        data = safe_child(inputs, relative, exists=True).read_bytes()
+        if base._sha(data) != verified['manifest']['data_payloads'][relative]:
+            raise base.RuntimeBuildError('Navy World Settings island input changed: ' + name)
+        payload[name] = data
+    for name, data in public['activity_inputs'][0].items():
+        payload['WorldSettingsAI/' + name] = data
+    return payload
 
 
 def _payloads(stock):

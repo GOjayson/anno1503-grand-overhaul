@@ -6,12 +6,19 @@
 
 **[Download the Windows beta](https://github.com/GOjayson/anno1503-grand-overhaul/releases)** · [Quick install](#install-the-windows-beta) · [Screenshots](#screenshots) · [Changelog](docs/CHANGELOG.md)
 
+**[v0.13.0-beta.1 candidate](docs/CHANGELOG.md#0130-beta1).** Recruit and
+train captains with [Navy Overhaul](docs/NAVY_OVERHAUL.md), resume a
+two-player co-op game, build more varied cultural homes and check drink
+prices at the Tavern. [Setup](docs/INSTALLER.md#navy-overhaul-in-development)
+offers six gameplay features and optional localized in-game help.
+The **v0.12.0-beta.1** ZIP predates the Navy and Help checkboxes.
+
 ## Install the Windows beta
 
 > [!IMPORTANT]
 > Setup supports **Dutch, English, French, German, Italian and Spanish** game files. You can have several [language packs](docs/INSTALLER.md#language-packs) installed at once. Each player needs a licensed 64-bit copy of Anno 1503 History Edition and a Ubisoft Connect session.
 >
-> **Upgrading to v0.12.0-beta.1 with Food?** Use a fresh modded copy and start a new endless world. Keep your previous copy for older saves, including worlds made with the single Alcohol good in Food 0.6.
+> **Upgrading?** Use a fresh modded copy and keep older towns with their original installation. The v0.13.0-beta.1 candidate changes cultural house sizes and IDs. Save Navy games in new slots. Start a new endless world when first enabling Food or upgrading from a single Alcohol good to three drinks.
 
 1. Find the newest Windows beta on [GitHub Releases](https://github.com/GOjayson/anno1503-grand-overhaul/releases). Under **Assets**, download **Anno1503GrandOverhaul-Beta.zip** and the matching **.zip.sha256** if you want to verify it. Extract the entire ZIP outside the game folder.
 2. Close Anno and open **Anno1503OverhaulSetup.exe**. Confirm the **Original game folder** and choose a separate **Modded copy folder**.
@@ -26,7 +33,8 @@
 | [Local-host multiplayer](docs/MULTIPLAYER.md) | Open **Multiplayer → Custom**. Choose **LAN Server** on one computer and **LAN Client** on the other. |
 | [Food overhaul](docs/FOOD_OVERHAUL.md) | Setup installs the latest supported Food version (currently 0.6). Start a new world. A house's Food bar shows how much of its diet has been delivered. |
 | [Bug Fixes](docs/BUGFIX_RESEARCH.md) | Enable the quest and sound corrections. With Food 0.6 this also corrects repeating population announcements. |
-| [In-game help](docs/INSTALLER.md#in-game-help) | Open Help in Anno and look up **Grand Overhaul** to browse the features installed on this copy. |
+| [Navy Overhaul](docs/NAVY_OVERHAUL.md#navy-in-setup) (v0.13) | Stop a ship at your shipyard and open **Captain → Shipyard**. Save in a new slot. |
+| [In-game help](docs/INSTALLER.md#in-game-help) (v0.13) | Press **F1** and open **Grand Overhaul** to browse the features installed on this copy. |
 
 **Choose a fresh modded copy folder if you add or remove a language pack.** Keeping the previous copy also lets you play older saves with their original features. Food 0.6 cannot migrate vanilla or Food 0.5 saves. Keep worlds containing cultural buildings with a compatible installation.
 
@@ -88,6 +96,8 @@ The Windows package supports experimental LAN and direct IPv4 play. For a new
 custom map, the host previews the world and chooses **Use this world**. The
 guest checks **Join a World Settings map**. For a saved game, reconnect
 with the same names, leave that box clear and use **Load Game** on the host.
+To [resume co-op](docs/MULTIPLAYER.md#resume-co-op-in-the-development-build)
+in v0.13, keep **Share the host’s flag** enabled on both PCs.
 
 Two-player LAN games with separate flags have the most testing. If a profile
 error appears, reconnect and let the guest request entry before the host
@@ -100,15 +110,17 @@ confirms the save. Each player needs their own local save file. See the
 two construction modes across ten styles. **Decorative** has 196 models
 for five coins each. **Functional** has 20 residence choices and 86 other
 buildings, including trading posts, forts and ice fishing huts. You can mix
-both modes in one town.
+both modes in one town. In v0.13, place several working homes in a row
+to see [two designs per tier](docs/CULTURE_BUILDINGS.md#house-variations).
 
 With Food 0.6, each unlocked food contributes its share of a household's diet
 toward population growth, loss and promotion. For example, a Pioneer house
 supplied with Fish and Potatoes can meet about 90% of its food requirement.
-In v0.12.0-beta.1, **Food overhaul** also includes
+Since v0.12.0-beta.1, **Food overhaul** also includes
 [Vodka, Beer and Rum](docs/FOOD_OVERHAUL.md#tavern-drinks). Plant potatoes
 at a small farm for both food and Vodka. Later, supply Beer or Rum to
-meet Citizen demand. Leave Food unchecked to keep the original economy.
+meet Citizen demand. In v0.13, Large Taverns hold 30 tonnes per drink
+and earn five more coins per tonne. Leave Food unchecked to keep the original economy.
 
 ## Restore or change features
 
@@ -143,10 +155,11 @@ and [repository instructions](AGENTS.md). The
 [development history](docs/DEVELOPMENT_HISTORY.md) covers source setup and the
 earlier implementation work.
 
-The [Navy Overhaul development guide](docs/NAVY_OVERHAUL.md) covers the separate
-single-player builds, 43 captain skills, shipyard transfers, Watch alerts and
-Terra Incognita charting. Use [Navy](NAVY_OVERHAUL.cmd) for standalone play
-or [Navy + World Settings](NAVY_WORLD_SETTINGS.cmd) for the combined trial.
+The [Navy guide](docs/NAVY_OVERHAUL.md) covers the new Setup option, captain
+skills, shipyard transfers, Watch alerts and Terra Incognita charting. The
+older [Navy](NAVY_OVERHAUL.cmd) and [Navy + World Settings](NAVY_WORLD_SETTINGS.cmd)
+scripts launch separate single-player development copies. Use the current
+Setup build to test Navy with other submods or multiplayer.
 
 Develop in this repository outside the installed game. The public repository
 contains mod source, tests, authored assets, and documentation. Keep native game
