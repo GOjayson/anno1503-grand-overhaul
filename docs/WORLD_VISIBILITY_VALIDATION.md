@@ -35,6 +35,8 @@ For the 70% revision, 262 automated checks passed across the single-player
 visibility, editor and world history suites. All 12 single-player World
 Settings combinations compiled and matched their reviewed runtime hashes.
 A fresh World Settings-only installation activated all 173 engine edits.
+After a full restart, the player loaded the 58,341-tile chart and confirmed
+that the finer exploration edge survived and the stronger colour looked right.
 
 ## Mineral discovery in Terra Incognita
 
