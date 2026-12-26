@@ -21,8 +21,9 @@ def apply_atlas_discovery(files: dict[str, bytes]) -> None:
         'coarse submission for partially charted quadrants')
     # Native drawing has already populated the bitmap. If masking fails,
     # cover it until the next successful draw, after rechecking ownership.
-    runtime = replace(runtime, b' if(!wsVisibilityMaskMapView(&after,context)){',
-        b' if(!wsVisibilityMaskMapView(&after,context)){\n'
+    mask = (b' if((v.map==0||!v.enemy)&&!wsVisibilityMaskMapView(&after,context)){'
+            if b'wsChartMultiplayerGeneration' in chart else b' if(!wsVisibilityMaskMapView(&after,context)){')
+    runtime = replace(runtime, mask, mask + b'\n'
         b'  if(v.map==0&&wsVisibilityMapRead(map,&v,&after))wsVisibilityClearMap(&after);',
         'keep unknown terrain covered on a rejected minimap frame')
     chart = replace(chart, b'&&wsChartCorePoint(r->core,x,z);',
@@ -46,7 +47,8 @@ def apply_atlas_discovery(files: dict[str, bytes]) -> None:
     chart = replace(chart, anchor, anchor + b'\n#define WS_ATLAS_SOURCE_RADIUS(s) ' + radius +
         b'\n#include "atlas_discovery.inc"\n#undef WS_ATLAS_SOURCE_RADIUS', 'discovery and sight helpers')
     chart = replace(chart, b'wsAtlasResetSight();', b'wsAtlasResetSight();wsAtlasForgetTiles();',
-        'reset precise sight on initial binding, load and new world', 4)
+        'reset precise sight on initial binding, load and new world',
+        5 if b'wsChartMultiplayerGeneration' in chart else 4)
     for operands, scene, failure in ((b'bits,wsChartActive.bits,', b'0', b'return 0;'),
                                      (b'wsChartActive.bits,o.bits,', b'1', b'goto invalid;')):
         chart = replace(chart, b' if(memcmp(' + operands,

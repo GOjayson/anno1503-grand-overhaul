@@ -10,7 +10,7 @@ import sys
 from tempfile import NamedTemporaryFile
 
 from .filesystem import file_sha, read_copy_marker, safe_child
-from .world_options_snapshot import decode
+from .world_options_snapshot import GEO_SNAPSHOT_SIZE, decode
 from .world_settings_multiplayer import FEATURE, export_snapshot, validate_offer
 from .world_settings_multiplayer_linked import ISLAND_DIR, link_generated_islands, stock_trailer
 from .world_settings_multiplayer_native import build_start_plan, choose_preview, supports_start_layout
@@ -117,6 +117,8 @@ def _linked_world(game: Path, snapshot: bytes, allow_unexplored: bool, resolve_s
                   human_slots: int = 4, allow_factions: bool = False, allow_cultures: bool = False,
                   allow_peaceful_ai: bool = False, allow_faction_activity: bool = False,
                   catalogue_root: Path | None = None):
+    if len(snapshot) == GEO_SNAPSHOT_SIZE and resolve_starts is None:
+        raise ValueError("This world needs the matching World Settings geography planner.")
     populated_assets = {} if allow_factions or allow_cultures else None
     inline = export_snapshot(game, snapshot, catalogue_root=catalogue_root or _catalogue_root(), allow_unexplored=allow_unexplored,
                              allow_fully_explored=allow_unexplored, allow_huge=allow_huge, allow_ai=allow_ai,

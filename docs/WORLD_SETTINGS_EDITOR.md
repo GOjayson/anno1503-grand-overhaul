@@ -1,8 +1,8 @@
-# World Settings in single-player
+# World Settings editor
 
-Install World Settings in a fresh managed copy with **Local-host multiplayer** unchecked to use this editor and tile discovery. Food, Bug Fixes, Culture Buildings and Navy remain optional.
+This guide covers the unreleased Update 2 branch. Select **World Settings** in Setup and install into a fresh managed copy. Food, Bug Fixes, Culture Buildings, Navy and Local-host multiplayer remain optional.
 
-Selecting both World Settings and Local-host multiplayer installs the earlier editor for both **Single Player** and **Multiplayer**. Keep a separate single-player copy for worlds with tile discovery. The combined installation cannot read saves with partially charted blocks.
+The current combined installation builds the same editor and tile discovery for single-player and the local host. The host chooses the shared world in the game. Everyone needs matching builds and mods. Existing room restrictions still apply. In particular, eight human slots require standard visibility, no AI opponents and no custom starts, including New World. **Multiplayer gameplay has not been tested for these updates.**
 
 ## Start a world
 
@@ -29,19 +29,72 @@ For example, enter `4` in the Northern total, `1` under Large, `1-2` under Mediu
 - **Clear old paired limits** removes the extra climate constraints carried by older presets.
 - A valid range can still fail to fit the physical map. Try more space, fewer islands or smaller gaps. The generator still validates spacing, starting positions and resources.
 
+### Choose where climates appear
+
+Open **Advanced mode → Geography**. Climate distribution guides placement. The counts still come from **Islands**.
+
+| Distribution | Placement preference |
+| --- | --- |
+| Random | Follow the layout without favouring a particular climate region. |
+| Realistic or Reversed | Order climates in bands, with polar islands in the north or south respectively. |
+| Equatorial | Favour warmer climates near the centre and colder climates near the top and bottom. |
+| Regional | Group the six climates into separate areas around the map. |
+| Scattered | Spread each climate across the chart. |
+| Custom regions | Choose one of nine regions for each climate, or leave it at Any. |
+
+### Shape the ocean
+
+Choose **Layout** on Overview or **Layout style** on Map. Then use **Geography** to adjust distances in tiles. Zero selects automatic values. The effective border and group gap are always at least the island spacing. A shipping lane reserves a clear north–south passage through the centre. Trade crossroads adds an east–west passage too.
+
+| Layout | Result |
+| --- | --- |
+| Evenly spread | Distribute islands across the chart. |
+| Grouped archipelagos or Remote archipelagos | Set 1–16 groups, the gap between groups and the minimum and maximum islands in each. Remote favours groups farther from the centre. |
+| Central ocean or Inland sea | Reserve a central square of open water. Set its side length on Geography. Inland sea brings the shore closer. |
+| Continents or Central continent | Gather separate islands around several large land masses or a central group. |
+| Island chains | Arrange two winding lines of islands. |
+| Twin worlds | Split land between two sides of a central passage. |
+| New World | Start fleets in the west and leave at least one ordinary eastern island to discover. Choose a western coast for a preferred start. |
+| Trade crossroads | Form four regions around crossing shipping lanes. |
+| Symmetrical | Place islands in opposing pairs where their sizes, locks and reserved waters permit. Different shapes can offset the pairs. |
+| Ring of fire | Favour volcanic islands in a ring. Use Terrain to require a specific number. |
+
+**For a small world**, start with Small islands and zero spacing. Wide shipping lanes, large borders and exact group sizes can leave too little room for all six climates, even at low counts. In the single-player planner, seed `123456789` fit 12 Small islands in 512 × 512 with four groups of three, no AI, no native cultures and both Pirates and Venetians enabled. A map that fails validation cannot be started.
+
+### Set terrain and uninhabited island limits
+
+On **Advanced mode → Terrain**, choose mountain, river and coastline preferences. These favour existing island shapes, so a request for more rivers may yield fewer than expected if few matching shapes fit. Use **Volcanic islands** for a required count or range.
+
+The second grid counts only islands without a native settlement, Pirates or Venetians. These islands are included in the overall **Islands** totals. For example, set Northern to four on Islands, then require two uninhabited Northern islands on Terrain. The other two need eligible settlements. If the combination cannot be built, change the ranges or inhabitants before starting.
+
+### Give the first ship a captain
+
+With **Navy Overhaul** installed, open **Advanced mode → Start → Captain of the lead ship**. Choose **No captain** (the default) or level 1–10. Only the lead ship gets an officer. Spend earned points through the normal Navy controls. A preset with a captain needs Navy installed.
+
 ## Read the chart
 
 The mouse wheel zooms around the pointer. The **+** and **−** buttons zoom around the centre, up to 8×. Drag to move around and choose **Fit** to see the whole world again. Click land to open **Details**, then use the preferred start button to choose an eligible island.
 
 Use the menu above the chart to highlight matching islands in gold. Select **All climates** to restore normal colours and markers. The layers include crops, minerals, iron and salt together, whales, rivers, volcanoes, settlements, terrain estimates and safe fleet starts. A broad coast or a high count of flat tiles is a planning aid. Obstacles and construction rules can still block a warehouse.
 
-**Regenerate map** rolls another seed. **Previous** and **Next** restore up to ten maps during the current visit to the editor. Edits to the same seed update the current entry. Rolling a new map after going back replaces the forward history. Use a preset to keep a favourite beyond this session.
+### Edit individual islands
+
+Click land to open **Details**. These controls are available on a revealed chart.
+
+- **Lock island** keeps its template, position and rotation when you regenerate. Gold outlines mark locks. **Unlock island** and **Unlock all** release them for the next roll.
+- **Replace island** looks for a different shape with the same climate, footprint and occupants. Some islands have no compatible replacement.
+- **Rotate 90 deg.** turns an eligible island by one quarter turn. Islands with unsupported terrain or settlement data cannot rotate.
+- Enable **Move by dragging** and drag land. The white outline snaps to eight-tile steps. Release to check the new position. Dragging water still pans a zoomed chart.
+
+A successful move, rotation or replacement locks that island. The other islands stay in place during the edit. Invalid edits restore the previous chart. If a lock prevents a new layout, use **Unlock all** or return to an earlier chart. Switching to Unexplored clears island edits and hides the chart.
+
+**Regenerate map** rolls another seed. **Previous** and **Next** restore up to ten maps during the current visit to the editor. Individual island edits get their own history entries. Other settings changes on the same seed update the current entry. Rolling a new map after going back replaces the forward history. Use a preset to keep a favourite beyond this session.
 
 ## Share a world
 
 Open **Presets → Copy world code**. Send the copied text to another player. They can copy it and choose **Paste world code** in their own editor. This includes the generator version, seed, starting selection and world rules. A code contains no saved game or map assets. Use matching generator versions and compatible game features. Copy seed alone leaves the other settings out.
 
-A covered chart hides resource matches, starting markers, island details and generated counts. Opening a revealed map from history, a preset or a pasted code asks first.
+A covered chart hides resource matches, starting markers, island details and generated counts. Opening a revealed map from history, a preset or a pasted code asks first. Update 2 reads Update 1 presets and world codes with the new options set to defaults. New codes and presets include the island edits and require the newer editor.
 
 ## Explore in two layers
 
@@ -58,3 +111,11 @@ With **Strict line of sight**, visited areas turn grey on the main map when your
 Previously discovered 8×8 blocks stay fully charted. New exploration is recorded tile by tile. The game recalculates current sight from your observers on load.
 
 **Save under a new name** if you may want to play that world in an earlier build. A save containing partial blocks needs this build or a later version that supports tile discovery. The extra exploration data uses up to 512 KiB on a Huge world.
+
+## What was checked for Update 2
+
+The [Windows editor test](../tests/test_world_geo_editor.py) runs the actual controls in a hidden window with the single-player planner. It checks dragging, rotation, replacement, locks across regeneration, undo, failed moves, hidden maps and the Navy option. The [format tests](../tests/test_world_geo_formats.py) exercise old presets, world codes and both preview sizes. The [Navy save test](../tests/test_navy_save.py) emulates the ship reader and writer for all ten captain levels.
+
+All 12 current single-player build variants generated the same geography in an offline comparison with seed `123456789`, 24 islands and zero spacing. Each variant generated all 13 layouts, replayed each seed and generated each layout again with one locked island. These 468 plans check the DLL output before starting a game.
+
+The 12 current combined builds and their menu adapters compiled. No multiplayer tests or live game sessions were run for Update 2. Multiplayer exploration remains local to each renderer. Network saves still use the game's own save path.

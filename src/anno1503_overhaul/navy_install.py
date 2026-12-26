@@ -19,19 +19,19 @@ _LAN_FRAME = {
 _LAN_WORLD = '9a45d92cfe16c3b25f14cb64461afb3d42303f666991b12308fec7e886238bea'
 # Adapter embeds its World Settings runtime identity, if selected.
 _ADAPTERS = {
-    '91d14e3b79107a600d100d3b6683183d9f1af5c0ee222e6b0c8885962353a684':
-        '133d01dbd98380d0f3c029310699c72386fcf7e04360aabaa7b672d1155efdc9',
-    '4e0c65684fb680591a7f555e0690ab55260b2b980d0a795596f4edd077e10419':
-        'a2ff68e4af15dd581e1ca615f64c70d8d1206b0fc552bd455315fbc4f3a0589b',
-    '2578a8ecfd6ebd3bbd93fa05ed11a44007861137f2287ad869d4dfa54c4de39d':
-        '83e20a01bfda32de5242eaa25c5dadfc7bd2661274a05779b42d83e8953c9cee',
-    '5a9f902ef4abdd996b4c7c11ee790c569b02e691a70681090fd0f196b479508d':
-        '558e66ad04d2ad9101aa2e1bf46f235e7dd2c7071e59103eaf2750d7123d2616',
+    '7dcbe5bba5329482d62a42bfab5af7ddb6c5ceb6f6c237db9914bfe9ad54328d':
+        'ee564442d3aa0d282132ae65b5deb4ff2f55126161744572779d884869e9ec72',
+    'b217740f6c2ff0dee0893e39bd25b172b7020897fa45a9b6fab9acd6ba43fcdc':
+        '79a588e2af25e56f4399083e93ee33ddfe8735217eb7c9d527aab2857bc89eb1',
+    '852c8d8cef5e587b3cf735bd6658b2456a5108f5a08e80daba62e2a80fc5cbe2':
+        '8ac1c691020b99010abee5e1394779aa5d5e3e17f0d6bb12f31954c20e44f7c2',
+    '8153bd23f1eeecf9bdf78b51e01a737bfdfbdb97275bc83b5dae9087d8bedc6c':
+        'db0e2c55ba21e844a1764f063c14345ca9ddd29222fa59b9e63b0e45e3d0cb27',
     None: '602f0019a0dd283bfafeef73aef92e6d36d4323adb6c40f7687c2dbd3526b907',
-    '486b7819796a23dc4ee9c7b3efe1614eb1431eda74d80e2ff7a0d5eeebf7a5a0':
-        '1d05a0ad3a400d496b1e59f1bb9ea90cc8c28812f9381bd7526937a17f45c38e',
-    '324bbf66b1f8e3d7487178343df2fcd64395005fa5ce16e445b34ea0abc4ebdb':
-        'd81d4001d981436615679a02f67e4462097f8236a4575e72409cedb4cf413bce',
+    '6c070e324f0587dfa7c49b1f0520845d5a10bdf6fc37e183525801d2f7feb22f':
+        '84478f9adbcea24ae883ebc0f673f7f733310a7b3e57edc2062a980641dc55e0',
+    'e9047dc351469c53a8852926f64ec36f07fc0fd1fe0645630b55d19d961c6bc2':
+        '0bf48eea6f9d3ef6d4988b476c730bbe48d3224a029bda257fe1883b6188ee99',
 }
 
 
@@ -224,7 +224,7 @@ def prepare_activation(root, flags, pins):
     from .unified_world import ENGINE_PLAN, WORLD_RUNTIME
     from .installer import INSTALL_RECORD
     files = _world_files(flags)
-    tx = _transaction()
+    tx = _transaction(geography=True)
     tx['REQUIRED_NATIVE'].update({navy.LIBRARY.lower(), DISPLAY.lower()})
     tx.update(DLL=safe_child(root, WORLD_RUNTIME, exists=True),
               ENGINE_PLAN=safe_child(root, ENGINE_PLAN, exists=True),

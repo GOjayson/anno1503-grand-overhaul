@@ -12,7 +12,8 @@ from . import packages as common
 from . import world_only_package as stock
 from . import world_runtime_build as native
 from . import world_options_build as options
-from .world_options import VERSION, SETTINGS_SIZE, PREVIEW_SIZE, generator_id
+from .world_options import VERSION, generator_id
+from .world_preview_package import stage_preview_reader
 from .world_options_factions import PROFILE_INPUT_SHA256, derive_faction_ai
 
 KIND = 'anno1503-public-beta-world-package'
@@ -93,6 +94,7 @@ def _recipe(source,copy,stock_native,assets,private_ai,runtime, *, bug_fixes_ena
     engine = native.derive_engine_plan(stock_native['AnnoWelt.dll'],files['world/developer/huge_world/runtime_engine_edits.json'])
     common._require_sha(engine,native.WORLD_ONLY_ENGINE_PLAN_SHA256,'public beta engine plan')
     files['world/developer/huge_world/runtime_engine_edits.json'] = engine
+    sizes = stage_preview_reader(files, geography=True)
     spec = dict(profile=stock.PROFILE,version='0.3.0',status='BETA',food_enabled=False,
                 host_root=str(copy),input_source_root=str(source),original_game_root=str(copy),
                 exe_sha256=native.STOCK_SHA256['Anno1503.exe'],native_sha256=pins,
@@ -101,8 +103,7 @@ def _recipe(source,copy,stock_native,assets,private_ai,runtime, *, bug_fixes_ena
                 public_beta_source=True,actual_game_run=False,packaged_runtime_gameplay_verified=False,
                 complete_feature_verified=False,
                 **source_proof,
-                world_options=dict(version=VERSION,generator_id=generator_id(),settings_size=SETTINGS_SIZE,
-                                   preview_size=PREVIEW_SIZE,food_enabled=False))
+                world_options=dict(version=VERSION,generator_id=generator_id(),**sizes,food_enabled=False))
     bug_fixes = stock._bug_fix_recipe(files, source, bug_fixes_enabled)
     if bug_fixes is not None:
         spec['bug_fixes'] = bug_fixes
@@ -113,7 +114,6 @@ def _recipe(source,copy,stock_native,assets,private_ai,runtime, *, bug_fixes_ena
                                        for name in ('View.dll', 'AnnoGame.dll')}}
     stock._bind_help(files, spec, source, ingame_help)
     files['world/world_patch.json'] = common._encoded(spec)
-    files['world/activation/preview_snapshot.py'] = common._read(common.ROOT,'src/anno1503_overhaul/world_options_snapshot.py')
     config = dict(version='1.0.0',profile=stock.PROFILE,food_enabled=False,
                   package_relative='../world',package_spec_sha256=common._sha(files['world/world_patch.json']),
                   runtime_sha256=runtime_sha,engine_patch_count=173,timeout_seconds=300,

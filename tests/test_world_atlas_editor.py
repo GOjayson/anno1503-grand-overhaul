@@ -103,11 +103,14 @@ int main(void){
 class EditorNative(unittest.TestCase):
     @unittest.skipUnless(os.name == 'nt', 'Win32 controls require Windows')
     def test_hidden_editor_against_native_planner(self):
+        files = editor_inputs()
+        world_atlas.apply_singleplayer_atlas(files)
+        self.run_hidden(files, EDITOR)
+
+    def run_hidden(self, files, source):
         compiler = ROOT / '.local/toolchain/ziglang/zig.exe'
         if not compiler.is_file():
             self.skipTest('The native editor check requires the local Zig toolchain')
-        files = editor_inputs()
-        world_atlas.apply_singleplayer_atlas(files)
         # Match the stock host's read-only interface declarations. No module
         # is opened by this test, which does not configure a game root.
         hashes = {**build.old.STOCK_SHA256, 'AnnoDisplay.dll': build.DISPLAY_SHA256}
@@ -125,7 +128,7 @@ class EditorNative(unittest.TestCase):
                     target = path / name
                     target.parent.mkdir(exist_ok=True, parents=True)
                     target.write_bytes(value)
-            (path / 'test.c').write_text(EDITOR, encoding='ascii')
+            (path / 'test.c').write_text(source, encoding='ascii')
             command = [str(compiler), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-g0',
                        '-I', str(path / 'developer/source/runtime_dev3'), '-I', str(path / PRIVATE),
                        '-o', 'test.exe', 'test.c', *build.UNITS[1:], '-lbcrypt', '-luser32', '-lgdi32', '-lkernel32']

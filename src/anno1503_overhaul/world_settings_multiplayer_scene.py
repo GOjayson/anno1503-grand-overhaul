@@ -10,8 +10,8 @@ from .filesystem import checked_path, file_sha, safe_child
 from .vanilla import VANILLA_ARCHIVE_HASHES
 from .world_island_catalogue import _chunks, catalogue_rows, coastal_shape
 from .world_island_rotation import definition_dimensions
-from .world_options_snapshot import decode
-from .world_settings_multiplayer_ai import computer_player_records, read_donor
+from .world_options_snapshot import GEO_SNAPSHOT_SIZE, decode
+from .world_settings_multiplayer_ai import NEW_WORLD_LAYOUT, computer_player_records, read_donor
 from .world_settings_multiplayer_catalogue import GENERATED_SCENARIO_ALIAS
 from .world_settings_multiplayer_cultures import culture_players, donor_names, linked_culture_island
 from .world_settings_multiplayer_factions import faction_for_template, faction_players, linked_faction_island
@@ -91,8 +91,8 @@ def _source_chunks(source: bytes) -> list[tuple[bytes, bytes]]:
 
 
 def _uses_resolved_starts(settings: dict) -> bool:
-    return bool(settings["fairStarts"] or settings["startIsland"] >= 0 or settings["startClimate"] >= 0
-                or settings["startSeparation"] != 1)
+    return bool(settings["fairStarts"] or settings["layoutStyle"] == NEW_WORLD_LAYOUT
+                or settings["startIsland"] >= 0 or settings["startClimate"] >= 0 or settings["startSeparation"] != 1)
 
 
 def _supported_preview(snapshot: bytes, allow_unexplored: bool, allow_start_layout: bool, *,
@@ -137,6 +137,13 @@ def _resolved_starts(plan: dict, snapshot: bytes,
     world = settings["worldSize"]
     stock = WORLD_SHIP_TILES[world]
     if not _uses_resolved_starts(settings):
+        # Replay new editor choices on both machines even when the ships
+        # stay put. Native generation verifies the pinned rotations, terrain
+        # constraints and shipping lanes that a bounds check cannot certify.
+        if len(snapshot) == GEO_SNAPSHOT_SIZE and resolve is not None:
+            rebuilt, starts = resolve(settings)
+            if rebuilt != snapshot or tuple((x, y) for x, y, _ in starts) != stock[:-1]:
+                raise ValueError("The rebuilt geography or starting fleets differ from the chosen preview.")
         return tuple((x, y, NO_START_ISLAND) for x, y in stock[:-1])
     if resolve is None:
         raise ValueError("Starting fleets require the verified multiplayer World Settings planner.")
@@ -147,10 +154,12 @@ def _resolved_starts(plan: dict, snapshot: bytes,
     boxes = list(stock)
     side = 2 * SHIP_RESERVE + 1
     assigned = set()
+    western = settings["layoutStyle"] == NEW_WORLD_LAYOUT
+    move_all = western or settings["fairStarts"]
     for owner, ((x, y, island), origin) in enumerate(zip(starts, stock[:-1], strict=True)):
         moved = (x, y) != origin
-        if ((not settings["fairStarts"] and owner > 0 and moved)
-                or (settings["fairStarts"] and not moved)
+        if ((not move_all and owner > 0 and moved)
+                or (move_all and not moved)
                 or (owner == 0 and (settings["startIsland"] >= 0 or settings["startClimate"] >= 0) and not moved)):
             raise ValueError(failure)
         if not moved:
@@ -162,6 +171,9 @@ def _resolved_starts(plan: dict, snapshot: bytes,
                 or any(abs(x - px) < side and abs(y - py) < side for px, py in boxes)):
             raise ValueError(failure)
         row = plan["islands"][island]
+        if western and (row["x"] + row["width"] > world // 2 or x + SHIP_RESERVE >= world // 2
+                        or row["cultures"] or not row["climate"]):
+            raise ValueError("New World starting fleets need separate western coasts.")
         if owner == 0 and (settings["startIsland"] not in (-1, island)
                            or settings["startClimate"] not in (-1, row["climate"])):
             raise ValueError(failure)
@@ -194,12 +206,11 @@ def _verified_island(entry: dict, read_template: Callable[[str], bytes]) -> tupl
     return template, geometry
 
 
-def _islands(plan: dict, catalogue: bytes, read_template: Callable[[str], bytes], ware_types: bytes,
+def _islands(plan: dict, entries: list[dict], read_template: Callable[[str], bytes], ware_types: bytes,
              read_dimensions: Callable[[], dict[int, tuple[int, int]]] | None,
              starts: tuple[tuple[int, int, int], ...], *,
              populate_factions: Callable[[str], bytes] | None, allow_cultures: bool,
              populated_assets: dict[str, bytes] | None) -> list[bytes]:
-    entries = catalogue_rows(catalogue)
     dimensions = {}
     if any(row["rotation"] for row in plan["islands"]):
         if read_dimensions is None:
@@ -334,6 +345,7 @@ def export_multiplayer_scene(
     populated_assets: dict[str, bytes] | None = None,
     read_culture_names: Callable[[set[int]], dict[int, bytes]] | None = None,
     resolve_starts: StartResolver | None = None,
+    verify_navy: Callable[[], bool] | None = None,
 ) -> bytes:
     """Export a reviewed preview. Eight slots require the separate multiplayer pairing flow."""
     if type(human_slots) is not int or human_slots not in (4, 8):
@@ -352,6 +364,11 @@ def export_multiplayer_scene(
                               allow_reveal_activity=allow_reveal_activity, allow_peaceful_ai=allow_peaceful_ai,
                               allow_faction_activity=allow_faction_activity)
     settings = plan["settings"]
+    captain_level = settings.get("captainLevel", 0)
+    if type(captain_level) is not int or not 0 <= captain_level <= 10:
+        raise ValueError("Choose no starting captain or level 1 to 10.")
+    if captain_level and (verify_navy is None or verify_navy() is not True):
+        raise ValueError("The chosen starting captain requires the matching Navy Overhaul installation.")
     peaceful_ai = bool(settings["aiCount"] and settings["aiDifficulty"] == 0)
     if human_slots == 8 and (settings["aiCount"] or _uses_resolved_starts(settings) or
                              settings["mapVisibility"] != 1 or settings["enemyVisibility"] != 0):
@@ -374,14 +391,15 @@ def export_multiplayer_scene(
                                merchant_frequency=settings["merchantFrequency"])
     if allow_cultures:
         base = culture_players(base, plan["islands"], settings["cultures"], read_culture_names)
+    entries = catalogue_rows(catalogue)
     cpu_profiles, cpu_heads, cpu_spawns, cpu_starts = None, (), (), ()
     if settings["aiCount"]:
         if read_ai_donor is None:
             raise ValueError("Stock computer players require the reviewed native scenario donor.")
         cpu_profiles, cpu_heads, cpu_spawns, cpu_starts = computer_player_records(
-            read_ai_donor, base, plan, starts, tiles[5], SHIP_RESERVE,
+            read_ai_donor, base, plan, starts, tiles[5], SHIP_RESERVE, catalogue=entries,
         )
-    islands = _islands(plan, catalogue, read_template, ware_types[0], read_dimensions, (*starts, *cpu_starts),
+    islands = _islands(plan, entries, read_template, ware_types[0], read_dimensions, (*starts, *cpu_starts),
                        populate_factions=populate_factions, allow_cultures=allow_cultures, populated_assets=populated_assets)
     human_seats = set()
     human_ships = set()
@@ -445,6 +463,10 @@ def export_multiplayer_scene(
                 if seat in _HUMAN_SEATS:
                     payload = _move_starting_ship(payload, seat, tiles)
                 payload, escort_chunk = _starting_ships(payload, seat, settings)
+                if captain_level:
+                    from .world_captain import commission_lead_ship
+
+                    payload = commission_lead_ship(payload, _SHIP_OFFSET, seat, captain_level)
                 if escort_chunk:
                     escorts.append(escort_chunk)
             elif seat == 5:
@@ -481,6 +503,12 @@ def export_multiplayer_scene_from_game(
     root = checked_path(game)
     source = safe_child(root, SCENARIO, exists=True).read_bytes()
 
+    def verify_navy() -> bool:
+        from . import navy
+
+        library = safe_child(root, navy.LIBRARY)
+        return library.is_file() and file_sha(library) == navy.managed_pin(True)
+
     def read_template(relative: str) -> bytes:
         path = safe_child(root, relative, exists=True)
         with path.open("rb") as stream:
@@ -509,7 +537,7 @@ def export_multiplayer_scene_from_game(
         allow_disasters=allow_disasters, allow_reveal_activity=allow_reveal_activity, allow_peaceful_ai=allow_peaceful_ai,
         allow_faction_activity=allow_faction_activity,
         human_slots=human_slots, read_ai_donor=lambda difficulty: read_donor(root, difficulty),
-        read_dimensions=read_dimensions, resolve_starts=resolve_starts,
+        read_dimensions=read_dimensions, resolve_starts=resolve_starts, verify_navy=verify_navy,
         populate_factions=populate_factions if allow_factions else None, populated_assets=populated_assets,
         read_culture_names=(lambda requested: donor_names(root, requested)) if allow_cultures else None,
     )

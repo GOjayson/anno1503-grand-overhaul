@@ -7,7 +7,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
-from struct import Struct
+from struct import Struct, error as StructError
 import sys
 
 from .filesystem import checked_path, file_sha, read_copy_marker, relative_name, safe_child
@@ -18,7 +18,7 @@ from .multiplayer_menu_worker import LAN_PLAYER_LIMIT, NATIVE_PLAN_SIZE, MenuAct
 from .multiplayer_menu_world import (
     WORLD_MARKER, WORLD_RUNTIME, make_world, receive_world, require_runtime, select_world, start_resolver,
 )
-from .world_options_snapshot import SNAPSHOT_SIZE, decode
+from .world_options_snapshot import GEO_FIELDS, GEO_SNAPSHOT_SIZE, ROWS_OFFSET, SNAPSHOT_SIZE, decode
 from .world_settings_multiplayer_scene import multiplayer_disaster_guid
 from .world_settings_multiplayer_faction_activity import MULTIPLAYER_FREQUENCY_AI_SHA256
 from .world_settings_multiplayer_native import (
@@ -31,6 +31,15 @@ from .vanilla import LOCALES
 
 _REQUEST = Struct(f"<IIQQQ32s16s16sIIII{SNAPSHOT_SIZE}s")
 _REPLY = Struct(f"<II{NATIVE_PLAN_SIZE}sQ32sII256s{SNAPSHOT_SIZE}s32s")
+# The installed menu adapter echoes a fixed, opaque 6016-byte field between
+# preview and host. Keep both seed words and the original settings verbatim.
+# Geography values fit in signed shorts. Only crop, mineral and culture masks
+# need full words in each island row. Network peers receive the native bytes.
+_FULL_PREVIEW = Struct(f"<{ROWS_OFFSET}s{len(GEO_FIELDS)}i" + "11I" * 128)
+_SHORT_PREVIEW = Struct(f"<{ROWS_OFFSET}s{len(GEO_FIELDS)}h" + "6H3I2H" * 128)
+_PREVIEW_HEADER = Struct("<8s32s")
+_PREVIEW_TAG = b"WSGEO2\0\0"
+_PREVIEW_END = _PREVIEW_HEADER.size + _SHORT_PREVIEW.size
 _DISASTER_SETTINGS = Struct("<4I16s")
 _STOCK_DISPLAY = "3cfc150fde93b572dd06ff375454792b844f1d7aab62a65c034230df64356eb2"
 MANAGED_CONFIG = "AnnoGrandMenuRuntime/profile.json"
@@ -43,6 +52,34 @@ _LOCALIZED_DISPLAY = {
     for locale in LOCALES
     for asset in ("texte.dat", "toolgfx/fenster.inc", "toolgfx/fenster.tex")
 }
+
+
+def _menu_preview(snapshot: bytes) -> bytes:
+    """Keep the original adapter ABI, including legacy previews as-is."""
+    if len(snapshot) == SNAPSHOT_SIZE:
+        return snapshot
+    if len(snapshot) != GEO_SNAPSHOT_SIZE or _PREVIEW_END > SNAPSHOT_SIZE:
+        raise ValueError("Unsupported multiplayer preview size.")
+    try:
+        body = _SHORT_PREVIEW.pack(*_FULL_PREVIEW.unpack(snapshot))
+    except StructError as exc:
+        raise ValueError("World Settings preview exceeds the menu field limits.") from exc
+    header = _PREVIEW_HEADER.pack(_PREVIEW_TAG, sha256(snapshot).digest())
+    return (header + body).ljust(SNAPSHOT_SIZE, b"\0")
+
+
+def _full_preview(field: bytes) -> bytes:
+    if len(field) != SNAPSHOT_SIZE:
+        raise ValueError("Invalid multiplayer menu preview length.")
+    if not field.startswith(_PREVIEW_TAG):
+        return field
+    _, digest = _PREVIEW_HEADER.unpack_from(field)
+    if _PREVIEW_END > SNAPSHOT_SIZE or any(field[_PREVIEW_END:]):
+        raise ValueError("Invalid multiplayer menu preview padding.")
+    snapshot = _FULL_PREVIEW.pack(*_SHORT_PREVIEW.unpack_from(field, _PREVIEW_HEADER.size))
+    if len(snapshot) != GEO_SNAPSHOT_SIZE or sha256(snapshot).digest() != digest:
+        raise ValueError("The chosen World Settings preview changed. Please select it again.")
+    return snapshot
 
 
 def _text(raw: bytes) -> str:
@@ -281,7 +318,8 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
         verify_frequency_runtime()
         selection = select_world(game, world_pin, dialog, **({"installed": True} if managed else {}))
         verify()
-        return _REPLY.pack(0 if selection else 2, len(selection or b""), b"", 0, b"", 0, 0, b"", selection or b"", b"")
+        field = _menu_preview(selection) if selection else b""
+        return _REPLY.pack(0 if selection else 2, len(field), b"", 0, b"", 0, 0, b"", field, b"")
 
     generated = None
     pair_options = {}
@@ -314,7 +352,7 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
         if count > 4:
             world_options["human_slots"] = 8
         if hosting:
-            generated = make_world(game, snapshot, **world_options)
+            generated = make_world(game, _full_preview(snapshot), **world_options)
             pair_options["addon_offer"] = generated.offer
         else:
             def prepare(received):

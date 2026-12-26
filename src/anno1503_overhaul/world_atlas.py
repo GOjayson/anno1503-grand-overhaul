@@ -1,4 +1,4 @@
-"""Single-player editor and fog additions for the current public profiles.
+"""Shared in-game editor and fog additions for the current public profiles.
 
 Apply only after the verified v6 generator and host-specific staging. Settings,
 the map algorithm and legacy chart imports are preserved. The final per-host DLL
@@ -30,6 +30,7 @@ def _section(data, start, end, value):
 def apply_atlas_editor(files):
     from .world_atlas_preview import apply_atlas_preview
     apply_atlas_preview(files)
+    unified = b'WSPreviewSnapshot *multiplayerPreview;' in files[PRIVATE + 'WorldSettings.c']
     # Use precisely the same template filters for the editable grid and
     # the planner, without changing its active world or consuming RNG.
     policy = files[PRIVATE + 'selection_policy.inc']
@@ -55,13 +56,18 @@ void wsAtlasAvailability(const WSWorldSettings*s,uint32_t out[18]){
                       b' wsAtlasHeader(d);\n')
     create = _section(create, b' label(d,"Climate",24,280', b' d->creatingPage=7;',
                       b' wsGridCreate(d);\n')
-    create = _section(create, b' d->creatingPage=-1;\n label(d,"Map seed"', b' wsMenuShowSizeLimits(d);',
-                      b' if(!wsAtlasFooter(d,w))return 0;\n')
+    footer = b' if(!wsAtlasFooter(d,w))return 0;\n'
+    if unified:
+        # Keep the host profile's original occupant defaults.
+        footer += create[create.index(b' if(d->multiplayerPreview){\n  for(int i=0;i<8;i++)SendDlgItemMessageA(w,ID_CULTURE'):
+                         create.index(b' wsMenuShowSizeLimits(d);')]
+    create = _section(create, b' d->creatingPage=-1;\n label(d,"Map seed"', b' wsMenuShowSizeLimits(d);', footer)
     create = _section(create, b' const char*tabs[]=', b' d->creatingPage=-1;d->preferredIsland', b'')
     create = replace(create, b'd->quotaClimate=0;memset(d->quotaSizeMin,0,sizeof d->quotaSizeMin);\n'
                      b' for(uint32_t i=0;i<18u;i++)d->quotaSizeMax[i]=128;', b'', 'no hidden size rows')
-    create = replace(create, b'ID_MAP_VISIBILITY),visibility,3,1);',
-                     b'ID_MAP_VISIBILITY),visibility,3,d->blind?0:1);', 'cover before first paint')
+    visibility = b'ID_MAP_VISIBILITY),visibility,' + (
+        b'd->multiplayerPreview?WS_MULTIPLAYER_VISIBILITY_CHOICES:3' if unified else b'3')
+    create = replace(create, visibility+b',1);', visibility+b',d->blind?0:1);', 'cover before first paint')
     create = replace(create, b'wsMenuShowSizeLimits(d);wsMenuLegacyLimits(d);',
                      b'wsAtlasOverview(d);wsJournalButtons(d);wsMenuLegacyLimits(d);', 'initial grid')
     create = replace(create, b'wsMenuPage(d,0);', b'wsMenuPage(d,8);', 'open overview')
@@ -80,7 +86,9 @@ void wsAtlasAvailability(const WSWorldSettings*s,uint32_t out[18]){
     values = _section(values, b'static void wsMenuPage(', b'static void wsMenuPutNumber(',
                       b'#include "atlas_grid.inc"\n#include "atlas_pages.inc"\n')
     values = _section(values, b'static int wsMenuReadSizeLimits(', b'static void wsMenuLegacyLimits(', b'')
-    values = _section(values, b' for(uint32_t i=0;i<6u;i++)if(!integer(', b' s->disasterMask=',
+    disasters = (b' if(d->multiplayerPreview&&!WS_MP_INDIVIDUAL_DISASTERS){\n  s->disasterMask='
+                 if unified else b' s->disasterMask=')
+    values = _section(values, b' for(uint32_t i=0;i<6u;i++)if(!integer(', disasters,
                       b' if(!wsGridCollect(d,s))return 0;\n')
     values = _section(values, b' for(uint32_t i=0;i<6u;i++){wsMenuPutNumber(', b' wsMenuPutSeed(d,s->mapSeed);',
                       b' wsGridApply(d,s);\n')
@@ -142,6 +150,13 @@ static void wsAtlasFillOverlay(HWND);
     menu = replace(menu, b'if(id==ID_BACK){', b'if(id==ID_BACK||id==IDCANCEL){', 'keyboard Back')
     menu = replace(menu, b'static int dialog(HWND owner,void*setup,uint8_t*frame){',
                    b'static int dialog(HWND owner,void*setup,uint8_t*frame,int blind){', 'blind setup')
+    if unified:
+        menu = replace(menu, b'uint8_t*frame,WSPreviewSnapshot*selection){',
+                       b'uint8_t*frame,WSPreviewSnapshot*selection,int blind){', 'shared editor entry')
+        menu = replace(menu, b'dialogWithPreview(owner,setup,frame,NULL);',
+                       b'dialogWithPreview(owner,setup,frame,NULL,blind);', 'pass single-player visibility')
+        menu = replace(menu, b'dialogWithPreview(owner,NULL,NULL,&selected);',
+                       b'dialogWithPreview(owner,NULL,NULL,&selected,0);', 'host editor initial visibility')
     menu = replace(menu, b'd.owner=owner;d.setup=', b'd.owner=owner;d.blind=blind;d.setup=', 'initial visibility')
     menu = replace(menu, b'dialog(owner,NULL,NULL)', b'dialog(owner,NULL,NULL,0)', 'development entry')
     menu = _section(menu, b' d.font=(HFONT)GetStockObject(', b' WNDCLASSEXA c={0};c.cbSize=',

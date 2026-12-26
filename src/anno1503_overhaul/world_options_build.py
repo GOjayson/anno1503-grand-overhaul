@@ -31,8 +31,8 @@ PINNED_RUNTIMES = {
     'world-only': '9a55e5bd6450bee84043f3dfe977defbc40fda10fd7ef9bae7422a964d08f362',
     'food-world': 'a73a048002265774a1007a621822e230981819f19c391c646857ea23739291b8',
 }
-PUBLIC_WORLD_RUNTIME_SHA256 = '0fcaa594b9c2a108c9a8feb1e6129f3d6ffa19c938946575ca090affe72f1b1b'
-CULTURE_WORLD_RUNTIME_SHA256 = 'c840a89272b42dfd07970399ec835cb4ae0aeabe02cac38e0bf3c67154c9b347'
+PUBLIC_WORLD_RUNTIME_SHA256 = '918f26368d58ea4be6f22b409e034b46b7d52927140f05f0d42701c49ef4bb5a'
+CULTURE_WORLD_RUNTIME_SHA256 = 'f65a518ac863b7dc220b666319e050682a61a6ff1ccc36a6081e424244af7838'
 PINNED_GENERATOR = 'ws6-eb699b0c8b3d23da9c9d3e197e8ad0e2b961562bc51e83d0ef3ad8b03a567a1c'
 REQUIRED_EXPORTS = old.REQUIRED_EXPORTS | {'WorldSettingsSettingsSize', 'WorldSettingsBuildPlan',
     'WorldSettingsPlanCount', 'WorldSettingsPlanIsland', 'WorldSettingsStartingIslandEligible',
@@ -434,12 +434,9 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
             # Stock public single-player already staged this transform.
             stage_terra_minerals(files)
         navy_world._chart_sources(files)
-    # Preserve the frozen pre-drinks and multiplayer profiles. Apply the
-    # editor only to the current single-player build, after Navy sight changes.
-    if (ROUTE_UNIT in UNITS and _public_inputs is not None and not _multiplayer_preview and not unified
-            and (not _food06_profile or _alcohol)):
-        from .world_atlas import apply_singleplayer_atlas
-        apply_singleplayer_atlas(files)
+    # Only current public profiles share the Atlas editor and v7 settings.
+    atlas = (ROUTE_UNIT in UNITS and _public_inputs is not None and (not _multiplayer_preview or unified)
+             and (not _food06_profile or _alcohol))
     required_exports = REQUIRED_EXPORTS
     if _multiplayer_preview:
         if _multiplayer_food_world is not None:
@@ -509,6 +506,15 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
             apply_unified_visibility(files)
             apply_unified_scene(files)
             required_exports |= {'WorldSettingsEnterMultiplayerMenu', 'WorldSettingsCreateScene'}
+    if atlas:
+        from .world_atlas import apply_singleplayer_atlas
+        from .world_options_snapshot import GEO_SETTINGS_SIZE, GEO_SNAPSHOT_SIZE
+        from .world_update2 import apply_update2
+        apply_singleplayer_atlas(files)
+        apply_update2(files, navy=_navy_overhaul, unified=unified)
+        if unified:
+            from .unified_visibility import apply_unified_atlas_sight
+            apply_unified_atlas_sight(files)
     compiler_options = ({'creationflags':subprocess.CREATE_NO_WINDOW}
                         if _public_inputs is not None and os.name == 'nt' else {})
     version = subprocess.check_output([str(zig), 'version'], text=True, **compiler_options).strip()
@@ -543,8 +549,8 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
                or name.startswith('developer/source/') and name.endswith(('.c', '.h', '.inc'))
                and name in {n.removeprefix(old.SOURCE_PREFIX) for n in compiled}}
     report = dict(schema_version=1, version=VERSION, profile=profile, generator_id=generation,
-                  created_at=datetime.now(timezone.utc).isoformat(), settings_size=SETTINGS_SIZE,
-                  preview_snapshot_size=PREVIEW_SIZE, engine_plan_sha256=_sha(files[old.ENGINE_PLAN]),
+                  created_at=datetime.now(timezone.utc).isoformat(), settings_size=GEO_SETTINGS_SIZE if atlas else SETTINGS_SIZE,
+                  preview_snapshot_size=GEO_SNAPSHOT_SIZE if atlas else PREVIEW_SIZE, engine_plan_sha256=_sha(files[old.ENGINE_PLAN]),
                   native_preimage_proof=proof, imported_compiled_source_sha256=compiled,
                   staged_compiled_source_sha256=closure,
                   transformations=[dict(path=n, before_sha256=_sha(original[n]) if n in original else None,

@@ -8,7 +8,7 @@ from pathlib import Path
 from .filesystem import atomic_json, read_copy_marker, safe_child
 from .lan_preflight import SCENARIO, SCENE_CACHE
 from .processes import require_game_closed
-from .world_settings_multiplayer import encode_offer, installed_companion, prepare_offer
+from .world_settings_multiplayer import MAX_OFFER_CHARS, encode_offer, installed_companion, prepare_offer
 from .world_settings_multiplayer_catalogue import derive_generated_world_catalogue
 
 
@@ -49,7 +49,8 @@ def restore_world(copy: Path, tools: Path, *, write_file) -> None:
     receipt = safe_child(tools, RECEIPT)
     if not receipt.exists():
         return
-    if receipt.stat().st_size > 10240:
+    # Allow the encoded preview plus the two file records and JSON escaping.
+    if receipt.stat().st_size > MAX_OFFER_CHARS + 1024:
         raise RuntimeError("The saved World Settings session is invalid.")
     record = json.loads(receipt.read_bytes())
     if (not isinstance(record, dict) or record.keys() != {"version", "offer", "files"}

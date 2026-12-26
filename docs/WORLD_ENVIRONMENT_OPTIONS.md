@@ -1,5 +1,7 @@
 # Island counts, sizes, variety, rotation and disasters
 
+For the unreleased map editor on this branch, see [Geography, Terrain and individual island editing](WORLD_SETTINGS_EDITOR.md#choose-where-climates-appear). The controls below describe the beta releases.
+
 <a name="separate-climates-and-island-sizes-in-0110-beta1"></a>
 
 ## Separate climates and island sizes

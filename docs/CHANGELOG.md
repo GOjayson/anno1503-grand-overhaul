@@ -2,14 +2,27 @@
 
 <a name="unreleased"></a>
 
-## Unreleased single-player World Settings
+## Unreleased World Settings
+
+### Update 2
+
+- Choose where climates appear, from north–south bands to a preferred region for each of the six climates.
+- Try ten additional layouts, including New World, Inland sea, Trade crossroads and Ring of fire.
+- Adjust group count, islands per group, distance between groups, open sea, borders and shipping lanes.
+- Set independent ranges for uninhabited islands by size and climate. Favour particular mountains, rivers and coasts, and set a volcanic island range.
+- Lock, replace, rotate or drag islands on a revealed chart. The editor checks each change before accepting it. Use Previous to undo an edit.
+- With Navy enabled, start the lead ship with an optional level 1–10 captain.
+- Save edits in presets and world codes, and import existing Update 1 settings.
+- Build the updated editor and tile discovery in the current combined Local-host multiplayer installation too. Multiplayer gameplay remains untested for these changes.
+
+### Update 1
 
 - Choose Terra Incognita before the chart opens. Explored areas outside strict sight turn grey and regain colour on approach.
 - Discover land and sea one tile at a time. Older saves keep their charted areas. Save under a new name to preserve a copy for older builds.
 - Keep about 60% of the original colour on remembered terrain at normal brightness and hide moving wildlife outside strict sight.
 - Switch between Simple and Advanced views, edit all climate and size ranges in one table, and see which limits conflict.
 - Zoom, pan and filter the chart, revisit the last ten rolls and copy a full world code from Presets.
-- The [editor guide](WORLD_SETTINGS_EDITOR.md) describes the single-player installation and how existing presets and exploration saves work.
+- The [editor guide](WORLD_SETTINGS_EDITOR.md) covers the controls, compatible installations, older presets and exploration saves.
 
 ## 0.13.0-beta.1
 

@@ -20,7 +20,8 @@ def apply_atlas_fog(files: dict[str, bytes]) -> None:
     # WorldSettingsVisibilityReset entry point also resets drawing memos,
     # but can run without this guard and must not clear the sight array.
     reset = b'wsVisibilityChartTransientReset();'
-    chart = replace(chart, reset, b'wsAtlasResetSight();' + reset, 'discard sight on committed reload', 3)
+    chart = replace(chart, reset, b'wsAtlasResetSight();' + reset, 'discard sight on committed reload',
+                    4 if b'wsChartMultiplayerGeneration' in chart else 3)
     chart = replace(chart,
         b' memcpy(o.bits,wsChartActive.bits,wsChartActive.bitBytes);WSChartCore marked=wsChartActive;',
         b' if(wsChartActive.bitBytes>sizeof wsAtlasSight){wsChartObservationFree(&o);return 0;}\n'
