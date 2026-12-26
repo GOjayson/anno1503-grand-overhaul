@@ -43,8 +43,16 @@ A covered chart hides resource matches, starting markers, island details and gen
 
 ## Explore in two layers
 
-With **Unexplored** and **Strict line of sight**, unexplored land and sea stay dark. Previously visited areas turn grey on the main map when your observers leave, retaining 37.5% of their original colour. Buildings retain their last seen appearance and moving enemies disappear. Sail back or move a scout into range to restore full colour and current information. Settlements also provide sight. Navy captain bonuses extend sight when installed.
+With **Unexplored**, land and sea start dark. Your ships, scouts and settlements uncover each tile when its centre comes into sight. The edge follows your sight radius even when only part of an island is visible. Navy captain bonuses extend sight when installed.
+
+With **Strict line of sight**, visited areas turn grey on the main map when your observers leave, retaining about 55% of their original colour at normal brightness. Buildings retain their last seen appearance and moving enemies disappear. Sail back or move a scout into range to restore full colour and current information.
 
 **Strict line of sight** hides wild animals, birds, whales and dolphins beyond your observers' range in all three map modes. Animals continue to move while hidden. Known resource markers remain on the chart.
 
-**Reveal all activity** keeps charted terrain in full colour. It leaves unknown areas covered. Geography revealed and Fully explored keep their earlier rendering. The grey layer uses current observers and the existing saved exploration chart. It adds no new save data and does not change the minimap palette.
+**Reveal all activity** keeps charted terrain in full colour and leaves unknown areas covered. Geography revealed and Fully explored keep their earlier rendering. The minimap follows discovery at its own resolution and keeps its usual colours.
+
+### Returning to an older save
+
+Previously discovered 8×8 blocks stay fully charted. New exploration is recorded tile by tile. The game recalculates current sight from your observers on load.
+
+**Save under a new name** if you may want to play that world in an earlier build. A save containing partial blocks needs this build or a later version that supports tile discovery. The extra exploration data uses up to 512 KiB on a Huge world.

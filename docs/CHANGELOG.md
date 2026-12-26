@@ -5,7 +5,8 @@
 ## Unreleased single-player World Settings
 
 - Choose Terra Incognita before the chart opens. Explored areas outside strict sight turn grey and regain colour on approach.
-- Keep some colour in the grey layer and hide moving wildlife outside strict sight.
+- Discover land and sea one tile at a time. Older saves keep their charted areas. Save under a new name to preserve a copy for older builds.
+- Keep about 55% of the original colour on remembered terrain at normal brightness and hide moving wildlife outside strict sight.
 - Switch between Simple and Advanced views, edit all climate and size ranges in one table, and see which limits conflict.
 - Zoom, pan and filter the chart, revisit the last ten rolls and copy a full world code from Presets.
 - The [editor guide](WORLD_SETTINGS_EDITOR.md) describes the single-player installation and how existing presets and exploration saves work.

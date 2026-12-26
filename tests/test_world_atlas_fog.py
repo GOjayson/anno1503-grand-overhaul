@@ -93,7 +93,7 @@ int main(void){
  }
  uint32_t colors[]={0x00111111u,0xaaff0000u,0xbb123456u};
  wsAtlasFogRun((unsigned char*)colors,2);
- assert(colors[0]==0x00111111u&&colors[1]==0xaa882828u&&colors[2]==0xbb123456u);
+ assert(colors[0]==0x00111111u&&colors[1]==0xaaa91d1du&&colors[2]==0xbb123456u);
  for(uint32_t v=0;v<=255u;v++){
   uint32_t neutral=v*0x01010101u;
   wsAtlasFogRun((unsigned char*)&neutral,1);
@@ -147,7 +147,7 @@ SURFACE = r'''
 static uint32_t expected_grey(uint32_t p){
  unsigned char b[4];memcpy(b,&p,4);
  unsigned grey=(b[0]+2*b[1]+b[2]+2)/4;
- for(unsigned i=0;i<3;i++)b[i]=(unsigned char)((5*grey+3*b[i]+4)/8);
+ for(unsigned i=0;i<3;i++)b[i]=(unsigned char)((115*grey+141*b[i]+128)/256);
  return wsU32(b);
 }
 /* Compare the packed lanes to the independent per-channel blend. Vary
@@ -157,8 +157,17 @@ __declspec(dllexport) int palette_case(void){
  for(uint32_t rg=0;rg<65536u;rg++){
   for(uint32_t b=0;b<256u;b++)row[b]=(b<<24)|(rg<<8)|b;
   wsAtlasFogRun((unsigned char*)row,256u);
-  for(uint32_t b=0;b<256u;b++)
-   if(row[b]!=expected_grey((b<<24)|(rg<<8)|b))return 1;
+  for(uint32_t b=0;b<256u;b++){
+   uint32_t p=(b<<24)|(rg<<8)|b;
+   if(row[b]!=expected_grey(p))return 1;
+   int before=(int)(b+2*(rg&255u)+(rg>>8));
+   int after=(int)((row[b]&255u)+2*((row[b]>>8)&255u)+((row[b]>>16)&255u));
+   if(abs(before-after)>4)return 2;
+   for(unsigned shift=0;shift<24;shift+=8){
+    int ideal=(55*(int)((p>>shift)&255u)+45*((before+2)/4)+50)/100;
+    if(abs(ideal-(int)((row[b]>>shift)&255u))>1)return 3;
+   }
+  }
  }
  return 0;
 }
@@ -236,7 +245,7 @@ class FogNativeTests(unittest.TestCase):
     def test_full_size_remembered_surface_preserves_alpha_padding_and_bounds(self):
         self.assertEqual(self.lib.viewport_case(0, 2048, 3), 0)
 
-    def test_remembered_blend_preserves_three_eighths_of_colour_for_every_rgb_value(self):
+    def test_remembered_blend_keeps_brightness_and_55_percent_colour_for_every_rgb_value(self):
         self.assertEqual(self.lib.palette_case(), 0)
 
     def test_invalid_surfaces_and_chart_failure_remain_guarded(self):

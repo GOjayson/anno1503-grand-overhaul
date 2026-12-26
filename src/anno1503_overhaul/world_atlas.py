@@ -1,7 +1,7 @@
 """Single-player editor and fog additions for the current public profiles.
 
 Apply only after the verified v6 generator and host-specific staging. Settings,
-the map algorithm and the saved chart are unchanged. The final per-host DLL
+the map algorithm and legacy chart imports are preserved. The final per-host DLL
 fingerprint covers the editor and all of its native inputs separately.
 """
 from pathlib import Path
@@ -164,7 +164,9 @@ static void wsAtlasFillOverlay(HWND);
 
 def apply_singleplayer_atlas(files):
     from .world_atlas_animals import apply_atlas_animals
+    from .world_atlas_discovery import apply_atlas_discovery
     from .world_atlas_fog import apply_atlas_fog
     apply_atlas_editor(files)
     apply_atlas_fog(files)
     apply_atlas_animals(files)
+    apply_atlas_discovery(files)
