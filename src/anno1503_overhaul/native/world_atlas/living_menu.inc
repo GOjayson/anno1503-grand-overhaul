@@ -63,13 +63,13 @@ static void wsLifeCreate(DialogState*d){
  LIFE(3,fogPalette,"Unexplored waters","Black","Dark blue","Parchment");
  LIFE(4,startCharts,"Initial chart","Unexplored","Starting region","Partial chart");
  LIFE_NUM(5,chartPercent,"Charted % (0 uses 10)");
- LIFE(6,rememberedTowns,"Last known towns","Normal","Highlight");
  if(WS_MATCH()){
-  LIFE(7,sharedCharts,"Group exploration","Private","Share charts");
-  LIFE(8,sharedSight,"Group sight","Private","Share live sight");
+  LIFE(6,sharedCharts,"Group exploration","Private","Share charts");
+  LIFE(7,sharedSight,"Group sight","Private","Share live sight");
  }
- label(d,"Use 0 for standard sight or 8 to 128 tiles for a custom range. Partial charts accept 1 to 90 percent. Initial charts and fog colours apply to Unexplored worlds.",24,485,620,82);
- label(d,WS_MATCH()?"Choose groups in Players > Match rules. Live sight includes charts.":"During play, press Ctrl + Shift + L for the chart log, exploration progress and island names.",24,579,620,85);
+ int helpTop=WS_MATCH()?426:363;
+ label(d,"Use 0 for standard sight or 8 to 128 tiles for a custom range. Partial charts accept 1 to 90 percent. Initial charts and fog colours apply to Unexplored worlds.",24,helpTop,620,82);
+ label(d,WS_MATCH()?"Choose groups in Players > Match rules. Live sight includes charts.":"During play, press Ctrl + Shift + L for the chart log, exploration progress and island names.",24,helpTop+94,620,85);
 
  wsLifeHeader(d,18,"Disaster progression",7);
  LIFE_NUM(0,disasterGrace,"Grace period in minutes");

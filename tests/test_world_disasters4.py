@@ -88,6 +88,11 @@ __declspec(dllexport) int fixture(int which){
  float pos[4]={8,0,12,0};
  if(which==0){
   CHECK(!wsLivingSize(&wsDisasterCurrent));
+  /* The first v9 save format allowed 1 in the now retired word. */
+  l->reserved27=1;l->fogPalette=2;l->seatGold0=19000;
+  state[35]=2;
+  CHECK(reload()&&!l->reserved27&&l->fogPalette==2&&l->seatGold0==19000&&state[35]==2);
+  init();
   CHECK(WorldSettingsDisasterFireRandom(2,31,city)==2);
   CHECK(WorldSettingsDisasterPlagueRandom(49,31,city)==49);
   CHECK(WorldSettingsDisasterEarthquakeThreshold(world)==450000);

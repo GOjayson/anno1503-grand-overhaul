@@ -27,6 +27,19 @@ def stage(navy):
 
 
 class ExploreStage(unittest.TestCase):
+    def test_remembered_buildings_keep_only_the_fog_tint(self):
+        for navy in (False, True):
+            files = stage(navy)
+            chart = files[PRIVATE + 'start_visibility_chart.inc']
+            renderer = files[PRIVATE + 'start_visibility_exploration.inc']
+            self.assertIn(b'wsChartCaptureGhostQuad', chart)
+            self.assertIn(b'wsVisibilityChartGhostSprite', chart)
+            self.assertIn(b'WS_ATLAS_REMEMBERED', renderer)
+            self.assertIn(b'wsAtlasFogRun(', renderer)
+            for name in ('start_visibility_chart.inc', 'start_visibility_exploration.inc',
+                         'explore4_chart.inc', 'explore4_palette.inc'):
+                self.assertNotRegex(files[PRIVATE + name], rb'wsExplore(?:Draw|Reset)?Pin')
+
     def test_radius_specialization_does_not_import_navy_in_stock_profile(self):
         for navy in (False, True):
             files = stage(navy)
@@ -44,9 +57,6 @@ static int wsAssignedStartCount,wsAssignedStartIsland[4];
 '''
 CASES = r'''
 #define REQUIRE(test) if(!(test))return __LINE__
-typedef struct WSVisibilityExplorationSurface {
- WSVisibilityWorld view;int32_t viewport[4];float matrix[8];unsigned char*pixels;uint32_t rowPixels;
-} WSVisibilityExplorationSurface;
 #include "explore4_palette.inc"
 static int wsSoilHeld(void){return 0;}
 #include "explore4_log.inc"
@@ -75,17 +85,6 @@ __declspec(dllexport) int palettecase(void){
  rules=(WSLiving){0};REQUIRE(wsExploreCover()==0xff000000u);
  rules.fogPalette=1;REQUIRE(wsExploreCover()==0xff10263eu);
  rules.fogPalette=2;REQUIRE(wsExploreCover()==0xffcbb183u);
- rules.rememberedTowns=1;wsExploreResetPins();wsExplorePin(20,20);
- REQUIRE(wsExplorePins.count==1);
- prepare(wsVisibilityEncode(1,0),1);wsExplorePin(20,20);
- uint32_t pixels[32*39];for(unsigned i=0;i<32*39;i++)pixels[i]=0x42000000;
- WSVisibilityExplorationSurface s={.viewport={0,0,32,32},.matrix={1,0,0,-1,0,0,0,0},
-         .pixels=(unsigned char*)pixels,.rowPixels=39};
- REQUIRE(wsVisibilityWorldRead(worldBytes,&s.view));wsExploreDrawPins(&s);
- REQUIRE(pixels[20*39+22]==0x42ffd682&&pixels[20*39+23]==0x42422612);
- for(int i=0;i<32;i++)for(int x=32;x<39;x++)REQUIRE(pixels[i*39+x]==0x42000000);
- rules.rememberedTowns=0;wsExploreResetPins();wsExplorePin(20,20);
- REQUIRE(!wsExplorePins.count);
  return 0;
 }
 __declspec(dllexport) int sight(int base,int extra){
@@ -196,5 +195,5 @@ class ExploreNative(unittest.TestCase):
     def test_hidden_chart_log_selection_and_name_entry(self):
         self.assertEqual(self.libs[0].logcase(), 0)
 
-    def test_opaque_cover_colours_and_padded_marker_surface(self):
+    def test_opaque_cover_colours(self):
         self.assertEqual(self.libs[0].palettecase(), 0)

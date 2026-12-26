@@ -19,7 +19,7 @@ Partial chart size is the starting allowance. Normal sight can add more terrain 
 ## Reading the chart
 
 - **Black**, **Dark blue** and **Parchment** cover unknown terrain and sea in the main view. The minimap keeps its existing palette.
-- **Last known towns → Highlight** marks remembered buildings in the shaded single-player view with small gold diamonds. Returning to sight replaces remembered structures with current observations.
+- Buildings outside your sight stay visible as you last saw them, under the grey fog. When a ship, unit or settlement brings the area back into view, the buildings update. Earlier Update 4 saves, presets and world codes still load and their old highlight choice is ignored.
 - During play, press **Ctrl + Shift + L** to open the exploration log. It shows the percentage of terrain and sea charted and how many islands you have discovered through contact. The list excludes islands with no known land. Point at an island when opening the log to select it where the native status bar can identify it.
 - Choose an island and enter a chart name of up to 23 characters. Select **Record name** to keep it. Clear the field and record again to remove it. Hold **Ctrl + Shift** over discovered land to see the name alongside the soil reading. Chart annotations leave the game's actual settlement names alone.
 

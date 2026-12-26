@@ -19,19 +19,19 @@ _LAN_FRAME = {
 _LAN_WORLD = '9a45d92cfe16c3b25f14cb64461afb3d42303f666991b12308fec7e886238bea'
 # Adapter embeds its World Settings runtime identity, if selected.
 _ADAPTERS = {
-    '1a929d0bb5a9e5c28cef2b5fe1aca9b33d17b2d2e79e244b516558d04f242169':
-        'e8730a7c446a7959e28fa51cbf3161e5a1235efcdae7b0bf04dd9a4dd6678bae',
-    'f1b6f3ba4abf63fadfc913315c39359d137b3b240d526660eece3e7634d43c88':
-        'a1ea4090c4514448bc19df3595b3d7f4d002dee84c4805e6ab2dc258ce22e74c',
-    'd4df3e8aa4fc17b4bc3cc5feb529c4e5537080c33d6268b6156096dc02a6b1f8':
-        'c06c3c5270755613b248ecd5d271a89abdd606019e6b92b5ff3c1250995150a8',
-    '45e43322ca620a7a1f243b0e476853c8b84d5ede4fd252e18139937e9bcf891d':
-        '90de3b393f1ff2fe67289ec847239c2f91845617bd8d14f6fd84df49b18ff858',
+    '2a0fbba569fc3b934a8628428503e55b5027941457c49616403017bff522568b':
+        '13dbb437225de00f847c3f02172c493d6888f2fbb6034029be344543fdc8831e',
+    '6e8a00447f06fc395dab1d1a70fa440e1fe11bd0cd045d578a4f7fd7c0c9dac0':
+        '151019a968adbb310528b9d30fd61e2c21048392f3d0d72e2a6bf84370d6f00e',
+    'e73cd181268e4c2e29b4354778f7d7e5164d5eb592a06dd37c417b5ec156160a':
+        '2fe3eae11b65022b73e3af9170246f0438d3630e615ca7594f4fc72b5febc891',
+    'f7bd67292d88d59bc4f762012d705f416b6cf98b7102b701d5fc8884b45d812d':
+        '1a468ee3d91596b26bc495b0d16d8fbbc1a93ce3de31cff5a0c748b00c943295',
     None: '602f0019a0dd283bfafeef73aef92e6d36d4323adb6c40f7687c2dbd3526b907',
-    '7ada63061e90612a89ed55733042f86845a2822af97ff551b6899bcee4d77b0a':
-        'c33b249809ac1f396c69a795bc29efd54a5778e9669aeb376d312911eda92983',
-    '51c2ae031c1cddcb76172dcd23fe475a60486d5841cd35e2cb59b2aaad17b89b':
-        '71d668a91a27a3d4d8e59b6d8942e2211cdc854e86a88be878548e2589d3d253',
+    'bd4e9d2feaefe6a93e4055d39f5ae6dee5676adcefdca0d2aa0d835c380ea125':
+        '786be7b697cffa086f9dc6321ddae21c8efe6668251a390b1eee77132d4fe127',
+    '65a2725a860594e3104dd3deadca449a25ae8665eeaf333e8a10a52922d8e53a':
+        '32d0fdb56d341a9b7e67519e678f3eb80ba4ad8c7a8fa66def812342e402c9fb',
 }
 
 
@@ -163,6 +163,11 @@ _V8_FOOD_NAVY = (
     'a1f3df28c5ddad6263456bcfe11c7c8400cdf68f4a6feca6ff312ed6c42cbeb5',
 )
 
+# The first Update 4 test copy has the same v9 preview layout as current builds.
+_V9_FOOD_NAVY = (
+    '8978bce938605ca610f66bb8b827925c5c3676855e9f2fe70d458dd25c1599ac',
+)
+
 
 def _v7_solo_pin(flags):
     food = flags['food_overhaul']
@@ -178,7 +183,7 @@ def _world_files(flags, *, installed_pin=None):
               if food else WORLD_ONLY_ENGINE_PLAN_SHA256)
     current = _runtime_pin(flags)
     if installed_pin is not None and installed_pin != current:
-        retained_food = (installed_pin in _V8_FOOD_NAVY and
+        retained_food = (installed_pin in _V8_FOOD_NAVY + _V9_FOOD_NAVY and
                          {k for k, v in flags.items() if v} == {'world_settings', 'food_overhaul', 'navy_overhaul'})
         if flags['lan_multiplayer'] or not (installed_pin == _v7_solo_pin(flags) or retained_food):
             raise ValueError('This Navy copy needs its matching World Settings runtime.')

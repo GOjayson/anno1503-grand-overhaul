@@ -50,19 +50,39 @@ def apply_living_fields(files):
                          'living bounds')
 
 
-def apply_living_codec(files):
+def apply_living_codec(files, *, unified=False):
+    first = (b'ws9-63d0f32b7f62a85d88ca7f8c57e2819d0dd1d9da1d743078fc2c9527dfc59739' if unified else
+             b'ws9-fd75cd05497fdbee33b97a59faa170e0abb57f7fcac4154724e6b806f5391761')
     ident = sha256(b'Living World 1\0'+files[PRIVATE+'living_settings.inc'])
     for name in ('geo_placement.inc', 'island_choice.inc'):
         ident.update(files[PRIVATE+name])
     key = PRIVATE+'menu_presets_codec.inc'
     data = replace(files[key], b'static const char wsPresetHeader[]=',
                    b'#define WS_LIVING_ID "ws9-'+ident.hexdigest().encode()+b'"\n'
+                   b'#define WS_LIVING_FIRST "'+first+b'"\n'
+                   b'#define WS_V9_UNUSED offsetof(WSWorldSettings,living.reserved27)\n'
+                   b'static const char wsPresetV9First[]="ANNO1503_WORLD_PRESET 9\\nGENERATOR=" WS_LIVING_FIRST "\\n";\n'
                    b'static const char wsPresetHeader[]="ANNO1503_WORLD_PRESET 9\\nGENERATOR=" WS_LIVING_ID "\\n";\n'
                    b'static const char wsPresetV8Header[]=', 'v9 presets')
-    fields = ',\n'.join(' {"%s",offsetof(WSWorldSettings,living)+%du,0}' % (name, 4*i)
+    # One retired word is still present in binary snapshots and old v9 files.
+    # Only the original v9 decoders consume it. Never re-export it.
+    fields = ',\n'.join(' {"%s",offsetof(WSWorldSettings,living)+%du,0}' %
+                        ('rememberedTowns' if name == 'reserved27' else name, 4*i)
                         for i, name in enumerate(LIVING_FIELDS))
     end = b' {"shipBricks2",offsetof(WSWorldSettings,econ)+288u,0}'
     data = replace(data, end, end+b',\n'+fields.encode(), 'named living fields')
+    data = replace(data, b'uint32_t u;int32_t s;\n  memcpy(&u,',
+                   b'uint32_t u;int32_t s;\n  if(field->offset==WS_V9_UNUSED)continue;\n  memcpy(&u,',
+                   'omit retired preset field')
+    data = replace(data, b' if(n>=sizeof(wsPresetFirst)-1',
+                   b' int firstV9=n>=sizeof(wsPresetV9First)-1&&!memcmp(canonical,wsPresetV9First,sizeof(wsPresetV9First)-1);\n'
+                   b' if(firstV9){at=sizeof(wsPresetV9First)-1;}else if(n>=sizeof(wsPresetFirst)-1',
+                   'recognise first v9 presets')
+    data = replace(data, b'  if(at+key+2u>n', b'  if(field->offset==WS_V9_UNUSED&&!firstV9)continue;\n  if(at+key+2u>n',
+                   'read retired preset field only for early v9')
+    data = replace(data, b'  memcpy((unsigned char*)&result+field->offset,&raw,',
+                   b'  if(field->offset==WS_V9_UNUSED){if(raw>1)return 0;raw=0;}\n'
+                   b'  memcpy((unsigned char*)&result+field->offset,&raw,', 'discard retired preset field')
     files[key] = replace(data, b'  at=sizeof(wsPresetFirst)-1;',
                          b'  at=sizeof(wsPresetFirst)-1;fields=offsetof(WSWorldSettings,living)/4u-1;\n'
                          b' }else if(n>=sizeof(wsPresetV8Header)-1&&!memcmp(canonical,wsPresetV8Header,sizeof(wsPresetV8Header)-1)){\n'
@@ -71,7 +91,24 @@ def apply_living_codec(files):
     key = PRIVATE+'menu_journal.inc'
     data = replace(files[key], b'static const char wsCodeHeader[] = ',
                    b'static const char wsCodeHeader[] = "A1503-4." WS_LIVING_ID ".";\n'
+                   b'static const char wsCodeV9First[] = "A1503-4." WS_LIVING_FIRST ".";\n'
                    b'static const char wsCodeV8Header[] = ', 'v9 world codes')
+    data = replace(data, b'  memcpy(&v,(const unsigned char*)s+field->offset,',
+                   b'  if(field->offset==WS_V9_UNUSED)continue;\n  memcpy(&v,(const unsigned char*)s+field->offset,',
+                   'omit retired world code field')
+    data = replace(data, b' if(length>=sizeof wsCodeFirst-1',
+                   b' int firstV9=length>=sizeof wsCodeV9First-1&&!memcmp(text,wsCodeV9First,sizeof wsCodeV9First-1);\n'
+                   b' if(firstV9){at=sizeof wsCodeV9First-1;}else if(length>=sizeof wsCodeFirst-1',
+                   'recognise first v9 world codes')
+    data = replace(data, b' if(length<at+fields+9u',
+                   b' int skip=!firstV9&&fields==WS_CODE_FIELDS;\n if(length<at+fields-skip+9u',
+                   'account for retired code field')
+    data = replace(data, b'  uint32_t v=0;\n  for(unsigned shift=',
+                   b'  if(skip&&field->offset==WS_V9_UNUSED)continue;\n  uint32_t v=0;\n  for(unsigned shift=',
+                   'read retired code field only for early v9')
+    data = replace(data, b'  memcpy((unsigned char*)&s+field->offset,&v,',
+                   b'  if(field->offset==WS_V9_UNUSED){if(v>1)return 0;v=0;}\n'
+                   b'  memcpy((unsigned char*)&s+field->offset,&v,', 'discard retired code field')
     files[key] = replace(data, b'  at=sizeof wsCodeFirst-1;',
                          b'  at=sizeof wsCodeFirst-1;fields=offsetof(WSWorldSettings,living)/4u-1;\n'
                          b' }else if(length>=sizeof wsCodeV8Header-1&&!memcmp(text,wsCodeV8Header,sizeof wsCodeV8Header-1)){\n'
@@ -130,6 +167,6 @@ def apply_update4(files, *, food=False, navy=False, unified=False):
     apply_living_fields(files)
     apply_living_memory(files, unified)
     apply_placement4(files)
-    apply_living_codec(files)
+    apply_living_codec(files, unified=unified)
     for stage in (apply_menu4, apply_factions4, apply_disasters4, apply_explore4):
         stage(files, food=food, navy=navy, unified=unified)

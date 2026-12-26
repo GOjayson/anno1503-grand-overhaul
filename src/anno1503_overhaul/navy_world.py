@@ -28,7 +28,7 @@ DEFAULT = navy.DEFAULT.with_name('Navy + World Settings ' + navy.VERSION)
 RUNTIME = 'native/AnnoWorldSettings.dll'
 PLAN = base.ENGINE_PLAN
 SPEC = 'world_patch.json'
-RUNTIME_SHA256 = '164507214f0ec224e5f870620ada34f805bcadf4c0cf0e95b2fee603dc983069'
+RUNTIME_SHA256 = 'e8be7b4d4e43df5ad83e0a7db32ef2c43ab0a7e536e5a6a3eb5ccc2be081a5e9'
 PINS = 'developer/source/engine_resume/ai_loader/visibility_native_pins.h'
 OBSERVER = source_directory() / 'native/navy_world/observer.inc'
 
@@ -37,27 +37,27 @@ OBSERVER = source_directory() / 'native/navy_world/observer.inc'
 _MANAGED_RUNTIME = {
     (False, False, False): (
         RUNTIME_SHA256,
-        '85df72c72cd09d7f923d25e713669fc4ae43f2c131b8603bacff605fbb77f5bc',
+        'f6b293a65510d9d55228acdc6e0305098766e86e9a9ee3eb46265f81b4c23227',
     ),
     (False, True, False): (
-        '8978bce938605ca610f66bb8b827925c5c3676855e9f2fe70d458dd25c1599ac',
-        '53a6e98ea01f902fbab77b79b971a29fadd45afc9e8432e0b660f5f8bdb44491',
+        '3317e175804c0a006f4b67c1e63d27fabe373afbf7e5c9eada61be7f8245b78e',
+        'ab955f6d258d0da99e56f923ae9e149950a973485ff7243adf865a8c8673a9f4',
     ),
     (False, True, True): (
-        '356dbb6b351d5a4d33398a6d3c8bda999a4de703be19c824c767d08e8a1c1b48',
-        '4de88062789a36f1e33ef3f1974efecd37b797caa401b69139c9f5d7bcd1bc76',
+        '5f8a447a98e6c481c6f1cb04e80b3f1d419dfbe24dffe6362d8f08002b083e21',
+        '7b5ab809d61b1697ed19042f2b4c4c336e734cd3ae2ac71cedb5852323500c6c',
     ),
     (True, False, False): (
-        '1a929d0bb5a9e5c28cef2b5fe1aca9b33d17b2d2e79e244b516558d04f242169',
-        'f1b6f3ba4abf63fadfc913315c39359d137b3b240d526660eece3e7634d43c88',
+        '2a0fbba569fc3b934a8628428503e55b5027941457c49616403017bff522568b',
+        '6e8a00447f06fc395dab1d1a70fa440e1fe11bd0cd045d578a4f7fd7c0c9dac0',
     ),
     (True, True, False): (
-        'd4df3e8aa4fc17b4bc3cc5feb529c4e5537080c33d6268b6156096dc02a6b1f8',
-        '45e43322ca620a7a1f243b0e476853c8b84d5ede4fd252e18139937e9bcf891d',
+        'e73cd181268e4c2e29b4354778f7d7e5164d5eb592a06dd37c417b5ec156160a',
+        'f7bd67292d88d59bc4f762012d705f416b6cf98b7102b701d5fc8884b45d812d',
     ),
     (True, True, True): (
-        '7ada63061e90612a89ed55733042f86845a2822af97ff551b6899bcee4d77b0a',
-        '51c2ae031c1cddcb76172dcd23fe475a60486d5841cd35e2cb59b2aaad17b89b',
+        'bd4e9d2feaefe6a93e4055d39f5ae6dee5676adcefdca0d2aa0d835c380ea125',
+        '65a2725a860594e3104dd3deadca449a25ae8665eeaf333e8a10a52922d8e53a',
     ),
 }
 

@@ -88,7 +88,7 @@ def _chart(files, unified):
     data = replace(files[key], b'static WSChartCore wsChartActive,wsChartStaged,wsChartFresh;',
                    b'''static WSChartCore wsChartActive,wsChartStaged,wsChartFresh;
 static volatile LONG wsExploreEpoch;
-#include "explore4_chart.inc"''', 'start chart and remembered landmarks')
+#include "explore4_chart.inc"''', 'starting chart')
     data = replace(data, b'wsChartFresh=fresh;', b'''wsChartFresh=fresh;wsChartFresh.newVoyage=1;
  if(wsAssignedStartCount&&wsAssignedStartIsland[0]>=0)wsChartFresh.startAnchor=(uint32_t)wsAssignedStartIsland[0]+1u;''',
                    'only seed a fresh single-player game')
@@ -100,17 +100,12 @@ static volatile LONG wsExploreEpoch;
                    'chart before minimap history')
     data = replace(data, b' WSChartObservation o={0};o.context=c;',
                    b' wsExploreSeed(c);\n WSChartObservation o={0};o.context=c;', 'chart before scene history')
-    data = replace(data, b'for(uint32_t n=0;n<c->visionCount;n++){\n  const WSVisibilityVisionSource*s=c->vision+n;float dx=',
-                   b'for(uint32_t n=0;n<c->visionCount-c->chartOnly;n++){\n  const WSVisibilityVisionSource*s=c->vision+n;float dx=',
-                   'do not share live minimap activity in chart mode')
-    data = replace(data, b' if(picking||mode==4u||mode==5u)return 1;',
-                   b' if(picking||mode==4u||mode==5u)return 1;\n wsExploreResetPins();', 'reset remembered pins')
-    files[key] = replace(data, b'  uint32_t anchor=figure.z*c->view.width+figure.x,group=0;',
-                         b'''  if(x==figure.x&&z==figure.z)wsExplorePin(x,z);
-  uint32_t anchor=figure.z*c->view.width+figure.x,group=0;''', 'only remembered anchors')
+    files[key] = replace(data, b'for(uint32_t n=0;n<c->visionCount;n++){\n  const WSVisibilityVisionSource*s=c->vision+n;float dx=',
+                         b'for(uint32_t n=0;n<c->visionCount-c->chartOnly;n++){\n  const WSVisibilityVisionSource*s=c->vision+n;float dx=',
+                         'do not share live minimap activity in chart mode')
     key = PRIVATE + 'atlas_discovery.inc'
     data = replace(files[key], b' wsAtlasRepeatValid=0;wsAtlasLiveMatches=0;\n memset(wsAtlasLiveTiles,',
-                   b' InterlockedIncrement(&wsExploreEpoch);wsExplorePins.count=0;\n'
+                   b' InterlockedIncrement(&wsExploreEpoch);\n'
                    b' wsAtlasRepeatValid=0;wsAtlasLiveMatches=0;\n memset(wsAtlasLiveTiles,', 'invalidate stale chart logs')
     if unified:
         data = replace(data, b'static uint32_t wsAtlasPreviousCount;',
@@ -164,8 +159,5 @@ def apply_explore4(files, *, food=False, navy=False, unified=False):
 #include "explore4_log.inc"''', 'local chart display')
     data = replace(data, b' if(status==2){\n  wsSoilStatus(', b' wsExplorePoll(&surface.view);\n if(status==2){\n  wsSoilStatus(',
                    'chart log hotkey')
-    data = replace(data, b'const uint32_t black=0xff000000u;int32_t cellsX=',
-                   b'const uint32_t black=wsExploreCover();int32_t cellsX=', 'opaque uncharted colour')
-    files[key] = replace(data, b' wsSoilStatus(&surface.view,liveFrameContext);\n if(wsSoilHeld())',
-                         b' wsExploreDrawPins(&surface);\n wsSoilStatus(&surface.view,liveFrameContext);\n if(wsSoilHeld())',
-                         'last-seen building indicators')
+    files[key] = replace(data, b'const uint32_t black=0xff000000u;int32_t cellsX=',
+                         b'const uint32_t black=wsExploreCover();int32_t cellsX=', 'opaque uncharted colour')

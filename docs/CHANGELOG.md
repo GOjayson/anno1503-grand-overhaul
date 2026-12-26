@@ -9,6 +9,7 @@
 - [Living World](WORLD_SETTINGS_EDITOR.md#living-world) adds pirate patrols, appearance and fleet rules, Venetian fleet and trade adjustments, port placement preferences and additional native towns.
 - Tune disaster timing and active incidents. Optionally receive warnings and vary outbreak risk by climate.
 - Choose initial charts, sight ranges and fog colours. Open the in-game chart log with **Ctrl + Shift + L** to see progress and name discovered islands.
+- Remembered buildings now use the grey fog alone. Removed the gold diamonds and their setting. Earlier Update 4 saves, presets and world codes remain readable.
 - Configure scenario seats, group exploration and map approval in the multiplayer host editor. Multiplayer builds have compile coverage only.
 - Update 4 reads previous world codes and presets. New single-player saves can carry Living World rules, disaster timers, pirate equipment and local island names.
 

@@ -23,6 +23,7 @@ static int wsLivingCheck(const unsigned char*p,const unsigned char*guid){
 }
 static void wsLivingRestore(WSDisasterContext*c,const unsigned char*p){
  memcpy(&c->living,p+24,sizeof c->living);
+ c->living.reserved27=0;
  memcpy(c->state,p+24+sizeof c->living,sizeof c->state);
 }
 #ifdef WS_UNIFIED_WORLD

@@ -50,16 +50,3 @@ static void wsExploreSeed(const WSVisibilityDrawContext*c){
  wsVisibilityUnionRect(wsAtlasMapDirty,0,0,(int32_t)core->width,(int32_t)core->height);
  wsChartCoreChanged(core);wsVisibilityRenderMemo.valid=0;
 }
-
-/* Ghost capture has already rejected unseen or currently visible structures.
- * Collect only remembered anchors for this draw, never live building status. */
-static struct {unsigned count;uint16_t x[1024],z[1024];int enabled;} wsExplorePins;
-static void wsExploreResetPins(void){
- const WSLiving*o=WorldSettingsLiving();
- wsExplorePins.count=0;wsExplorePins.enabled=o&&o->rememberedTowns;
-}
-static void wsExplorePin(unsigned x,unsigned z){
- if(!wsExplorePins.enabled||wsExplorePins.count>=1024)return;
- unsigned n=wsExplorePins.count++;
- wsExplorePins.x[n]=(uint16_t)x;wsExplorePins.z[n]=(uint16_t)z;
-}

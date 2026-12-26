@@ -51,7 +51,8 @@ LIVING_LIMITS = {
     'disasterLimit': 5, 'disasterRegion': 1, 'disasterWarning': 1,
     'fireImpact': 2, 'plagueImpact': 2,
     'shipSight': 128, 'militarySight': 128, 'buildingSight': 128,
-    'startCharts': 2, 'chartPercent': 90, 'fogPalette': 2, 'rememberedTowns': 1,
+    'startCharts': 2, 'chartPercent': 90, 'fogPalette': 2,
+    'reserved27': 1,  # Prior v9 snapshots can have 1 here. Keep later binary offsets stable.
     'sharedCharts': 1, 'sharedSight': 1,
     'groupStarts': 1, 'protectedStart': 128, 'reviewMap': 1,
     **{f'{name}{i}': limit for name, limit in

@@ -24,12 +24,13 @@ class NavySoloCompatibility(unittest.TestCase):
         '313ee56110d82a0ade8f17fb7d9c9135232ea0eb1b0a7f5fa17edbfe583fc857',
         'a1f3df28c5ddad6263456bcfe11c7c8400cdf68f4a6feca6ff312ed6c42cbeb5',
     )
+    first_v9 = '8978bce938605ca610f66bb8b827925c5c3676855e9f2fe70d458dd25c1599ac'
 
     @patch.object(navy_install, '_runtime_pin', return_value='a' * 64)
     def test_retained_food_runtime_requires_its_exact_original_profile(self, _pin):
         current = navy_install._world_files(self.flags)
         self.assertEqual(current[WORLD_RUNTIME], 'a' * 64)
-        for previous in self.retained:
+        for previous in (*self.retained, self.first_v9):
             self.assertEqual(navy_install._world_files(self.flags, installed_pin=previous),
                              {**current, WORLD_RUNTIME: previous})
             for key in ('food_overhaul', 'bug_fixes', 'culture_buildings', 'world_settings', 'navy_overhaul'):
@@ -47,6 +48,7 @@ class NavySoloCompatibility(unittest.TestCase):
 
         for digest, expected in ((navy_install._V7_SOLO[True, False][0], layout.GEO_SNAPSHOT_SIZE),
                                  *((pin, layout.ECON_SNAPSHOT_SIZE) for pin in self.retained),
+                                 (self.first_v9, layout.LIVING_SNAPSHOT_SIZE),
                                  ('a' * 64, layout.LIVING_SNAPSHOT_SIZE)):
             with (
                 self.subTest(digest=digest),

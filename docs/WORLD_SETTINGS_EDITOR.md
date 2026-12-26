@@ -19,7 +19,7 @@ Open **Advanced mode** in a custom game. The defaults keep the previous schedule
 | [Players → Pirates and trade](U4_FACTIONS.md) | Choose pirate appearance, patrol size, reinforcements, aggression, range and targets. Set Venetian fleet size and trade prices. |
 | Players → Pirates and trade | Prefer central, remote or trade-lane ports. Choose one or two towns per selected culture and favour small or large settlements. |
 | [Disasters → Timing and warnings](U4_DISASTERS.md) | Set a grace period, recovery time, frequency progression, active disaster limit, regional risk, advance warnings and fire or plague outbreak severity. |
-| [Explore → Charts and sight](U4_EXPLORATION.md) | Adjust three sight ranges, the initial chart, the colour of unexplored terrain and last-seen markers. **Ctrl + Shift + L** opens the chart log during play. |
+| [Explore → Charts and sight](U4_EXPLORATION.md) | Adjust three sight ranges, the initial chart and the colour of unexplored terrain. **Ctrl + Shift + L** opens the chart log during play. |
 | [Players → Match rules](U4_MATCH.md) | In the multiplayer host editor, choose starting positions, gold, fleet presets and groups for scenario seats. Request map approval and reserve clearance from pirates. |
 
 Settlement size ranks intact templates by the number of placed structures, including roads. It does not resize buildings or draw a new town. Island size limits, locked positions, quotas and navigable water take priority over a preferred location. A second town requires another eligible island per culture, so increase the island count if the map cannot fit them. Pirates and Venetians still have one settlement each.

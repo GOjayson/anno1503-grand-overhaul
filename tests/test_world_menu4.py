@@ -28,6 +28,7 @@ CHECKS = r"""
   PICK(LIVING_ID(merchantPrices),2);PICK(LIVING_ID(pirateRegion),3);
   CLICK(811);CHECK(d.page==1);
   CLICK(ID_TAB_WORLD+5);CLICK(802);CHECK(d.page==17&&fits(&d));
+  CHECK(!GetDlgItem(w,LIVING_ID(reserved27)));
   CHECK(!GetDlgItem(w,LIVING_ID(seatGold0))&&!GetDlgItem(w,LIVING_ID(sharedCharts)));
   CHECK(ENABLED(LIVING_ID(startCharts))==k);
   EDIT(LIVING_ID(shipSight),"7");CHECK(!collect(&d));
@@ -49,6 +50,28 @@ CHECKS = r"""
   CHECK(!memcmp(&read.living,&d.settings.living,sizeof read.living));
   CHECK(wsCodeEncode(&d.settings,code)&&wsCodeDecode(code,strlen(code),&read));
   CHECK(!memcmp(&read.living,&d.settings.living,sizeof read.living));
+  CHECK(!strstr(preset,"rememberedTowns=")&&!strstr(preset,"reserved27="));
+  /* Reproduce the first v9 layout with an enabled, now retired flag. */
+  char*next=strstr(preset,"sharedCharts=");CHECK(next!=NULL);
+  const char retired[]="rememberedTowns=1\n";
+  memmove(next+sizeof(retired)-1,next,strlen(next)+1);
+  memcpy(next,retired,sizeof(retired)-1);
+  CHECK(!wsPresetDecode(preset,(uint32_t)strlen(preset),&read));
+  memcpy(preset,wsPresetV9First,sizeof wsPresetV9First-1);
+  CHECK(wsPresetDecode(preset,(uint32_t)strlen(preset),&read));
+  CHECK(!memcmp(&read.living,&d.settings.living,sizeof read.living));
+  next[sizeof(retired)-3]='2';
+  CHECK(!wsPresetDecode(preset,(uint32_t)strlen(preset),&read));
+  size_t insert=sizeof wsCodeHeader-1;
+  for(size_t j=0;j<WS_V9_UNUSED/4-1;j++){
+   while(strchr(wsCodeDigits,code[insert++])-wsCodeDigits>=32){}
+  }
+  memcpy(code,wsCodeV9First,sizeof wsCodeV9First-1);
+  memmove(code+insert+1,code+insert,strlen(code+insert)+1);
+  code[insert]=wsCodeDigits[2]; /* signed 1 */
+  size_t crc=strlen(code)-9;
+  CHECK(snprintf(code+crc,10,".%08X",wsCodeChecksum(code,crc))==9);
+  CHECK(wsCodeDecode(code,strlen(code),&read)&&!memcmp(&read.living,&d.settings.living,sizeof read.living));
   char*end=strstr(preset,"pirateArrival=");CHECK(end!=NULL);
   memcpy(preset,wsPresetV8Header,sizeof wsPresetV8Header-1);strcpy(end,"END\n");
   CHECK(wsPresetDecode(preset,(uint32_t)strlen(preset),&read));
@@ -65,6 +88,7 @@ class LivingEditor(unittest.TestCase):
     def test_bounds_and_staging(self):
         for food, navy in ((False, True),(True, False)):
             files = inputs(food, navy)
+            self.assertNotIn(b'Last known towns', files[PRIVATE+'living_menu.inc'])
             self.assertIn(b'WS_LIVING_ID', files[PRIVATE+'menu_presets_codec.inc'])
             self.assertIn(b'A1503-4.', files[PRIVATE+'menu_journal.inc'])
         defaults = dict.fromkeys(layout.LIVING_FIELDS, 0)
