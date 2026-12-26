@@ -19,6 +19,12 @@ def apply_atlas_discovery(files: dict[str, bytes]) -> None:
         b'!wsVisibilityChartPoint(v,(float)qx+4.0f,(float)qy+4.0f)',
         b'!wsChartCoreCell(wsVisibilityChartReadSnapshot(v),(int32_t)(qx>>3),(int32_t)(qy>>3))',
         'coarse submission for partially charted quadrants')
+    # Native drawing has already populated the bitmap. If masking fails,
+    # cover it until the next successful draw, after rechecking ownership.
+    runtime = replace(runtime, b' if(!wsVisibilityMaskMapView(&after,context)){',
+        b' if(!wsVisibilityMaskMapView(&after,context)){\n'
+        b'  if(v.map==0&&wsVisibilityMapRead(map,&v,&after))wsVisibilityClearMap(&after);',
+        'keep unknown terrain covered on a rejected minimap frame')
     chart = replace(chart, b'&&wsChartCorePoint(r->core,x,z);',
         b'&&(v->map==0?wsAtlasTilePoint(r->core,x,z):wsChartCorePoint(r->core,x,z));',
         'individual chart tiles for actors, symbols and minimap')

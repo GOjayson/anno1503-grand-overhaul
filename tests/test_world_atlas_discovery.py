@@ -74,6 +74,19 @@ __declspec(dllexport) int rejected_scene_case(void){
  if(!chartFixtureObserve(200)||fog_state(&v,128,128)!=3||fog_state(&v,24,24)!=1)return 4;
  return 0;
 }
+__declspec(dllexport) int invalid_minimap_case(void){
+ prepare(wsVisibilityEncode(0,0),1);
+ int32_t rect[4]={0,0,256,256};
+ /* The native renderer produces an out-of-range palette value. Even
+  * during a failed frame, no raw terrain can remain in the bitmap. */
+ spyMapOwnerColor=10;
+ if(WorldSettingsVisibilityCreateMap(mapBytes,3,rect)||spyFailure||!spyCalls)return 1;
+ for(unsigned i=0;i<64*64;i++)if(pixelBytes[i]!=0x90)return 2;
+ spyMapOwnerColor=8;
+ if(WorldSettingsVisibilityCreateMap(mapBytes,3,rect)!=0x1236||spyFailure||
+    pixelBytes[0]!=0x90||pixelBytes[32*64+32]!=0x8b)return 3;
+ return 0;
+}
 __declspec(dllexport) int fine_minimap_case(int reveal){
  WSVisibilityWorld v;WSVisibilityDrawContext c;
  prepare(wsVisibilityEncode(0,reveal),1);
@@ -211,6 +224,9 @@ class DiscoveryNative(unittest.TestCase):
 
     def test_rejected_frame_preserves_discovery_and_current_sight(self):
         self.assertEqual(self.lib.rejected_scene_case(), 0)
+
+    def test_invalid_minimap_frame_covers_raw_terrain_and_recovers(self):
+        self.assertEqual(self.lib.invalid_minimap_case(), 0)
 
     def test_wildlife_and_markers_with_the_precise_chart(self):
         self.assertEqual(self.lib.marker_case(), 0)

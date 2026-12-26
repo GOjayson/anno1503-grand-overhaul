@@ -25,7 +25,7 @@ static unsigned char wsAtlasFogCell(const WSVisibilityWorld*v,uint32_t side,uint
  return WS_ATLAS_VISIBLE;
 }
 
-/* Keep about 55% of the original colour (141/256) at the same brightness.
+/* Keep about 70% of the original colour (179/256) at the same brightness.
  * The outer channels use independent 16-bit lanes. Even after rounding the
  * maximum numerator is 256 * 255 + 128. Red and blue are interchangeable. */
 static void wsAtlasFogRun(unsigned char*row,uint32_t run){
@@ -33,9 +33,9 @@ static void wsAtlasFogRun(unsigned char*row,uint32_t run){
   uint32_t pixel;
   memcpy(&pixel,row+(size_t)i*4u,4);
   uint32_t luma=((pixel&255u)+2u*((pixel>>8)&255u)+((pixel>>16)&255u)+2u)>>2;
-  uint32_t bias=115u*luma+128u;
-  uint32_t rb=(((pixel&0x00ff00ffu)*141u+bias*0x00010001u)>>8)&0x00ff00ffu;
-  uint32_t g=(((pixel>>8)&255u)*141u+bias)>>8;
+  uint32_t bias=77u*luma+128u;
+  uint32_t rb=(((pixel&0x00ff00ffu)*179u+bias*0x00010001u)>>8)&0x00ff00ffu;
+  uint32_t g=(((pixel>>8)&255u)*179u+bias)>>8;
   uint32_t result=(pixel&0xff000000u)|rb|(g<<8);
   memcpy(row+(size_t)i*4u,&result,4);
  }

@@ -45,7 +45,7 @@ A covered chart hides resource matches, starting markers, island details and gen
 
 With **Unexplored**, land and sea start dark. Your ships, scouts and settlements uncover each tile when its centre comes into sight. The edge follows your sight radius even when only part of an island is visible. Navy captain bonuses extend sight when installed.
 
-With **Strict line of sight**, visited areas turn grey on the main map when your observers leave, retaining about 55% of their original colour at normal brightness. Buildings retain their last seen appearance and moving enemies disappear. Sail back or move a scout into range to restore full colour and current information.
+With **Strict line of sight**, visited areas turn grey on the main map when your observers leave, retaining about 70% of their original colour at normal brightness. Buildings retain their last seen appearance and moving enemies disappear. Sail back or move a scout into range to restore full colour and current information.
 
 **Strict line of sight** hides wild animals, birds, whales and dolphins beyond your observers' range in all three map modes. Animals continue to move while hidden. Known resource markers remain on the chart.
 

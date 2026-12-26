@@ -1,5 +1,41 @@
 # Map visibility and terra incognita validation
 
+## Single-player tile discovery on the Atlas branch
+
+The [editor guide](WORLD_SETTINGS_EDITOR.md#explore-in-two-layers) explains how
+to keep a save for an older build. The engine can still submit 8×8 terrain
+blocks. The viewport and minimap use individual tile centres to decide what
+is known. Strict sight keeps a second, temporary map of what is visible now.
+The save contains permanent discovery and remembered buildings. On reload,
+the next complete observation restores current sight.
+
+The [scene tests](../tests/test_world_atlas_discovery.py) move a ship one
+tile, compare every tile in a 256×256 world with an independent sight
+calculation and verify all 4,096 minimap samples after a half-tile move.
+They also check the last tile of a Huge map, recovery after rejected frames,
+wildlife, building memory and reloads. The [viewport tests](../tests/test_world_atlas_view.py)
+cover rotations, zoom and clipping. The [colour tests](../tests/test_world_atlas_fog.py)
+compare all RGB values with a 70% colour blend at unchanged brightness.
+
+The [chart tests](../tests/test_world_atlas_tiles.py) cover all world sizes
+and loading both old and new charts. A tagged `TIL1` bitmap is included only
+when the 8×8 history cannot represent the explored area exactly. In a separate
+read-only check, 114 existing chart payloads decoded and re-encoded byte for
+byte. A simulated load of a new chart, an old chart and the new chart again
+preserved their different boundaries and cleared live sight on each load.
+
+In a single-player World Settings game, the first tile build with 55% colour
+loaded an older 1024×1024 save with 680 known blocks. The player confirmed
+that sailing into new water revealed individual tiles. The resulting save
+kept all 43,520 previously charted tiles, added 14,821 tiles and contained 49
+partially explored blocks. This run did not exercise the optional game mods,
+multiplayer or long-session performance.
+
+For the 70% revision, 262 automated checks passed across the single-player
+visibility, editor and world history suites. All 12 single-player World
+Settings combinations compiled and matched their reviewed runtime hashes.
+A fresh World Settings-only installation activated all 173 engine edits.
+
 ## Mineral discovery in Terra Incognita
 
 The v0.13.0-beta.1 [Setup candidate](NAVY_OVERHAUL.md#navy-in-setup) uses the
