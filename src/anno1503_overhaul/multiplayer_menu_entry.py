@@ -20,6 +20,7 @@ from .multiplayer_menu_world import (
 )
 from .world_options_snapshot import (
     ECON_FIELDS, ECON_SNAPSHOT_SIZE, GEO_FIELDS, GEO_SNAPSHOT_SIZE, ROWS_OFFSET, SNAPSHOT_SIZE, decode,
+    LIVING_FIELDS, LIVING_SNAPSHOT_SIZE,
 )
 from .world_settings_multiplayer_scene import multiplayer_disaster_guid
 from .world_settings_multiplayer_faction_activity import MULTIPLAYER_FREQUENCY_AI_SHA256
@@ -42,7 +43,8 @@ _PREVIEW_FORMATS = {
     size: (tag, Struct(f"<{ROWS_OFFSET}s{len(GEO_FIELDS)}i{tail}" + "11I" * 128),
            Struct(f"<{ROWS_OFFSET}s{len(GEO_FIELDS)}h{tail}" + "6H3I2H" * 128))
     for size, tag, tail in ((GEO_SNAPSHOT_SIZE, b"WSGEO2\0\0", ""),
-                            (ECON_SNAPSHOT_SIZE, b"WSECO3\0\0", f"{len(ECON_FIELDS)}i"))
+                            (ECON_SNAPSHOT_SIZE, b"WSECO3\0\0", f"{len(ECON_FIELDS)}i"),
+                            (LIVING_SNAPSHOT_SIZE, b"WSLIV4\0\0", f"{len(ECON_FIELDS)+len(LIVING_FIELDS)}i"))
 }
 _DISASTER_SETTINGS = Struct("<4I16s")
 _STOCK_DISPLAY = "3cfc150fde93b572dd06ff375454792b844f1d7aab62a65c034230df64356eb2"
@@ -334,6 +336,19 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
     generated = None
     pair_options = {}
     if use_world:
+        from .world_match_review import review_map
+
+        def consent(selected):
+            if len(selected) != LIVING_SNAPSHOT_SIZE:
+                return
+            if not disasters or not visibility:
+                raise ValueError("The chosen rules require the matching World Settings adapter.")
+            if co_op and any(decode(selected)["settings"][k] for k in ("sharedCharts", "sharedSight", "groupStarts")):
+                raise ValueError("A shared flag has one chart. Turn off separate group rules for co-op.")
+            verify()
+            review_map(dialog, selected, count)
+            verify()
+
         verified_game()
         verify_frequency_runtime()
         world_options = dict(allow_unexplored=visibility, resolve_starts=start_resolver(game, world_pin, allow_huge=huge))
@@ -363,19 +378,21 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
             world_options["human_slots"] = 8
         if hosting:
             generated = make_world(game, _full_preview(snapshot), **world_options)
+            consent(generated.offer["payload"])
             pair_options["addon_offer"] = generated.offer
         else:
             def prepare(received):
                 nonlocal generated
                 verify()
                 generated = receive_world(game, received, **world_options)
+                consent(generated.offer["payload"])
                 verify()
                 return generated.offer["artifact_sha256"]
 
             pair_options.update(addon_id=FEATURE, prepare_addon=prepare)
     verify()
     player = set_player_name(name) if name else load_player() or set_player_name("LAN Player")
-    timeout = 180 if count > 2 else 75 if hosting else 20
+    timeout = 180 if count > 2 else 60 if use_world else 75 if hosting else 20
     paired = pair_menu_request(request, player, verify_request=verify, game_fingerprint=fingerprint,
                                timeout=timeout, **pair_options)
     plan = paired.native_plan(verify_request=verify, game_fingerprint=fingerprint)
@@ -384,7 +401,9 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
             raise LanRoomError("The agreed World Settings map is missing.")
         return _REPLY.pack(0, 0, plan, 0, b"", 0, 0, b"", b"", b"")
     disaster_policy = b""
+    agreed_rules = b""
     if disasters:
+        from .world_match4 import match_record
         selected = generated.offer["payload"]
         settings = decode(selected)["settings"]
         peaceful_ai = bool(settings["aiCount"] and settings["aiDifficulty"] == 0)
@@ -392,8 +411,9 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
             settings["disasters"], settings["disasterMask"], settings["disasterFrequency"],
             settings["disasterSeverity"], multiplayer_disaster_guid(selected, peaceful_ai=peaceful_ai),
         )
+        agreed_rules = match_record(selected, disaster_policy[16:])
     return _REPLY.pack(0, 0, plan, generated.scene_size, generated.digest,
-                       generated.map_visibility, generated.enemy_visibility, b"", b"", disaster_policy)
+                       generated.map_visibility, generated.enemy_visibility, b"", agreed_rules, disaster_policy)
 
 
 def _respond(game: Path, handle) -> None:

@@ -12,6 +12,7 @@ class NavySoloCompatibility(unittest.TestCase):
     flags = dict(lan_multiplayer=False, food_overhaul=True, bug_fixes=False,
                  culture_buildings=False, navy_overhaul=True, world_settings=True)
     retained = (
+        '48f60d24b38cb533ae5d858eacb5f9305f671f3c30a63adbccad75c1ae0fd493',
         '313ee56110d82a0ade8f17fb7d9c9135232ea0eb1b0a7f5fa17edbfe583fc857',
         'a1f3df28c5ddad6263456bcfe11c7c8400cdf68f4a6feca6ff312ed6c42cbeb5',
     )
@@ -33,12 +34,12 @@ class NavySoloCompatibility(unittest.TestCase):
     def test_retained_reader_size_follows_the_runtime_generation(self, _pin):
         def fake_transaction(*, geography):
             self.assertTrue(geography)
-            return dict(SNAPSHOT_SIZE=layout.ECON_SNAPSHOT_SIZE, REQUIRED_NATIVE=set(),
+            return dict(SNAPSHOT_SIZE=layout.LIVING_SNAPSHOT_SIZE, REQUIRED_NATIVE=set(),
                         exported_rvas=lambda: None)
 
         for digest, expected in ((navy_install._V7_SOLO[True, False][0], layout.GEO_SNAPSHOT_SIZE),
                                  *((pin, layout.ECON_SNAPSHOT_SIZE) for pin in self.retained),
-                                 ('a' * 64, layout.ECON_SNAPSHOT_SIZE)):
+                                 ('a' * 64, layout.LIVING_SNAPSHOT_SIZE)):
             with (
                 self.subTest(digest=digest),
                 patch.object(navy_install, 'safe_child', side_effect=lambda root, name, **_: root / name),

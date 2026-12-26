@@ -10,7 +10,7 @@ from .filesystem import checked_path, file_sha, safe_child
 from .vanilla import VANILLA_ARCHIVE_HASHES
 from .world_island_catalogue import _chunks, catalogue_rows, coastal_shape
 from .world_island_rotation import definition_dimensions
-from .world_options_snapshot import ECON_SNAPSHOT_SIZE, GEO_SNAPSHOT_SIZE, decode
+from .world_options_snapshot import ECON_SNAPSHOT_SIZE, GEO_SNAPSHOT_SIZE, LIVING_SNAPSHOT_SIZE, decode
 from .world_settings_multiplayer_ai import NEW_WORLD_LAYOUT, computer_player_records, read_donor
 from .world_settings_multiplayer_catalogue import GENERATED_SCENARIO_ALIAS
 from .world_settings_multiplayer_cultures import culture_players, donor_names, linked_culture_island
@@ -143,7 +143,7 @@ def _resolved_starts(plan: dict, snapshot: bytes,
         # Replay new editor choices on both machines even when the ships
         # stay put. Native generation verifies the pinned rotations, terrain
         # constraints and shipping lanes that a bounds check cannot certify.
-        if len(snapshot) in (GEO_SNAPSHOT_SIZE, ECON_SNAPSHOT_SIZE) and resolve is not None:
+        if len(snapshot) in (GEO_SNAPSHOT_SIZE, ECON_SNAPSHOT_SIZE, LIVING_SNAPSHOT_SIZE) and resolve is not None:
             rebuilt, starts = resolve(settings)
             if rebuilt != snapshot or tuple((x, y) for x, y, _ in starts) != stock[:-1]:
                 raise ValueError("The rebuilt geography or starting fleets differ from the chosen preview.")
@@ -405,25 +405,32 @@ def export_multiplayer_scene(
     if human_slots == 8 and (settings["aiCount"] or _uses_resolved_starts(settings) or
                              settings["mapVisibility"] != 1 or settings["enemyVisibility"] != 0):
         raise ValueError("Eight human slots require standard visibility and no computer players or custom starts.")
+    from .world_match4 import assign_starts, seat_rules, verify_match
+    verify_match(plan, human_slots)
     starts = _resolved_starts(plan, snapshot, resolve_starts)
     ware_types = [payload for tag, payload in base if tag == b"WARETYPE"]
     if len(ware_types) != 1:
         raise ValueError("The licensed multiplayer object definitions are missing or duplicated.")
     world_size = settings["worldSize"]
-    tiles = {seat: (x, y) for seat, (x, y, _) in zip(_HUMAN_SHIP_TILES, starts, strict=True)}
-    tiles[5] = WORLD_SHIP_TILES[world_size][-1]
+    entries = catalogue_rows(catalogue)
+    tiles = {5: WORLD_SHIP_TILES[world_size][-1]}
+    seats = tuple(_HUMAN_SHIP_TILES)
     supported_humans = _HUMAN_SEATS
     if human_slots == 8:
         additional_starts = extra_human_starts(plan, starts, tiles[5], SHIP_RESERVE)
-        base = eight_human_records(base, additional_starts)
         supported_humans = _HUMAN_SEATS.union(EXTRA_HUMAN_SEATS)
         starts = (*starts, *additional_starts)
+        seats += EXTRA_HUMAN_SEATS
+    starts = assign_starts(plan, starts, (r for r in plan["islands"]
+                                         if faction_for_template(entries[r["templateIndex"]]) == 1))
+    tiles.update({seat: (x, y) for seat, (x, y, _) in zip(seats, starts, strict=True)})
+    if human_slots == 8:
+        base = eight_human_records(base, starts[4:])
     if allow_factions:
         base = faction_players(base, settings["factions"], pirate_frequency=settings["pirateFrequency"],
                                merchant_frequency=settings["merchantFrequency"])
     if allow_cultures:
         base = culture_players(base, plan["islands"], settings["cultures"], read_culture_names)
-    entries = catalogue_rows(catalogue)
     cpu_profiles, cpu_heads, cpu_spawns, cpu_starts = None, (), (), ()
     if settings["aiCount"]:
         if read_ai_donor is None:
@@ -485,7 +492,8 @@ def export_multiplayer_scene(
                 if version or seat not in supported_humans or seat in human_seats or gold != 30_000:
                     raise ValueError("The New Earth human seat records differ.")
                 human_seats.add(seat)
-                money = settings.get("customMoney", 0) or settings["startingMoney"]
+                money = (settings.get(f"seatGold{seats.index(seat)}") or
+                         settings.get("customMoney", 0) or settings["startingMoney"])
                 payload = payload[:20] + pack("<I", money) + payload[24:]
         if tag == b"SPIELER" and payload[_SHIP_OFFSET:_SHIP_OFFSET + 6] == b"SCHIFF":
             version, seat = unpack_from("<II", payload)
@@ -495,7 +503,7 @@ def export_multiplayer_scene(
                 human_ships.add(seat)
                 if seat in _HUMAN_SEATS:
                     payload = _move_starting_ship(payload, seat, tiles)
-                payload, escort_chunk = _starting_ships(payload, seat, settings)
+                payload, escort_chunk = _starting_ships(payload, seat, seat_rules(settings, seats.index(seat)))
                 if captain_level:
                     from .world_captain import commission_lead_ship
 

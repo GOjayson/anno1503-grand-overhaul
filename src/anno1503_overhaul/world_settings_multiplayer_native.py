@@ -9,6 +9,7 @@ from .filesystem import checked_path, file_sha, read_copy_marker
 from .world_options import PRIVATE, PREVIEW_SIZE, SETTINGS_SIZE, replace
 from .world_options_snapshot import (
     ECON_FIELDS, ECON_SETTINGS_FORMAT, ECON_SETTINGS_SIZE, ECON_SNAPSHOT_SIZE,
+    LIVING_FIELDS, LIVING_SETTINGS_FORMAT, LIVING_SETTINGS_SIZE, LIVING_SNAPSHOT_SIZE,
     GEO_FIELDS, GEO_SETTINGS_FORMAT, GEO_SETTINGS_SIZE, GEO_SNAPSHOT_SIZE, SETTINGS_FIELDS, SETTINGS_FORMAT, decode,
 )
 from .world_settings_multiplayer_scene import HUGE_WORLD_SIZE, SHIP_RESERVE, WORLD_SHIP_TILES
@@ -40,14 +41,14 @@ def _load_preview_runtime(runtime, expected_sha256):
     native.WorldSettingsPreviewSnapshotSize.restype = c.c_uint32
     abi = native.WorldSettingsSettingsSize(), native.WorldSettingsPreviewSnapshotSize()
     if abi not in ((SETTINGS_SIZE, PREVIEW_SIZE), (GEO_SETTINGS_SIZE, GEO_SNAPSHOT_SIZE),
-                   (ECON_SETTINGS_SIZE, ECON_SNAPSHOT_SIZE)):
+                   (ECON_SETTINGS_SIZE, ECON_SNAPSHOT_SIZE), (LIVING_SETTINGS_SIZE, LIVING_SNAPSHOT_SIZE)):
         raise RuntimeError("The World Settings companion has different preview or settings fields.")
     native._ws_preview_size = abi[1]
     return native
 
 
 def _validated_preview(buffer, size):
-    if size not in (PREVIEW_SIZE, GEO_SNAPSHOT_SIZE, ECON_SNAPSHOT_SIZE) or size != len(buffer):
+    if size not in (PREVIEW_SIZE, GEO_SNAPSHOT_SIZE, ECON_SNAPSHOT_SIZE, LIVING_SNAPSHOT_SIZE) or size != len(buffer):
         raise RuntimeError("The World Settings companion returned an incomplete map preview.")
     value = buffer.raw
     snapshot = decode(value)
@@ -133,7 +134,10 @@ def _build_preview(runtime, expected_sha256, settings, resolve_starts, *, allow_
         raise ValueError("The multiplayer world has unexpected native settings.")
     if settings["worldSize"] == HUGE_WORLD_SIZE and allow_huge is not True:
         raise ValueError("Huge multiplayer worlds require an explicit offline planning opt-in.")
-    if settings.get("size") == ECON_SETTINGS_SIZE:
+    if settings.get("size") == LIVING_SETTINGS_SIZE:
+        fields = SETTINGS_FIELDS + GEO_FIELDS + ECON_FIELDS + LIVING_FIELDS
+        layout, capacity = LIVING_SETTINGS_FORMAT, LIVING_SNAPSHOT_SIZE
+    elif settings.get("size") == ECON_SETTINGS_SIZE:
         fields = SETTINGS_FIELDS + GEO_FIELDS + ECON_FIELDS
         layout, capacity = ECON_SETTINGS_FORMAT, ECON_SNAPSHOT_SIZE
     elif settings.get("size") == GEO_SETTINGS_SIZE:

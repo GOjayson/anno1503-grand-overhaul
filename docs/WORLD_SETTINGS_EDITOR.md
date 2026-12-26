@@ -1,6 +1,6 @@
 # World Settings editor
 
-This guide covers the unreleased Update 3 branch. Select **World Settings** in Setup and install into a fresh managed copy. Food, Bug Fixes, Culture Buildings, Navy and Local-host multiplayer remain optional.
+This guide covers the unreleased Update 4 branch. Select **World Settings** in Setup and install into a fresh managed copy. Food, Bug Fixes, Culture Buildings, Navy and Local-host multiplayer remain optional.
 
 The current combined installation builds the same editor and tile discovery for single-player and the local host. The host chooses the shared world in the game. Everyone needs matching builds and mods. Existing room restrictions still apply. In particular, eight human slots require standard visibility, no AI opponents and no custom starts, including New World. **Multiplayer gameplay has not been tested for these updates.**
 
@@ -9,6 +9,20 @@ The current combined installation builds the same editor and tile discovery for 
 Choose a single-player endless game and a flag. Pick **Original game** to use Anno's own generator, **Custom world** to see a chart or **Terra Incognita** to start with a covered chart. The blind choice hides the map before the first preview appears. Campaigns and tutorials keep their usual flow.
 
 **Overview** gives you the main choices on one page. Choose **Advanced mode** for detailed settings. **Simple mode** brings you back. Both views use the same controls, so your settings carry over. An advanced choice still applies while its page is hidden. For example, a saved climate range can affect the island count on Overview.
+
+## Living World
+
+Open **Advanced mode** in a custom game. The defaults keep the previous schedules, prices and sight ranges. A preset or world code from an earlier editor starts with those defaults. Update 4 writes version 9 presets and codes beginning with `A1503-4.`. Use this version for new saves, especially after naming islands. Keep a separate save before going back to an older version.
+
+| Open in the game | What you can change |
+| --- | --- |
+| [Players → Pirates and trade](U4_FACTIONS.md) | Choose pirate appearance, patrol size, reinforcements, aggression, range and targets. Set Venetian fleet size and trade prices. |
+| Players → Pirates and trade | Prefer central, remote or trade-lane ports. Choose one or two towns per selected culture and favour small or large settlements. |
+| [Disasters → Timing and warnings](U4_DISASTERS.md) | Set a grace period, recovery time, frequency progression, active disaster limit, regional risk, advance warnings and fire or plague outbreak severity. |
+| [Explore → Charts and sight](U4_EXPLORATION.md) | Adjust three sight ranges, the initial chart, the colour of unexplored terrain and last-seen markers. **Ctrl + Shift + L** opens the chart log during play. |
+| [Players → Match rules](U4_MATCH.md) | In the multiplayer host editor, choose starting positions, gold, fleet presets and groups for scenario seats. Request map approval and reserve clearance from pirates. |
+
+Settlement size ranks intact templates by the number of placed structures, including roads. It does not resize buildings or draw a new town. Island size limits, locked positions, quotas and navigable water take priority over a preferred location. A second town requires another eligible island per culture, so increase the island count if the map cannot fit them. Pirates and Venetians still have one settlement each.
 
 ## Plan your islands
 
@@ -138,7 +152,7 @@ A successful move, rotation or replacement locks that island. The other islands 
 
 Open **Presets → Copy world code**. Send the copied text to another player. They can copy it and choose **Paste world code** in their own editor. This includes the generator version, seed, starting selection and world rules. A code contains no saved game or map assets. Use matching generator versions and compatible game features. Copy seed alone leaves the other settings out.
 
-A covered chart hides resource matches, starting markers, island details and generated counts. Opening a revealed map from history, a preset or a pasted code asks first. Update 3 reads Update 1 and Update 2 presets and world codes with the new options disabled. Earlier automatic presets retain the previous distribution. Use **Reset limits** to switch them to the new automatic distribution. Earlier custom limits use the new distribution when regenerated. Existing saves keep their original islands and resources. Older editors cannot read Update 3 codes. Use matching Food and Navy modules when your settings depend on them.
+A covered chart hides resource matches, starting markers, island details and generated counts. Opening a revealed map from history, a preset or a pasted code asks first. Update 4 reads presets and world codes from Updates 1–3. Earlier automatic presets retain the previous distribution. Use **Reset limits** to switch them to the new automatic distribution. Earlier custom limits use the new distribution when regenerated. Existing saves keep their original islands and resources. Older editors cannot read Update 4 codes. Use matching Food and Navy modules when your settings depend on them.
 
 ## Explore in two layers
 
@@ -157,6 +171,12 @@ In new **Geography revealed** and **Unexplored** worlds, finding a mountain and 
 Previously discovered 8×8 blocks stay fully charted. New exploration is recorded tile by tile. The game recalculates current sight from your observers on load.
 
 **Save under a new name** if you may want to play that world in an earlier build. A save containing partial blocks needs this build or a later version that supports tile discovery. The extra exploration data uses up to 512 KiB on a Huge world.
+
+## What was checked for Update 4
+
+The [hidden editor checks](../tests/test_world_menu4.py) exercise real Windows controls in single-player mode with the game closed or in a separate process. They cover four display scales, disabled inputs, v8 preset import and v9 round trips. The feature guides describe the native fixtures and their limitations.
+
+All 12 single-player runtimes compiled and reproduced the same offline plans, including directed ports, two settlements per culture, old defaults and all 13 layouts. The multiplayer-enabled runtimes and adapters compiled only. Neither gameplay in a running Update 4 world nor multiplayer behaviour has been verified.
 
 ## What was checked for Update 3
 

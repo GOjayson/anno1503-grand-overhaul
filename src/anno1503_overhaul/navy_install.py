@@ -19,19 +19,19 @@ _LAN_FRAME = {
 _LAN_WORLD = '9a45d92cfe16c3b25f14cb64461afb3d42303f666991b12308fec7e886238bea'
 # Adapter embeds its World Settings runtime identity, if selected.
 _ADAPTERS = {
-    '7a31ebc8bcbe891bba3a7c87374f788b05b8e55d0ee5feb90af1cc5cbee4f4ba':
-        '3b5c53b3b763cb0028450686ca11756c78b9625c54f1682e85d0b90d4c5a67fe',
-    '89c00ace2606756ee5a07951e99edbb622e5a702ce3bbf6ebef56714f78263fb':
-        'a71950011704cb3241fb4517f2a488c23dac456d3293ad128f76bc8d91fffd51',
-    '912dcd3ada306666e847395a0c0178fa48714b5fd269b9ab7d498421324c74c3':
-        'f07a1fa721775d431f39a5239e16f711eb7e3d8b6603d4248e9eee8f867000c9',
-    'a2a3cf1a0f24b9574e92abbb87f400821c4846333ee4a0fd776ab631d9f77007':
-        '49dc3978e38d96751a33f614aa80c4fcbccdf61347b7a464644cf1b6f8ed28d0',
+    '1a929d0bb5a9e5c28cef2b5fe1aca9b33d17b2d2e79e244b516558d04f242169':
+        'e8730a7c446a7959e28fa51cbf3161e5a1235efcdae7b0bf04dd9a4dd6678bae',
+    'f1b6f3ba4abf63fadfc913315c39359d137b3b240d526660eece3e7634d43c88':
+        'a1ea4090c4514448bc19df3595b3d7f4d002dee84c4805e6ab2dc258ce22e74c',
+    'd4df3e8aa4fc17b4bc3cc5feb529c4e5537080c33d6268b6156096dc02a6b1f8':
+        'c06c3c5270755613b248ecd5d271a89abdd606019e6b92b5ff3c1250995150a8',
+    '45e43322ca620a7a1f243b0e476853c8b84d5ede4fd252e18139937e9bcf891d':
+        '90de3b393f1ff2fe67289ec847239c2f91845617bd8d14f6fd84df49b18ff858',
     None: '602f0019a0dd283bfafeef73aef92e6d36d4323adb6c40f7687c2dbd3526b907',
-    '8b8f54b4a1bcb47f20052aee319ab7a91a023659fd773010eaf85c9729b67e42':
-        'e957f008401d175c3917d3764f7b63446d6f1f003b2843582ab87ea583df8a5e',
-    'e944d666d37c3b5db84586b94884c2407f0b7fc26da558f190c538d39469621b':
-        'e399fbbbb35ba5612a755fc50a3ebb0af6b9fcc411e3002fd17f984ea8bfe6ea',
+    '7ada63061e90612a89ed55733042f86845a2822af97ff551b6899bcee4d77b0a':
+        'c33b249809ac1f396c69a795bc29efd54a5778e9669aeb376d312911eda92983',
+    '51c2ae031c1cddcb76172dcd23fe475a60486d5841cd35e2cb59b2aaad17b89b':
+        '71d668a91a27a3d4d8e59b6d8942e2211cdc854e86a88be878548e2589d3d253',
 }
 
 
@@ -158,6 +158,7 @@ _V7_SOLO = {
 # The original and balanced Update 3 installations share the v8 preview
 # layout. Both require the exact Food + Navy single-player profile.
 _V8_FOOD_NAVY = (
+    '48f60d24b38cb533ae5d858eacb5f9305f671f3c30a63adbccad75c1ae0fd493',
     '313ee56110d82a0ade8f17fb7d9c9135232ea0eb1b0a7f5fa17edbfe583fc857',
     'a1f3df28c5ddad6263456bcfe11c7c8400cdf68f4a6feca6ff312ed6c42cbeb5',
 )
@@ -267,6 +268,9 @@ def prepare_activation(root, flags, pins):
     if installed == _v7_solo_pin(flags):
         from .world_options_snapshot import GEO_SNAPSHOT_SIZE
         tx['SNAPSHOT_SIZE'] = GEO_SNAPSHOT_SIZE
+    elif installed in _V8_FOOD_NAVY:
+        from .world_options_snapshot import ECON_SNAPSHOT_SIZE
+        tx['SNAPSHOT_SIZE'] = ECON_SNAPSHOT_SIZE
     tx['REQUIRED_NATIVE'].update({navy.LIBRARY.lower(), DISPLAY.lower()})
     tx.update(DLL=safe_child(root, WORLD_RUNTIME, exists=True),
               ENGINE_PLAN=safe_child(root, ENGINE_PLAN, exists=True),

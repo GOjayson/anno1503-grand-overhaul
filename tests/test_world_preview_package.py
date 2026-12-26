@@ -42,7 +42,7 @@ class PreviewPackageTests(unittest.TestCase):
         struct.pack_into('<I', current, 0, len(current))
         struct.pack_into('<I', current, 16, 3200)
         struct.pack_into('<I', current, 16 + 3200 + 40, 1)
-        for geography, size, capacity in ((False, 368, 6016), (True, 3492, 9140)):
+        for geography, size, capacity in ((False, 368, 6016), (True, 3752, 9400)):
             files, namespace = {}, {}
             metadata = stage_preview_reader(files, geography=geography)
             self.assertEqual(metadata, dict(settings_size=size, preview_size=capacity))
@@ -55,7 +55,7 @@ class PreviewPackageTests(unittest.TestCase):
                 self.assertEqual(view['settings']['captainLevel'], 10)
                 self.assertEqual(view['islands'][0]['rotation'], 1)
                 extended = bytearray(current)
-                extended[3216:3216] = bytes(292)
+                extended[3216:3216] = bytes(size - snapshot.GEO_SETTINGS_SIZE)
                 struct.pack_into('<I', extended, 0, capacity)
                 struct.pack_into('<I', extended, 16, size)
                 self.assertEqual(namespace['decode'](extended)['islands'], view['islands'])

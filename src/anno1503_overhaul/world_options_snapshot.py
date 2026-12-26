@@ -40,6 +40,38 @@ ECON_FIELDS += [f'{name}{i}' for name in ('shipType', 'shipCannons', 'shipLevel'
 ECON_SETTINGS_FORMAT = GEO_SETTINGS_FORMAT + f'{len(ECON_FIELDS)}i'
 ECON_SETTINGS_SIZE = struct.calcsize(ECON_SETTINGS_FORMAT)
 ECON_SNAPSHOT_SIZE = 16 + ECON_SETTINGS_SIZE + 128 * ISLAND_SIZE
+# Version 9 appends zero-default values. The previous ABI remains readable.
+# Order is shared by the C header, bounded preset codec and menu transport.
+LIVING_LIMITS = {
+    'pirateArrival': 3, 'piratePatrol': 2, 'pirateFleet': 2, 'pirateRespawn': 3,
+    'pirateAggression': 3, 'pirateTerritory': 3, 'pirateTargets': 2,
+    'merchantFleet': 2, 'merchantPrices': 2,
+    'pirateRegion': 3, 'merchantRegion': 3, 'nativeSize': 2, 'nativeAbundance': 1,
+    'disasterGrace': 120, 'disasterProgress': 2, 'disasterCooldown': 120,
+    'disasterLimit': 5, 'disasterRegion': 1, 'disasterWarning': 1,
+    'fireImpact': 2, 'plagueImpact': 2,
+    'shipSight': 128, 'militarySight': 128, 'buildingSight': 128,
+    'startCharts': 2, 'chartPercent': 90, 'fogPalette': 2, 'rememberedTowns': 1,
+    'sharedCharts': 1, 'sharedSight': 1,
+    'groupStarts': 1, 'protectedStart': 128, 'reviewMap': 1,
+    **{f'{name}{i}': limit for name, limit in
+       (('seatGold', 100000), ('seatFleet', 3), ('seatStart', 8), ('seatTeam', 4)) for i in range(8)},
+}
+LIVING_FIELDS = list(LIVING_LIMITS)
+LIVING_SETTINGS_FORMAT = ECON_SETTINGS_FORMAT + f'{len(LIVING_FIELDS)}i'
+LIVING_SETTINGS_SIZE = struct.calcsize(LIVING_SETTINGS_FORMAT)
+LIVING_SNAPSHOT_SIZE = 16 + LIVING_SETTINGS_SIZE + 128 * ISLAND_SIZE
+
+
+def _living_limits(s):
+    for field, limit in LIVING_LIMITS.items():
+        if not 0 <= s[field] <= limit or (field.endswith('Sight') and limit == 128 and 0 < s[field] < 8):
+            raise ValueError(f'Invalid Living World value for {field}.')
+    slots = [s[f'seatStart{i}'] for i in range(8) if s[f'seatStart{i}']]
+    if len(set(slots)) != len(slots):
+        raise ValueError('Two players cannot use the same starting position.')
+
+
 CATALOGUE_COUNT = 444
 STATES = ['absent', 'ready', 'staged', 'committed', 'cancelled-or-failed']
 
@@ -138,9 +170,11 @@ def _economy_limits(s, count):
 
 
 def decode(data):
-    economy = len(data) == ECON_SNAPSHOT_SIZE
+    living = len(data) == LIVING_SNAPSHOT_SIZE
+    economy = living or len(data) == ECON_SNAPSHOT_SIZE
     geo = economy or len(data) == GEO_SNAPSHOT_SIZE
-    settings_size = ECON_SETTINGS_SIZE if economy else GEO_SETTINGS_SIZE if geo else SETTINGS_SIZE
+    settings_size = (LIVING_SETTINGS_SIZE if living else ECON_SETTINGS_SIZE if economy
+                     else GEO_SETTINGS_SIZE if geo else SETTINGS_SIZE)
     rows = 16 + settings_size
     if not geo and len(data) != LEGACY_SNAPSHOT_SIZE:
         raise ValueError('World options snapshot differs from the inspected ABI.')
@@ -152,6 +186,9 @@ def decode(data):
         settings.update(zip(GEO_FIELDS, struct.unpack_from(f'<{len(GEO_FIELDS)}i', data, ROWS_OFFSET)))
     if economy:
         settings.update(zip(ECON_FIELDS, struct.unpack_from(f'<{len(ECON_FIELDS)}i', data, 16+GEO_SETTINGS_SIZE)))
+    if living:
+        settings.update(zip(LIVING_FIELDS, struct.unpack_from(f'<{len(LIVING_FIELDS)}i', data, 16+ECON_SETTINGS_SIZE)))
+        _living_limits(settings)
     if state == 0:
         if count or seed or any(settings.values()) or any(data[rows:]):
             raise ValueError('An absent preview contains data.')

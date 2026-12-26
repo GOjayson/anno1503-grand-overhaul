@@ -25,7 +25,9 @@ _MAX_ADDON_BASE64 = ((_MAX_ADDON_PAYLOAD + 2) // 3) * 4
 _MAX_ADDON_FRAME_SIZE = _MAX_ADDON_BASE64 + _MAX_FRAME_SIZE
 _ADDON_FIELDS = {"feature", "schema", "payload", "artifact_sha256"}
 _PEER_TIMEOUT = 10.0
-_ADDON_PEER_TIMEOUT = 15.0
+# A generated-world guest can spend up to 20 seconds on the map vote in
+# addition to rebuilding the host's map. Ordinary handshakes are unchanged.
+_ADDON_PEER_TIMEOUT = 40.0
 _PRIVATE_NETWORKS = tuple(IPv4Network(net) for net in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8",
 ))
