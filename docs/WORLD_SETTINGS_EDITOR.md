@@ -176,7 +176,13 @@ Previously discovered 8×8 blocks stay fully charted. New exploration is recorde
 
 The [hidden editor checks](../tests/test_world_menu4.py) exercise real Windows controls in single-player mode with the game closed or in a separate process. They cover four display scales, disabled inputs, v8 preset import and v9 round trips. The feature guides describe the native fixtures and their limitations.
 
-All 12 single-player runtimes compiled and reproduced the same offline plans, including directed ports, two settlements per culture, old defaults and all 13 layouts. The multiplayer-enabled runtimes and adapters compiled only. Neither gameplay in a running Update 4 world nor multiplayer behaviour has been verified.
+All 12 single-player runtimes compiled and reproduced the same offline plans, including directed ports, two settlements per culture, old defaults and all 13 layouts. The multiplayer-enabled runtimes and adapters compiled only. Multiplayer remains untested.
+
+In a separate single-player installation with Food and Navy, the in-game preview and generated world agreed on all 32 islands. The first save matched the terrain, crops, minerals and Living World rules. All eight selected cultures had structures on two islands apiece. The in-game reload preserved all 157,312 charted tiles (15% of the world), an island name entered in the exploration log, both captains at levels 8 and 3, their progress and the cargo. Two pirate vessels moved between saves and retained ten cannons each. All five player Food profiles matched in the running game. This check does not establish long-term raid frequency, Venetian prices or disaster pacing.
+
+**Known issue with Venice in this combination.** In a 1024 × 1024 world with seed `1748712660`, the Venetian town lost all 46 households between 129 and 149 game seconds. After loading an earlier save, the town still had all households at 35 seconds. At 174 seconds, without another reload, ruins covered all 244 residential tiles. The trading post remained. Both runs were within the 15-minute disaster grace period.
+
+The Venetian owner used the same Food profiles as the player. Its warehouse had Fish but none of the other four foods. The [combined household diet](FOOD_OVERHAUL.md#combined-food-and-housing-progression-in-0110-beta1) is a possible cause. Similar damage appears in older Food-enabled Update 3 saves. The cause and any impact on merchant visits remain unconfirmed.
 
 ## What was checked for Update 3
 

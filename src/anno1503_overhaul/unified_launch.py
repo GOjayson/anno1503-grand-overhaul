@@ -23,7 +23,7 @@ _LEGACY = "legacy/world_settings/activation/"
 def _transaction(*, geography=False):
     """Bind the original installer to the managed inputs without changing sys.path or argv."""
     namespace = {"__name__": "_verified_world_activation", "__file__": __file__,
-                 "SNAPSHOT_SIZE": (world_options_snapshot.ECON_SNAPSHOT_SIZE if geography
+                 "SNAPSHOT_SIZE": (world_options_snapshot.LIVING_SNAPSHOT_SIZE if geography
                                    else world_options_snapshot.LEGACY_SNAPSHOT_SIZE),
                  "decode_preview_snapshot": world_options_snapshot.decode}
     for name in ("module_checks.py", "pe_exports.py"):

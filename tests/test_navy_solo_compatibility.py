@@ -1,5 +1,6 @@
 """Verify single-player runtime selection without opening a game or a process."""
 
+import os
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -9,6 +10,13 @@ from anno1503_overhaul.unified_world import WORLD_RUNTIME
 
 
 class NavySoloCompatibility(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'nt', 'The native preview reader uses Win32')
+    def test_solo_reader_default_matches_living_world(self):
+        # Exercise the actual reader before the old-version overrides below.
+        tx = unified_launch._transaction(geography=True)
+        self.assertEqual(tx['SNAPSHOT_SIZE'], layout.LIVING_SNAPSHOT_SIZE)
+        self.assertIs(tx['decode_preview_snapshot'], layout.decode)
+
     flags = dict(lan_multiplayer=False, food_overhaul=True, bug_fixes=False,
                  culture_buildings=False, navy_overhaul=True, world_settings=True)
     retained = (
