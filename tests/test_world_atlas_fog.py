@@ -93,7 +93,7 @@ int main(void){
  }
  uint32_t colors[]={0x00111111u,0xaaff0000u,0xbb123456u};
  wsAtlasFogRun((unsigned char*)colors,2);
- assert(colors[0]==0x00111111u&&colors[1]==0xaac61313u&&colors[2]==0xbb123456u);
+ assert(colors[0]==0x00111111u&&colors[1]==0xaab31a1au&&colors[2]==0xbb123456u);
  for(uint32_t v=0;v<=255u;v++){
   uint32_t neutral=v*0x01010101u;
   wsAtlasFogRun((unsigned char*)&neutral,1);
@@ -147,7 +147,7 @@ SURFACE = r'''
 static uint32_t expected_grey(uint32_t p){
  unsigned char b[4];memcpy(b,&p,4);
  unsigned grey=(b[0]+2*b[1]+b[2]+2)/4;
- for(unsigned i=0;i<3;i++)b[i]=(unsigned char)((77*grey+179*b[i]+128)/256);
+ for(unsigned i=0;i<3;i++)b[i]=(unsigned char)((102*grey+154*b[i]+128)/256);
  return wsU32(b);
 }
 /* Compare the packed lanes to the independent per-channel blend. Vary
@@ -164,7 +164,7 @@ __declspec(dllexport) int palette_case(void){
    int after=(int)((row[b]&255u)+2*((row[b]>>8)&255u)+((row[b]>>16)&255u));
    if(abs(before-after)>4)return 2;
    for(unsigned shift=0;shift<24;shift+=8){
-    int ideal=(70*(int)((p>>shift)&255u)+30*((before+2)/4)+50)/100;
+    int ideal=(60*(int)((p>>shift)&255u)+40*((before+2)/4)+50)/100;
     if(abs(ideal-(int)((row[b]>>shift)&255u))>1)return 3;
    }
   }
@@ -245,7 +245,7 @@ class FogNativeTests(unittest.TestCase):
     def test_full_size_remembered_surface_preserves_alpha_padding_and_bounds(self):
         self.assertEqual(self.lib.viewport_case(0, 2048, 3), 0)
 
-    def test_remembered_blend_keeps_brightness_and_70_percent_colour_for_every_rgb_value(self):
+    def test_remembered_blend_keeps_brightness_and_60_percent_colour_for_every_rgb_value(self):
         self.assertEqual(self.lib.palette_case(), 0)
 
     def test_invalid_surfaces_and_chart_failure_remain_guarded(self):

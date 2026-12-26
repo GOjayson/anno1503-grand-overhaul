@@ -15,7 +15,7 @@ calculation and verify all 4,096 minimap samples after a half-tile move.
 They also check the last tile of a Huge map, recovery after rejected frames,
 wildlife, building memory and reloads. The [viewport tests](../tests/test_world_atlas_view.py)
 cover rotations, zoom and clipping. The [colour tests](../tests/test_world_atlas_fog.py)
-compare all RGB values with a 70% colour blend at unchanged brightness.
+compare all RGB values with a 60% colour blend at unchanged brightness.
 
 The [chart tests](../tests/test_world_atlas_tiles.py) cover all world sizes
 and loading both old and new charts. A tagged `TIL1` bitmap is included only
@@ -37,6 +37,11 @@ Settings combinations compiled and matched their reviewed runtime hashes.
 A fresh World Settings-only installation activated all 173 engine edits.
 After a full restart, the player loaded the 58,341-tile chart and confirmed
 that the finer exploration edge survived and the stronger colour looked right.
+
+The Update 2 branch reduces colour retention to approximately 60% (154/256)
+at the same brightness. All 262 automated checks passed. The native fixture
+reloaded both charts with identical discovery data. The live colour check
+above applies to the earlier 70% build.
 
 ## Mineral discovery in Terra Incognita
 

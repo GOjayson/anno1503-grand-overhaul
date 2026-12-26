@@ -28,7 +28,7 @@ DEFAULT = navy.DEFAULT.with_name('Navy + World Settings ' + navy.VERSION)
 RUNTIME = 'native/AnnoWorldSettings.dll'
 PLAN = base.ENGINE_PLAN
 SPEC = 'world_patch.json'
-RUNTIME_SHA256 = '099be6fcb4a26c68d5f43565ff47c2da88d008bff0a6c7590c735f3585d5fd45'
+RUNTIME_SHA256 = 'ce709fdffccb7def448a6f1f27798547b535d2fc3cbe550752e8c22b32ac43db'
 PINS = 'developer/source/engine_resume/ai_loader/visibility_native_pins.h'
 OBSERVER = source_directory() / 'native/navy_world/observer.inc'
 
@@ -37,15 +37,15 @@ OBSERVER = source_directory() / 'native/navy_world/observer.inc'
 _MANAGED_RUNTIME = {
     (False, False, False): (
         RUNTIME_SHA256,
-        '4be5a848bcde7077784f7880ae7de8c3ea395f57e6094087bcb581c9e02ae2a7',
+        'ef19b79596492e3fe60651d48b1c6628760cb133cc4bfec12e7dd05067389200',
     ),
     (False, True, False): (
-        '83f45afa2e16a160abe2d7e29089d01220c78c607e44d76ad62da457cdf9a89c',
-        '0ae9725994d6546b3312990907f4e635d2b5f77875f56e7b26f799c0c6bed356',
+        '5e5312985b043951e97975ec8f955b53bb49898015fa7fc31c054a64c3a3300e',
+        'fefe35038ed388527218a815e490afa92a28455300ea1ca6f8f4f90283b31a1a',
     ),
     (False, True, True): (
-        'e30b8f53a552932e94fb86f1bf3d6b97d25ff950eae7e25afc67d24e5c3adffa',
-        '9098f6de5e0d8cd7fda881d9bd30c5feadff8cd73394179be19d6e333b132a78',
+        '47bd6d3670f9aa866548abdd2abfab2a2e626dd40537e9d7711f4d6f63788fb9',
+        '8e9ee9ded1ef2849d93e678d879cefee501d449eb7fb19ac34d4ffdda84c38c1',
     ),
     (True, False, False): (
         '91d14e3b79107a600d100d3b6683183d9f1af5c0ee222e6b0c8885962353a684',

@@ -1,6 +1,8 @@
 # World Settings in single-player
 
-This branch updates the single-player editor. Install World Settings in a fresh managed copy with **Local-host multiplayer** unchecked. The previous beta download and the combined LAN installation still use the previous editor. Food, Bug Fixes, Culture Buildings and Navy remain optional.
+Install World Settings in a fresh managed copy with **Local-host multiplayer** unchecked to use this editor and tile discovery. Food, Bug Fixes, Culture Buildings and Navy remain optional.
+
+Selecting both World Settings and Local-host multiplayer installs the earlier editor for both **Single Player** and **Multiplayer**. Keep a separate single-player copy for worlds with tile discovery. The combined installation cannot read saves with partially charted blocks.
 
 ## Start a world
 
@@ -45,7 +47,7 @@ A covered chart hides resource matches, starting markers, island details and gen
 
 With **Unexplored**, land and sea start dark. Your ships, scouts and settlements uncover each tile when its centre comes into sight. The edge follows your sight radius even when only part of an island is visible. Navy captain bonuses extend sight when installed.
 
-With **Strict line of sight**, visited areas turn grey on the main map when your observers leave, retaining about 70% of their original colour at normal brightness. Buildings retain their last seen appearance and moving enemies disappear. Sail back or move a scout into range to restore full colour and current information.
+With **Strict line of sight**, visited areas turn grey on the main map when your observers leave, retaining about 60% of their original colour at normal brightness. Buildings retain their last seen appearance and moving enemies disappear. Sail back or move a scout into range to restore full colour and current information.
 
 **Strict line of sight** hides wild animals, birds, whales and dolphins beyond your observers' range in all three map modes. Animals continue to move while hidden. Known resource markers remain on the chart.
 
