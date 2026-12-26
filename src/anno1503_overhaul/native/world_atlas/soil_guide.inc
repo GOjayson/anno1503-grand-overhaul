@@ -51,6 +51,9 @@ static void wsSoilBlit(unsigned char*pixels,int width,int height,int pitch,
   for(int i=0;i<w;i++)memcpy(row+4*i,label+j*w+i,3);
  }
 }
+#include "soil_art.inc"
+#include "soil_row.inc"
+#include "soil_status.inc"
 static void wsSoilDraw(WSVisibilityExplorationSurface*s){
  HWND owner=GetActiveWindow();
  POINT pt;

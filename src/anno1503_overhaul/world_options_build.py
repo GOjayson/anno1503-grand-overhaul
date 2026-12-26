@@ -31,8 +31,8 @@ PINNED_RUNTIMES = {
     'world-only': '9a55e5bd6450bee84043f3dfe977defbc40fda10fd7ef9bae7422a964d08f362',
     'food-world': 'a73a048002265774a1007a621822e230981819f19c391c646857ea23739291b8',
 }
-PUBLIC_WORLD_RUNTIME_SHA256 = '17a25ef0a7b399fdd24514b3e149f62ff7e54d6e0b715974e6ca12844dbf78af'
-CULTURE_WORLD_RUNTIME_SHA256 = '343e33acc0c2a4e0e950d6c72ff48dca730d6de7468b049c197039a557017cfd'
+PUBLIC_WORLD_RUNTIME_SHA256 = 'b44c36bdeac91003041380cebc85cf90604a931b64424620bb3edc3ad1a4f3a5'
+CULTURE_WORLD_RUNTIME_SHA256 = '88b732fda9a53734ecf31321489db3a8669afaeb5b1bef7cb371a6bed324729b'
 PINNED_GENERATOR = 'ws6-eb699b0c8b3d23da9c9d3e197e8ad0e2b961562bc51e83d0ef3ad8b03a567a1c'
 REQUIRED_EXPORTS = old.REQUIRED_EXPORTS | {'WorldSettingsSettingsSize', 'WorldSettingsBuildPlan',
     'WorldSettingsPlanCount', 'WorldSettingsPlanIsland', 'WorldSettingsStartingIslandEligible',
@@ -437,6 +437,9 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
     # Only current public profiles share the Atlas editor and v8 settings.
     atlas = (ROUTE_UNIT in UNITS and _public_inputs is not None and (not _multiplayer_preview or unified)
              and (not _food06_profile or _alcohol))
+    if atlas and not _navy_overhaul and (_food06_profile or unified):
+        # These profiles also launch custom solo worlds, without Navy's staging step.
+        stage_terra_minerals(files)
     required_exports = REQUIRED_EXPORTS
     if _multiplayer_preview:
         if _multiplayer_food_world is not None:

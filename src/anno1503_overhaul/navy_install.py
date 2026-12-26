@@ -19,19 +19,19 @@ _LAN_FRAME = {
 _LAN_WORLD = '9a45d92cfe16c3b25f14cb64461afb3d42303f666991b12308fec7e886238bea'
 # Adapter embeds its World Settings runtime identity, if selected.
 _ADAPTERS = {
-    'dac4db0f874e064ab2d70667eb81bd57d5b19df0ea7cce493d90b6c49d57a9b1':
-        '2d6eb9143a830d7359012d894b74dc396bda25a02f24f8c8c1586a2ea734c02a',
-    'fc853fd60c525347853933fd85f4ab05863695ec91f8a39b87b7183b89c75f82':
-        '7eeeffffcad87316e3e43e4f90ca75a5fb1d29d4e9aaf341551d15eebb56f8a1',
-    '2a34b81d1d2e1f9646ff60f00e8f7459fa381cd9ce93ae3b9b87c9f90ed32421':
-        '050a2d5ae3b23ca2d971e248ced2e166b257d4778066dfe9b453baa79778005a',
-    '0da5ead24fae2bae65ed3aa2d86a76d6d5ef49cd789bd5635f267b39afc5a282':
-        'dd4f7fb2e5a859a3a0ddf583fd7a25547f9c73d91d7bd803235cfbcd05f88221',
+    '7a31ebc8bcbe891bba3a7c87374f788b05b8e55d0ee5feb90af1cc5cbee4f4ba':
+        '3b5c53b3b763cb0028450686ca11756c78b9625c54f1682e85d0b90d4c5a67fe',
+    '89c00ace2606756ee5a07951e99edbb622e5a702ce3bbf6ebef56714f78263fb':
+        'a71950011704cb3241fb4517f2a488c23dac456d3293ad128f76bc8d91fffd51',
+    '912dcd3ada306666e847395a0c0178fa48714b5fd269b9ab7d498421324c74c3':
+        'f07a1fa721775d431f39a5239e16f711eb7e3d8b6603d4248e9eee8f867000c9',
+    'a2a3cf1a0f24b9574e92abbb87f400821c4846333ee4a0fd776ab631d9f77007':
+        '49dc3978e38d96751a33f614aa80c4fcbccdf61347b7a464644cf1b6f8ed28d0',
     None: '602f0019a0dd283bfafeef73aef92e6d36d4323adb6c40f7687c2dbd3526b907',
-    '8b12caaa6647c10f62ffbc53c57429a805a3e157644058b52da078e17a48d3d6':
-        'ceedef32d5893a2f5757be0406f08a21406cbd59345facbe1d9e4abd851fde89',
-    '007fedf69692b2883af536101b644209ab37f5a4f671b5cb4daa42ab14ddfe8d':
-        '208f413da6109a9251f66e4cd4938e804b7bceaa6a27b96f6d4b3629e6276a83',
+    '8b8f54b4a1bcb47f20052aee319ab7a91a023659fd773010eaf85c9729b67e42':
+        'e957f008401d175c3917d3764f7b63446d6f1f003b2843582ab87ea583df8a5e',
+    'e944d666d37c3b5db84586b94884c2407f0b7fc26da558f190c538d39469621b':
+        'e399fbbbb35ba5612a755fc50a3ebb0af6b9fcc411e3002fd17f984ea8bfe6ea',
 }
 
 
@@ -155,6 +155,18 @@ _V7_SOLO = {
     ),
 }
 
+# The original and balanced Update 3 installations share the v8 preview
+# layout. Both require the exact Food + Navy single-player profile.
+_V8_FOOD_NAVY = (
+    '313ee56110d82a0ade8f17fb7d9c9135232ea0eb1b0a7f5fa17edbfe583fc857',
+    'a1f3df28c5ddad6263456bcfe11c7c8400cdf68f4a6feca6ff312ed6c42cbeb5',
+)
+
+
+def _v7_solo_pin(flags):
+    food = flags['food_overhaul']
+    return _V7_SOLO[food, food and flags['bug_fixes']][flags['culture_buildings']]
+
 
 def _world_files(flags, *, installed_pin=None):
     from . import beta_inputs, food_world_ai, food_world_runtime
@@ -165,10 +177,11 @@ def _world_files(flags, *, installed_pin=None):
               if food else WORLD_ONLY_ENGINE_PLAN_SHA256)
     current = _runtime_pin(flags)
     if installed_pin is not None and installed_pin != current:
-        old = _V7_SOLO[food, food and flags['bug_fixes']][flags['culture_buildings']]
-        if flags['lan_multiplayer'] or installed_pin != old:
+        retained_food = (installed_pin in _V8_FOOD_NAVY and
+                         {k for k, v in flags.items() if v} == {'world_settings', 'food_overhaul', 'navy_overhaul'})
+        if flags['lan_multiplayer'] or not (installed_pin == _v7_solo_pin(flags) or retained_food):
             raise ValueError('This Navy copy needs its matching World Settings runtime.')
-        current = old
+        current = installed_pin
     return {ENGINE_PLAN: engine, WORLD_RUNTIME: current,
             **{'WorldSettingsAI/' + name: value for name, value in private.items()}}
 
@@ -251,7 +264,7 @@ def prepare_activation(root, flags, pins):
     installed = file_sha(safe_child(root, WORLD_RUNTIME, exists=True))
     files = _world_files(flags, installed_pin=installed)
     tx = _transaction(geography=True)
-    if installed != _runtime_pin(flags):
+    if installed == _v7_solo_pin(flags):
         from .world_options_snapshot import GEO_SNAPSHOT_SIZE
         tx['SNAPSHOT_SIZE'] = GEO_SNAPSHOT_SIZE
     tx['REQUIRED_NATIVE'].update({navy.LIBRARY.lower(), DISPLAY.lower()})

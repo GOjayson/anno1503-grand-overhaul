@@ -148,7 +148,7 @@ def verify_starting_resources(rows: list[dict], catalogue: list[dict],
     ordinary = [row for row in rows if not row.get("cultures") and not catalogue[row["templateIndex"]]["fields"][6]]
     basics = settings is None or settings["guaranteeBasics"]
     food = settings.get("foodGuarantees", 0) if settings else 0
-    if settings and settings.get("resourceOverride"):
+    if settings and settings.get("resourceOverride") == 1:
         _verify_resource_limits(ordinary, settings)
     if not basics and not (food & 31):
         return

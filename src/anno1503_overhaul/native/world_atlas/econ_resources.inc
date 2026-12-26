@@ -78,7 +78,7 @@ static int wsEconRecheckResources(const WSWorldSettings*s,char*error,uint32_t ca
   uint32_t c=p->cropMask&WS_OPTIONAL_CROPS,m=p->mineralMask;
   if((c&~wsResourceSupported(i,0))||(m&~wsResourceSupported(i,1))||
      (uint32_t)wsPop(m)>wsTemplates[p->templateIndex].oreSlots||
-     (e->resourceOverride&&((e->cropCap&&wsPop(c)>e->cropCap)||(e->mineralCap&&wsPop(m)>e->mineralCap)))){
+     (e->resourceOverride==WS_ECON_MANUAL&&((e->cropCap&&wsPop(c)>e->cropCap)||(e->mineralCap&&wsPop(m)>e->mineralCap)))){
    wsMessage(error,cap,"An uninhabited island exceeds its climate, deposits or resource cap.");return 0;
   }
   for(int k=0;k<15;k++)if((k<10?c:m)&wsEconBit[k]){
@@ -89,7 +89,7 @@ static int wsEconRecheckResources(const WSWorldSettings*s,char*error,uint32_t ca
   if(!((k<10?crops:ore)&wsEconBit[k]))
    return wsEconFailure(k,error,cap,"essential world coverage is missing.");
   if(a.required[k])return wsEconFailure(k,error,cap,"missing near a selected starting island.");
-  if(e->resourceOverride&&(counts[k]<e->resourceMin[k]||counts[k]>e->resourceMax[k]))
+  if(e->resourceOverride==WS_ECON_MANUAL&&(counts[k]<e->resourceMin[k]||counts[k]>e->resourceMax[k]))
    return wsEconFailure(k,error,cap,"count outside the selected range.");
  }
  return 1;
@@ -106,7 +106,7 @@ static int wsEconApplyResources(const WSWorldSettings*s,uint32_t seed,char*error
  for(uint32_t i=0;i<planCount;i++){old[0][i]=planned[i].cropMask;old[1][i]=planned[i].mineralMask;}
  /* With custom mineral limits, reserve iron and salt in the same solve.
   * The ordinary guarantee can only add to an existing full allocation. */
- if(!wsEconHasLimits(&s->econ,1)&&!wsGuaranteeStartResources(s,seed,error,cap))return 0;
+ if(s->econ.resourceOverride==WS_ECON_LEGACY&&!wsGuaranteeStartResources(s,seed,error,cap))return 0;
  WSEconAccess a;
  if(!wsEconAccess(s,&a,error,cap))goto fail;
  for(int mineral=0;mineral<=1;mineral++){

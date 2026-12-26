@@ -32,6 +32,7 @@ static void wsEconomyFitCombo(DialogState*d,HWND combo){
 #include "econ_ui_fleet.inc"
 
 static void wsEconomyCreate(DialogState*d){
+ d->econDraft.resourceOverride=WS_ECON_BALANCED;
  d->creatingPage=0;
  wsEconomyButton(d,ID_ECON_MAP_LINK,"Resource options",366,103,278,31,0);
  d->creatingPage=2;
@@ -127,6 +128,7 @@ static int wsEconomyCommand(DialogState*d,int id,int notice){
  d->creating=1;
  if(id==ID_ECON_RESET){
   wsEconomyReselect(d);
+  d->econDraft.resourceOverride=WS_ECON_BALANCED;
   WSEconomy defaults;wsEconDefaults(&defaults);wsEconomySetResources(d,&defaults);
  }else if(id==ID_ECON_STOCK)wsEconomyPresetShips(d);
  else wsEconomyPresetLoads(d);
@@ -144,6 +146,7 @@ static int wsEconomyNotify(int id,int code){
 }
 static void wsEconomyChanged(DialogState*d,int id){
  int old=d->creating;d->creating=1;
+ if(id==ID_ECON_OVERRIDE)d->econDraft.resourceOverride=WS_ECON_BALANCED;
  if(id==ID_ECON_OVERRIDE||(id>=ID_ECON_RANGE&&id<ID_ECON_RANGE+15))wsEconomyReselect(d);
  if(id==ID_ECON_CUSTOM){
   if(!wsEconomyOn(d,id)){wsEconomyReadShips(d,&d->econDraft);d->fleetEdited=1;}

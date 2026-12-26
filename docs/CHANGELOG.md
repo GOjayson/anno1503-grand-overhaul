@@ -6,8 +6,10 @@
 
 ### Update 3
 
-- Opt in to [resource limits](WORLD_SETTINGS_EDITOR.md#resources-and-farming) for ten crop bonuses and five minerals. Specify island counts, availability and caps per island. Leaving the option off preserves normal distribution.
-- Inspect staple crops separately from island bonuses. Hold **Ctrl + Shift** over discovered land in a custom world to read local soil conditions.
+- New worlds spread crops and minerals across uninhabited islands, including when custom limits are off. Existing saves keep their resources.
+- Opt in to [resource limits](WORLD_SETTINGS_EDITOR.md#resources-and-farming) for ten crop bonuses and five minerals. Specify island counts, availability and caps per island.
+- The bottom bar shows grain, potatoes and hemp beside the island crops with steady green gauges. Hold **Ctrl + Shift** for the local soil reading and island bonuses.
+- Geography revealed now shades terrain outside strict sight. Newly generated Geography worlds keep mineral symbols hidden until discovery.
 - With Food enabled, request starting farmland, a potential fishing coast and nearby crops. Apply the choices to the first player or all players.
 - Choose [up to three ships](WORLD_SETTINGS_EDITOR.md#fleet-and-cargo) across six classes, set cannons and starting gold, and give each ship its own cargo. With Navy enabled, assign captains separately.
 - Save the new options in presets and world codes. Import earlier codes with the new choices turned off.

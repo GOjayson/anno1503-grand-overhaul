@@ -43,6 +43,8 @@ def apply_econ_codec(files):
     key = PRIVATE + 'menu_presets_codec.inc'
     data = replace(files[key], b'static const char wsPresetHeader[]=',
                    b'#define WS_ECON_ID "' + version + b'"\n'
+                   b'#define WS_ECON_FIRST "ws8-def2183e493778cdebf24c40b4ce6acb6b2af7fb117732b377e483ba28267738"\n'
+                   b'static const char wsPresetFirst[]="ANNO1503_WORLD_PRESET 8\\nGENERATOR=" WS_ECON_FIRST "\\n";\n'
                    b'static const char wsPresetHeader[]="ANNO1503_WORLD_PRESET 8\\nGENERATOR=" WS_ECON_ID "\\n";\n'
                    b'static const char wsPresetV7Header[]=', 'v8 header')
     fields = ',\n'.join(' {"%s",offsetof(WSWorldSettings,econ)+%du,0}' % (name, 4*i)
@@ -50,7 +52,9 @@ def apply_econ_codec(files):
     end = b' {"pin127_rotation",offsetof(WSWorldSettings,geo)+2828u,0}'
     data = replace(data, end, end + b',\n' + fields.encode(), 'named economy fields')
     data = replace(data, b' if(n>=sizeof(wsPresetV6Header)-1',
-                   b' if(n>=sizeof(wsPresetV7Header)-1&&!memcmp(canonical,wsPresetV7Header,sizeof(wsPresetV7Header)-1)){\n'
+                   b' if(n>=sizeof(wsPresetFirst)-1&&!memcmp(canonical,wsPresetFirst,sizeof(wsPresetFirst)-1)){\n'
+                   b'  at=sizeof(wsPresetFirst)-1;\n'
+                   b' }else if(n>=sizeof(wsPresetV7Header)-1&&!memcmp(canonical,wsPresetV7Header,sizeof(wsPresetV7Header)-1)){\n'
                    b'  at=sizeof(wsPresetV7Header)-1;fields=offsetof(WSWorldSettings,econ)/4u-1;\n'
                    b' }else if(n>=sizeof(wsPresetV6Header)-1', 'read exact v7 preset header')
     files[key] = replace(data, b'wsGeoDefaults(&result.geo);',
@@ -58,9 +62,12 @@ def apply_econ_codec(files):
     key = PRIVATE + 'menu_journal.inc'
     data = replace(files[key], b'static const char wsCodeHeader[] = ',
                    b'static const char wsCodeHeader[] = "A1503-3." WS_ECON_ID ".";\n'
+                   b'static const char wsCodeFirst[] = "A1503-3." WS_ECON_FIRST ".";\n'
                    b'static const char wsCodeV7Header[] = ', 'versioned v8 codes')
     data = replace(data, b' if(length>=sizeof wsCodeV6Header-1',
-                   b' if(length>=sizeof wsCodeV7Header-1&&!memcmp(text,wsCodeV7Header,sizeof wsCodeV7Header-1)){\n'
+                   b' if(length>=sizeof wsCodeFirst-1&&!memcmp(text,wsCodeFirst,sizeof wsCodeFirst-1)){\n'
+                   b'  at=sizeof wsCodeFirst-1;\n'
+                   b' }else if(length>=sizeof wsCodeV7Header-1&&!memcmp(text,wsCodeV7Header,sizeof wsCodeV7Header-1)){\n'
                    b'  fields=offsetof(WSWorldSettings,econ)/4u-1;at=sizeof wsCodeV7Header-1;\n'
                    b' }else if(length>=sizeof wsCodeV6Header-1', 'v7 codes')
     files[key] = replace(data, b'wsGeoDefaults(&s.geo);',

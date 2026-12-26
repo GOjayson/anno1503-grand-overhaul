@@ -39,7 +39,7 @@ def apply_menu3(files, *, food=False, navy=False, unified=False):
     create = replace(create, b'"Starting options",24,108,632,24', b'"Starting options",24,108,334,24',
                      'space for fleet controls')
     create = replace(create, b'24,510,620,138);', b'24,510,620,122);\n'
-                     b' label(d,"In play, hold Ctrl + Shift over known land to inspect soil and crops.",24,639,620,32);',
+                     b' label(d,"The crop bar includes staples. Hold Ctrl + Shift for local soil.",24,639,620,32);',
                      'describe the live crop inspector')
     files[key] = replace(create, b'wsMenuPage(d,8);',
                          b'wsEconomySync(d);wsMenuPage(d,8);', 'apply initial economy states')

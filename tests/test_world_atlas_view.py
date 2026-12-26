@@ -38,6 +38,7 @@ static unsigned char wsAtlasBlockFog(const WSVisibilityWorld*v,uint32_t side,uin
  blockCalls++;
  if(beginCalls!=1||endCalls||side!=v->width/8||x>=side||z>=side)fault=1;
  if(!mode)return (unsigned char)wsVisibilityChartPoint(v,(float)(8*x+4),(float)(8*z+4));
+ if(mode==3)return WS_ATLAS_REMEMBERED;
  if(mode==1)return 2;
  return (unsigned char)((x+3*z)%4);
 }
@@ -55,6 +56,20 @@ static void wsAtlasFogRun(unsigned char*row,uint32_t n){
 
 
 ORACLE = r'''
+__declspec(dllexport) int geography_case(int reveal,int faulted){
+ prepare(79,48,96,71,41,256,0,1.0f,120,120);
+ mode=3;tileCalls=blockCalls=fault=0;
+ view.map=1;view.enemy=reveal;view.flags=reveal?0x5000u:0x2000u;
+ chartFault=faulted;
+ int ok=wsVisibilityApplyExploredSea(drawBytes,contextBytes);
+ if(ok==!!faulted||fault||!canaries()||tileCalls||beginCalls!=!reveal){dispose();return 1;}
+ for(uint32_t y=0;y<height;y++)for(uint32_t x=0;x<rowPixels;x++){
+  uint32_t wanted=originalPixel(x,y);
+  if(x<viewWidth&&y<viewHeight&&!reveal&&!faulted)wanted=0x77334455u;
+  if(wsU32(pixels+((size_t)y*rowPixels+x)*4u)!=wanted){dispose();return 2;}
+ }
+ dispose();mode=0;return 0;
+}
 __declspec(dllexport) int tiles_case(uint32_t which){
  uint32_t quarter=which%4,zoom=(which/4)%10,phase=(which/40)%8,side=256u<<(which/320);
  const float scales[]={0.25f,0.5f,1,2,4,0.3f,0.7f,1.1f,3.7f,16};
@@ -119,7 +134,9 @@ class TileViewNative(unittest.TestCase):
         apply_atlas_view(files)
         (work / Path(VIEW).name).write_bytes(files[VIEW])
         directive = '#include "start_visibility_exploration.inc"'
-        (work / 'tiles.c').write_text(SOURCE.replace(directive, CALLBACKS + directive) + ORACLE,
+        # The old bypass case now applies to Geography only with Reveal all.
+        source = SOURCE.replace('view.map=mode;view.marked=', 'view.map=mode;view.enemy=mode==1;view.marked=')
+        (work / 'tiles.c').write_text(source.replace(directive, CALLBACKS + directive) + ORACLE,
                                       encoding='utf-8')
         dll = work / 'tiles.dll'
         subprocess.run([zig, 'cc', '-target', 'x86_64-windows-gnu', '-std=c11', '-O2', '-shared',
@@ -135,6 +152,10 @@ class TileViewNative(unittest.TestCase):
 
     def test_uniform_blocks_require_no_tile_queries(self):
         self.assertEqual(self.lib.uniform_case(), 0)
+
+    def test_geography_strict_tints_only_the_viewport_and_never_blacks_the_map(self):
+        for reveal, rejected in ((0, 0), (0, 1), (1, 0)):
+            self.assertEqual(self.lib.geography_case(reveal, rejected), 0)
 
     def test_surface_and_projection_guards(self):
         for case in range(18):

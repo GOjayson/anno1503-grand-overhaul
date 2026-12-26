@@ -126,7 +126,7 @@ class NativeResources3(unittest.TestCase):
             apply_resources3(files)
         self.assertEqual(files, before)
 
-    def test_disabled_overrides_keep_the_exact_previous_world(self):
+    def test_legacy_presets_keep_the_exact_previous_world(self):
         for mode in range(3):
             s = settings(resourceDistribution=mode, resourceMin6=45, resourceMax6=0,
                          resourceRate4=4, cropCap=1, mineralCap=1)
@@ -135,10 +135,35 @@ class NativeResources3(unittest.TestCase):
             old = bytes(self.plan(previous, self.previous))
             self.assertEqual(bytes(self.plan(s)), old)
             self.assertEqual(bytes(self.plan(s, self.food)), old)
+            s.resourceOverride = 2
+            balanced = bytes(self.plan(s))
             s.resourceOverride = 1
             s.resourceMin6, s.resourceMax6 = 0, 128
             s.resourceRate4 = s.cropCap = s.mineralCap = 0
-            self.assertEqual(bytes(self.plan(s)), old)
+            self.assertEqual(bytes(self.plan(s)), balanced)
+
+    def test_uninhabited_world_has_crops_and_minerals_even_with_all_factions(self):
+        for seed in (1748712660, 123456789, 3498395320, 62, 54321):
+            for mode in (1, 2):
+                with self.subTest(seed=seed, mode=mode):
+                    s = settings(mapSeed=seed, worldSize=1024, spacing=16, islandSize=3,
+                                 islandCount=24, cultures=255, factions=3, aiCount=0,
+                                 mineralFertility=1, plantFertility=1, resourceOverride=mode,
+                                 foodGuarantees=5, resourceMin10=1, resourceMax10=3,
+                                 resourceRate11=3, resourceRate12=3, resourceRate13=3, resourceRate14=3)
+                    rows = self.plan(s, self.food)
+                    ordinary = [p for p in rows if self.food.fixture_ordinary(p.id)]
+                    crops = minerals = 0
+                    for p in ordinary:
+                        crops |= p.cropMask
+                        minerals |= p.mineralMask
+                        self.assertLessEqual(p.mineralMask.bit_count(), self.food.fixture_slots(p.id))
+                    self.assertEqual(crops & 0xFF6, 0xFF6)
+                    self.assertEqual(minerals & 0x2F, 0x2F)
+                    if mode == 1:
+                        self.assertIn(sum(bool(p.mineralMask & 1) for p in ordinary), range(1, 4))
+                    self.assertGreaterEqual(sum(bool(p.mineralMask) for p in ordinary), 6)
+                    self.assertEqual(bytes(rows), bytes(self.plan(s, self.food)))
 
     def test_hard_counts_caps_and_resources_survive_replay(self):
         for mode in range(3):
@@ -164,6 +189,23 @@ class NativeResources3(unittest.TestCase):
             err = C.create_string_buffer(512)
             self.assertFalse(self.stock.fixture_recheck(C.byref(s), err))
             self.assertIn(b'Hops', err.value)
+
+    def test_automatic_balancing_preserves_fertility_levels(self):
+        for mode in range(3):
+            with self.subTest(distribution=mode):
+                counts = []
+                for fertility in (2, 1, 0):
+                    s = settings(mapSeed=1748712660, worldSize=1024, spacing=16, islandSize=3,
+                                 islandCount=24, cultures=255, factions=3, aiCount=0,
+                                 mineralFertility=fertility, plantFertility=fertility,
+                                 resourceOverride=2, resourceDistribution=mode)
+                    rows = self.plan(s)
+                    ordinary = [p for p in rows if self.stock.fixture_ordinary(p.id)]
+                    counts.append((sum((p.cropMask & 0xFF6).bit_count() for p in ordinary),
+                                   sum((p.mineralMask & 0x2F).bit_count() for p in ordinary)))
+                for low, medium, very in zip(*counts):
+                    self.assertLess(low, medium)
+                    self.assertLess(medium, very)
 
     def test_rates_are_rounded_up_fractions_of_eligible_islands(self):
         for rate in range(1, 5):

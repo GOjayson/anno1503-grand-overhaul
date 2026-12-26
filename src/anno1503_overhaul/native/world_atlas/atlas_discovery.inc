@@ -17,7 +17,9 @@ static void wsAtlasForgetTiles(void){
  * next write cannot fail once validation and marking have both finished. */
 static int wsAtlasDiscover(const WSVisibilityDrawContext*c,int scene,int*changed){
  *changed=0;
- if(c->view.map!=0)return 1;
+ /* Geography already knows the entire coastline. Keep transient sight
+  * separate from saved exploration and from the mineral discovery bits. */
+ if(c->view.map!=0&&(c->view.map!=1||c->view.enemy||!scene))return 1;
  WSChartCore*core=&wsChartActive;
  if(wsVisibilityChartReadSnapshot(&c->view)!=core||!core->tileBits||
     !core->tileBytes||core->tileBytes>WS_ATLAS_MAX_BYTES||core->tileBytes!=core->width*core->height/8u||
@@ -32,7 +34,7 @@ static int wsAtlasDiscover(const WSVisibilityDrawContext*c,int scene,int*changed
   }
   /* A word never crosses a row. Only new bits need to redraw the minimap,
    * even when everything inside this 8x8 terrain block was already loaded. */
-  for(uint32_t at=0;at<core->tileBytes;at+=8u){
+  if(!c->view.map)for(uint32_t at=0;at<core->tileBytes;at+=8u){
    uint64_t before,next;
    memcpy(&next,wsAtlasNextTiles+at,8);if(!next)continue;
    memcpy(&before,core->tileBits+at,8);
@@ -52,7 +54,8 @@ static int wsAtlasDiscover(const WSVisibilityDrawContext*c,int scene,int*changed
 }
 
 static unsigned char wsAtlasTileFog(const WSVisibilityWorld*v,uint32_t x,uint32_t z){
- if(x>=v->width||z>=v->height||!wsVisibilityChartPoint(v,(float)x,(float)z))return WS_ATLAS_UNCHARTED;
+ if(x>=v->width||z>=v->height||(!v->map&&!wsVisibilityChartPoint(v,(float)x,(float)z)))return WS_ATLAS_UNCHARTED;
+ if(v->map==2)return WS_ATLAS_VISIBLE;
  uint32_t index=z*v->width+x;
  return v->enemy||(wsAtlasLiveTiles[index>>3]&(1u<<(index&7u)))?WS_ATLAS_VISIBLE:WS_ATLAS_REMEMBERED;
 }
@@ -61,20 +64,23 @@ static unsigned char wsAtlasTileFog(const WSVisibilityWorld*v,uint32_t x,uint32_
  * projected runs. Other rows can still be submitted in large uniform spans. */
 static unsigned char wsAtlasBlockFog(const WSVisibilityWorld*v,uint32_t side,uint32_t x,uint32_t z){
  const WSChartCore*core=wsVisibilityChartReadSnapshot(v);
- if(!core||!core->tileBits||side!=(v->width>>3)||!wsChartCoreCell(core,(int32_t)x,(int32_t)z))
+ if(!core||!core->tileBits||side!=(v->width>>3)||x>=side||z>=side||
+    (!v->map&&!wsChartCoreCell(core,(int32_t)x,(int32_t)z)))
   return WS_ATLAS_UNCHARTED;
  uint32_t offset=z*8u*side+x;
- unsigned char any=0,all=255u;
- for(uint32_t i=0;i<8;i++){
-  unsigned char k=core->tileBits[offset+i*side];
-  all&=k;any|=k;
+ if(!v->map){
+  unsigned char any=0,all=255u;
+  for(uint32_t i=0;i<8;i++){
+   unsigned char k=core->tileBits[offset+i*side];
+   all&=k;any|=k;
+  }
+  if(!any)return WS_ATLAS_UNCHARTED;
+  if(all!=255u)return 2;
  }
- if(!any)return WS_ATLAS_UNCHARTED;
- if(all!=255u)return 2;
  /* A fully known block needs no per-row sight reads if it is well
   * outside every observer, or if activity is revealed everywhere. */
  unsigned char state=wsAtlasFogCell(v,side,x,z);
- if(v->enemy||state!=WS_ATLAS_VISIBLE)return state;
+ if(v->enemy||v->map==2||state!=WS_ATLAS_VISIBLE)return state;
  unsigned char live=0,full=255u;
  for(uint32_t i=0;i<8;i++,offset+=side){
   unsigned char s=wsAtlasLiveTiles[offset];

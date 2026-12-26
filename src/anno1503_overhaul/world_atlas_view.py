@@ -26,4 +26,12 @@ def apply_atlas_view(files: dict[str, bytes]) -> None:
      charted=wsAtlasTileFog(&surface.view,(uint32_t)bx,(uint32_t)bz);
      if(charted!=WS_ATLAS_VISIBLE&&charted!=WS_ATLAS_REMEMBERED)charted=WS_ATLAS_UNCHARTED;
     }''', 'tile-sized runs only on the visible discovery boundary')
-    files[key] = view
+    view = replace(view, b'(!s.view.marked||s.view.map!=0)',
+                   b'(!s.view.marked||(s.view.map!=0&&(s.view.map!=1||s.view.enemy)))',
+                   'tint Geography with strict sight, delegate full and unrestricted views')
+    view = replace(view, b'static void wsVisibilityExplorationBlack(const WSVisibilityExplorationSurface*s){',
+                   b'static void wsVisibilityExplorationBlack(const WSVisibilityExplorationSurface*s){\n'
+                   b' if(s->view.map)return;', 'never black out a revealed map on a missed observation')
+    files[key] = replace(view, b'   if(!charted)for(uint32_t n=0;n<run;n++)',
+                         b'   if(!charted&&!surface.view.map)for(uint32_t n=0;n<run;n++)',
+                         'only Terra Incognita has black terrain')

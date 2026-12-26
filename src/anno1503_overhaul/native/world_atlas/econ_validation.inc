@@ -16,7 +16,7 @@ static inline int wsEconGunLimit(int ship){
 }
 static inline const char *wsEconValidate(const WSWorldSettings*s){
  const WSEconomy*e=&s->econ;
- if((e->resourceOverride|e->customFleet|e->individualCargo)&~1)
+ if((unsigned)e->resourceOverride>WS_ECON_BALANCED||((e->customFleet|e->individualCargo)&~1))
   return "Choose whether to use the resource, fleet and cargo overrides.";
  if(e->foodGuarantees&~63 || (!WS_ECON_FOOD&&e->foodGuarantees))
   return "The selected food guarantees require Food Overhaul.";
@@ -26,7 +26,7 @@ static inline const char *wsEconValidate(const WSWorldSettings*s){
   int lo=e->resourceMin[i],hi=e->resourceMax[i];
   if(e->resourceRate[i]<0||e->resourceRate[i]>4||lo<0||hi<0||lo>128||hi>128)
    return "Choose a resource rate and island counts from 0 to 128.";
-  if(e->resourceOverride && (lo>hi||lo>s->islandCount))
+  if(e->resourceOverride==WS_ECON_MANUAL && (lo>hi||lo>s->islandCount))
    return "A resource minimum exceeds its maximum or the total number of islands.";
  }
  if(e->customMoney<0||e->customMoney>100000)

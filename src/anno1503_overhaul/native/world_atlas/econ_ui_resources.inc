@@ -32,8 +32,8 @@ static void wsEconomyResources(DialogState*d){
     "Whale grounds belong to the island's terrain.",24,377,620,114);
  }
  d->creatingPage=WS_ECON_SHARED;
- label(d,"Use Any, an exact count or a range like 2-5. Only islands without settlements count. "
-         "Leave limits unchecked for normal distribution.",24,516,620,46);
+ label(d,"Only uninhabited islands count. Use Any, a number or a range like 2-5. "
+         "With limits off, fertility controls the supply on these islands.",24,516,620,46);
 #if WS_ECON_FOOD
  const char*food[]={"Potatoes at start","Coast at start","Grain nearby","Hops nearby","Sugar cane nearby","All players"};
  label(d,"Food Overhaul    /    Starting needs",24,564,620,22);
@@ -78,7 +78,8 @@ static void wsEconomyResourceControls(DialogState*d){
  SetDlgItemTextA(d->window,ID_ECON_MAP_LINK,enabled?"Resource options (custom)":"Resource options");
 }
 static int wsEconomyReadResources(DialogState*d,WSEconomy*e){
- e->resourceOverride=wsEconomyOn(d,ID_ECON_OVERRIDE);
+ e->resourceOverride=wsEconomyOn(d,ID_ECON_OVERRIDE)?WS_ECON_MANUAL:
+                     (d->econDraft.resourceOverride==WS_ECON_LEGACY?WS_ECON_LEGACY:WS_ECON_BALANCED);
  e->cropCap=wsEconomyChoice(d,ID_ECON_CROP_CAP);
  e->mineralCap=wsEconomyChoice(d,ID_ECON_ORE_CAP);
  for(int i=0;i<15;i++){
@@ -87,7 +88,7 @@ static int wsEconomyReadResources(DialogState*d,WSEconomy*e){
   e->resourceRate[i]=wsEconomyChoice(d,ID_ECON_RATE+i);
   GetDlgItemTextA(d->window,id,text,sizeof text);
   if(!strcmp(text,"-")||!wsGridParse(text,&e->resourceMin[i],&e->resourceMax[i])){
-   if(e->resourceOverride){
+   if(e->resourceOverride==WS_ECON_MANUAL){
     char message[164];
     snprintf(message,sizeof message,"%s needs Any, a count or a range like 2-5. Use numbers from 0 to 128.",wsEconomyNames[i]);
     wsGridError(d,id,message);return 0;
@@ -101,7 +102,7 @@ static int wsEconomyReadResources(DialogState*d,WSEconomy*e){
  return 1;
 }
 static void wsEconomySetResources(DialogState*d,const WSEconomy*e){
- wsEconomyCheck(d,ID_ECON_OVERRIDE,e->resourceOverride);
+ wsEconomyCheck(d,ID_ECON_OVERRIDE,e->resourceOverride==WS_ECON_MANUAL);
  wsEconomySelect(d,ID_ECON_CROP_CAP,e->cropCap);
  wsEconomySelect(d,ID_ECON_ORE_CAP,e->mineralCap);
  for(int i=0;i<15;i++){

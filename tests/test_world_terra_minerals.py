@@ -74,6 +74,9 @@ def _compile(folder, zig, combined):
         (folder / Path(name).name).write_bytes(data)
     # The historical fixture expects activity alone to permit case 1.
     # Also revoke discovery between actor dispatch and the final sprite.
+    fixture = replace(fixture, b'ore_submit_case(uint32_t which){\n prepare(wsVisibilityEncode(0,0),1);',
+                      b'ore_submit_case(uint32_t which,int map){\n prepare(wsVisibilityEncode(map,0),1);',
+                      'Exercise remembered ore on both surveyable maps')
     fixture = replace(fixture, b'which==0||which==1||which==4', b'which==0||which==4',
                       'Terra fixture discovery expectation')
     fixture = replace(fixture, b'if(oreBridgeMutate==15)',
@@ -102,7 +105,7 @@ class TerraMineralTests(unittest.TestCase):
             lib = _compile(Path(temp.name), zig, name == 'Navy + World')
             cls.addClassCleanup(_ctypes.FreeLibrary, lib._handle)
             lib.terra_draws.argtypes = [ctypes.c_int] * 4 + [ctypes.c_uint]
-            lib.ore_submit_case.argtypes = [ctypes.c_uint]
+            lib.ore_submit_case.argtypes = [ctypes.c_uint, ctypes.c_int]
             cls.profiles[name] = lib
 
     def test_chart_and_viewer_discovery_are_both_required_with_activity_enabled(self):
@@ -114,21 +117,30 @@ class TerraMineralTests(unittest.TestCase):
                             self.assertEqual(lib.terra_draws(0, enemy, fast, 1, viewer), 0b1100)
                             self.assertEqual(lib.terra_draws(0, enemy, fast, 0, viewer), 0)
 
-    def test_unmarked_and_revealed_maps_still_delegate_to_native_draw(self):
+    def test_geography_revealed_requires_viewer_discovery_without_chart(self):
+        for name, lib in self.profiles.items():
+            for fast in (0, 1):
+                for enemy in (0, 1):
+                    for viewer in (0, 3):
+                        with self.subTest(profile=name, fast=fast, enemy=enemy, viewer=viewer):
+                            self.assertEqual(lib.terra_draws(1, enemy, fast, 0, viewer), 0b1100)
+
+    def test_unmarked_and_fully_explored_maps_still_delegate_to_native_draw(self):
         for name, lib in self.profiles.items():
             with self.subTest(profile=name, map=-1):
                 self.assertEqual(lib.terra_draws(-1, 0, 0, 0, 0), 0b1111)
-            for mode in (1, 2):
-                for fast in (0, 1):
-                    for enemy in (0, 1):
-                        with self.subTest(profile=name, map=mode, fast=fast, enemy=enemy):
-                            self.assertEqual(lib.terra_draws(mode, enemy, fast, 0, 0), 0b1111)
+            for fast in (0, 1):
+                for enemy in (0, 1):
+                    with self.subTest(profile=name, map=2, fast=fast, enemy=enemy):
+                        self.assertEqual(lib.terra_draws(2, enemy, fast, 0, 0), 0b1111)
 
     def test_remembered_mine_sprite_rechecks_discovery_and_quantity(self):
         for name, lib in self.profiles.items():
-            for case in (0, 1, 3, 4, 7, 12, 15, 18):
-                with self.subTest(profile=name, case=case):
-                    self.assertEqual(lib.ore_submit_case(case), 0)
+            for mode in (0, 1):
+                # Cases 7 and 15 remove chart coverage, relevant only in Terra.
+                for case in (0, 1, 3, 4, 12, 18) + ((7, 15) if mode == 0 else ()):
+                    with self.subTest(profile=name, map=mode, case=case):
+                        self.assertEqual(lib.ore_submit_case(case, mode), 0)
 
 
 if __name__ == '__main__':

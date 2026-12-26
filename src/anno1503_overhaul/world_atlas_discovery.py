@@ -63,12 +63,12 @@ def apply_atlas_discovery(files: dict[str, bytes]) -> None:
 
     box = b'static int wsChartSeenBox(const WSVisibilityDrawContext*c,float left,float top,float right,float bottom){'
     chart = replace(chart, box, box + b'''
- if(c->view.map==0){
+ if(c->view.map==0||(c->view.map==1&&!c->view.enemy)){
   if(right-left>=1.0f){left+=0.5f;right-=0.5f;}
   if(bottom-top>=1.0f){top+=0.5f;bottom-=0.5f;}
  }''', 'test building footprints at their outer tile centres')
     chart = replace(chart, b'  int seen=wsChartSeenBox(c,wx,wz,wx,wz);',
-        b'  if(c->view.map==0){wx=(float)(uint32_t)wx+0.5f;wz=(float)(uint32_t)wz+0.5f;}\n'
+        b'  if(c->view.map==0||(c->view.map==1&&!c->view.enemy)){wx=(float)(uint32_t)wx+0.5f;wz=(float)(uint32_t)wz+0.5f;}\n'
         b'  int seen=wsChartSeenBox(c,wx,wz,wx,wz);', 'same minimap sample centres as the explored chart')
 
     staged[PRIVATE + 'atlas_discovery.inc'] = atlas_source('atlas_discovery.inc')

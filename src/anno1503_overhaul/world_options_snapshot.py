@@ -102,14 +102,15 @@ def _geo_limits(s, count):
 
 def _economy_limits(s, count):
     """Validate untrusted presets and cached plans independently of the DLL."""
-    if (any(s[name] not in (0, 1) for name in ('customFleet', 'individualCargo', 'resourceOverride'))
+    if (any(s[name] not in (0, 1) for name in ('customFleet', 'individualCargo'))
+            or s['resourceOverride'] not in (0, 1, 2)
             or not 0 <= s['cropCap'] <= 10 or not 0 <= s['mineralCap'] <= 5
             or s['foodGuarantees'] & ~63 or not 0 <= s['customMoney'] <= 100000):
         raise ValueError('Invalid economy controls.')
     for i in range(15):
         lo, hi = s[f'resourceMin{i}'], s[f'resourceMax{i}']
         if (not 0 <= s[f'resourceRate{i}'] <= 4 or not 0 <= lo <= 128 or not 0 <= hi <= 128
-                or s['resourceOverride'] and lo > min(count, hi)):
+                or s['resourceOverride'] == 1 and lo > min(count, hi)):
             raise ValueError('Invalid resource availability or island range.')
     types = tuple(s[f'shipType{i}'] for i in range(3))
     stock = ((1502, 0, 0), (1503, 1504, 1504), (1503, 1502, 1502))

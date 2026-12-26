@@ -69,7 +69,9 @@ The second grid counts only islands without a native settlement, Pirates or Vene
 
 ## Resources and farming
 
-Open **Advanced mode → Map → Resource options**. Leave **Custom resource limits** unchecked to keep the usual fertility and distribution. You can still read the counts on a revealed chart. A covered chart hides them.
+Open **Advanced mode → Map → Resource options**. Leave **Custom resource limits** unchecked for automatic distribution. A revealed chart shows counts for uninhabited islands. A covered chart hides them.
+
+New worlds favour a mix of climates and mountains on islands you can settle. The generator tries to put at least one source of each crop bonus and mineral on these islands before adding duplicates. At Medium fertility it aims for at least half the eligible islands for each resource, rounded up. Very fertile targets every eligible island. Low and Mixed keep their original rolls with a fallback for missing resources. Locks, climate limits, mountain space and starting guarantees can still leave a resource available only through trade. Specialised regions can concentrate several resources on one island.
 
 With the checkbox enabled, use **Crops** or **Minerals** to adjust one resource at a time. The counts cover uninhabited islands only. Native settlements, Pirates and Venetians keep their resources. A mountain with several deposits still counts as one island for each mineral it contains.
 
@@ -80,7 +82,11 @@ With the checkbox enabled, use **Crops** or **Minerals** to adjust one resource 
 
 **Reading the icons.** On a revealed chart, click land to see **Details** or choose the **Staple crops** overlay. Grain, potatoes and hemp (flax for rope) can grow on suitable soil even when the island's icon strip shows only other crops. The ten adjustable crops are tobacco, spices, sugar cane, cotton, grapes, cocoa, hops, silk, indigo and herbs. Their icons indicate favourable conditions. Missing a bonus can reduce effective fertility.
 
-During play in a custom world, hold **Ctrl + Shift** over discovered land to see the soil value on a 0–15 scale and the island bonuses. The reading uses the ground under the pointer, so slopes can shift the sampled spot. Release the keys to dismiss it. The game still decides where a farm can be built. Uncharted land and islands without native discovery give no reading.
+In a custom world, point at a discovered, nonpolar island. **Grain, potatoes and hemp** appear beside the other crops in the bottom bar. Their full green gauges show the island's staple crop suitability and stay steady as the pointer moves. On narrow screens the icons can appear to the left of the original group.
+
+Hold **Ctrl + Shift** to check local soil from 0 to 15 and see the island bonus names. This shortcut also works if the installed artwork cannot be read.
+
+The reading uses the ground plane, so slopes can shift the sampled spot. The game still decides where a farm can be built. Water, uncharted tiles and islands you have yet to discover give no reading.
 
 ### Food Overhaul
 
@@ -132,7 +138,7 @@ A successful move, rotation or replacement locks that island. The other islands 
 
 Open **Presets → Copy world code**. Send the copied text to another player. They can copy it and choose **Paste world code** in their own editor. This includes the generator version, seed, starting selection and world rules. A code contains no saved game or map assets. Use matching generator versions and compatible game features. Copy seed alone leaves the other settings out.
 
-A covered chart hides resource matches, starting markers, island details and generated counts. Opening a revealed map from history, a preset or a pasted code asks first. Update 3 reads Update 1 and Update 2 presets and world codes with the new options disabled. Older editors cannot read Update 3 codes. Use matching Food and Navy modules when your settings depend on them.
+A covered chart hides resource matches, starting markers, island details and generated counts. Opening a revealed map from history, a preset or a pasted code asks first. Update 3 reads Update 1 and Update 2 presets and world codes with the new options disabled. Earlier automatic presets retain the previous distribution. Use **Reset limits** to switch them to the new automatic distribution. Earlier custom limits use the new distribution when regenerated. Existing saves keep their original islands and resources. Older editors cannot read Update 3 codes. Use matching Food and Navy modules when your settings depend on them.
 
 ## Explore in two layers
 
@@ -142,7 +148,9 @@ With **Strict line of sight**, visited areas turn grey on the main map when your
 
 **Strict line of sight** hides wild animals, birds, whales and dolphins beyond your observers' range in all three map modes. Animals continue to move while hidden. Known resource markers remain on the chart.
 
-**Reveal all activity** keeps charted terrain in full colour and leaves unknown areas covered. Geography revealed and Fully explored keep their earlier rendering. The minimap follows discovery at its own resolution and keeps its usual colours.
+**Geography revealed** shows all land and sea from the start. With **Strict line of sight**, terrain outside current sight keeps about 60% of its colour. **Reveal all activity** keeps charted terrain in full colour and leaves unknown areas covered. **Fully explored** retains its original terrain display. The minimap follows discovery at its own resolution and keeps its usual colours.
+
+In new **Geography revealed** and **Unexplored** worlds, finding a mountain and discovering its mineral deposit are separate. A scout or a captain with the Navy Survey skill can discover the mineral. Its symbol stays visible after discovery. Older saves keep any discoveries they already recorded, including flags inherited from earlier island templates.
 
 ### Returning to an older save
 
@@ -152,9 +160,15 @@ Previously discovered 8×8 blocks stay fully charted. New exploration is recorde
 
 ## What was checked for Update 3
 
-The [editor tests](../tests/test_world_menu3.py) exercise the new controls in hidden Windows dialogs. The [resource tests](../tests/test_world_resources3.py) cover disabled overrides, distribution, limits and Food guarantees. The [fleet tests](../tests/test_world_fleet3.py) check synthetic single-player scenes. The [soil tests](../tests/test_world_soil.py) use synthetic terrain and a display buffer. The [format tests](../tests/test_world_geo_formats.py) cover older presets, shared codes, history and the expanded preview.
+The [editor tests](../tests/test_world_menu3.py) exercise the new controls in hidden Windows dialogs. The [resource tests](../tests/test_world_resources3.py) cover disabled overrides, distribution, limits and Food guarantees. The [fleet tests](../tests/test_world_fleet3.py) check synthetic single-player scenes. The [soil tests](../tests/test_world_soil.py) use synthetic terrain, a display buffer and a hidden Windows crop strip at multiple scales. The [format tests](../tests/test_world_geo_formats.py) cover older presets, shared codes, history and the expanded preview.
 
-An offline comparison of the 12 single-player runtimes used seed `3498395320`, 24 mixed islands and zero spacing. It reproduced the Update 2 Trade crossroads plan with overrides off. The variants agreed on the customised resource plan and reproduced all 13 layouts with a custom fleet. The 12 combined runtime and menu adapter pairs were compiled only. Update 3 still needs live single-player testing, including soil label positioning, captain persistence and actual fishery placement. No multiplayer tests were run.
+An offline comparison of the 12 single-player runtimes used seed `3498395320`, 24 mixed islands and zero spacing. It reproduced the Update 2 Trade crossroads plan with the legacy automatic settings. The variants agreed on the customised resource plan and reproduced all 13 layouts with a custom fleet.
+
+The Food and Navy planner also generated seeds 1–100 with 24 mixed islands, Medium fertility, all cultures, Pirates and Venetians. Each seed ran twice with automatic distribution and twice with custom limits. Both sets reproduced their plans and included all ten crop bonuses and all five minerals on uninhabited islands. Smaller worlds or tighter limits may give different results. The 12 combined runtime and menu adapter pairs were compiled only. No multiplayer tests were run.
+
+In a single-player game with Food and Navy, we replayed seed `1748712660` with the same settings before and after the balance changes. Of 14 uninhabited islands, 11 had minerals (previously 3) and 10 had crop bonuses (previously 7). The save matched all 24 preview islands, both starting captains and their cargo.
+
+With **Geography revealed** and **Strict line of sight**, all 21 deposits started undiscovered. The tint outside sight and the three extra crop icons with steady green gauges displayed correctly before and after an in-game reload. After the lead captain took Survey, the next save recorded one salt deposit known to the player. Both ships retained their captains and cargo. All five Food consumption profiles matched the expected values in the running game.
 
 ## What was checked for Update 2
 

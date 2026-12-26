@@ -56,7 +56,7 @@ CHECKS = r"""
    DestroyWindow(w);DeleteObject(d.font);continue;
   }
   CHECK(!displayed(w,ID_ECON_MAP_LINK)&&!displayed(w,ID_ECON_RANGE));
-  CHECK(!d.settings.econ.resourceOverride&&!d.settings.econ.customFleet&&!d.settings.econ.individualCargo);
+  CHECK(d.settings.econ.resourceOverride==2&&!d.settings.econ.customFleet&&!d.settings.econ.individualCargo);
   WSSettings base=d.previewSettings;
   CLICK(ID_MODE);CLICK(ID_ECON_MAP_LINK);
   CHECK(d.page==WS_ECON_CROPS&&displayed(w,ID_ECON_RANGE)&&!displayed(w,ID_ECON_RANGE+10));
@@ -74,14 +74,14 @@ CHECKS = r"""
   d.preferredIsland=-1;d.geoPins[2].flags=0;
   CHECK(!d.previewValid&&ENABLED(ID_ECON_RATE)&&ENABLED(ID_ECON_CROP_CAP));
   EDIT(ID_ECON_RANGE,"8-2");CHECK(!collect(&d)&&d.gridError==ID_ECON_RANGE);
-  CLICK(ID_ECON_OVERRIDE);CHECK(collect(&d)&&!d.settings.econ.resourceOverride);
+  CLICK(ID_ECON_OVERRIDE);CHECK(collect(&d)&&d.settings.econ.resourceOverride==2);
   CLICK(ID_ECON_OVERRIDE);
   EDIT(ID_ECON_RANGE,"1-8");PICK(ID_ECON_RATE,3);PICK(ID_ECON_CROP_CAP,6);
   CLICK(ID_ECON_ORES);CHECK(d.page==WS_ECON_ORES&&fits(&d));
   CHECK(displayed(w,ID_ECON_RANGE+10)&&!displayed(w,ID_ECON_RANGE));
   CHECK(ENABLED(ID_ECON_RANGE+14)&&ENABLED(ID_ECON_ORE_CAP));
   PICK(ID_ECON_RATE+14,2);EDIT(ID_ECON_RANGE+10,"2-9");PICK(ID_ECON_ORE_CAP,4);
-  CHECK(collect(&d)&&d.settings.econ.resourceOverride&&d.settings.econ.resourceMin[0]==1);
+  CHECK(collect(&d)&&d.settings.econ.resourceOverride==1&&d.settings.econ.resourceMin[0]==1);
   CHECK(d.settings.econ.resourceMax[10]==9&&d.settings.econ.resourceRate[0]==3&&d.settings.econ.resourceRate[14]==2);
   CHECK(d.settings.econ.cropCap==6&&d.settings.econ.mineralCap==4);
   WSSettings resources=d.settings;
@@ -92,7 +92,7 @@ CHECKS = r"""
   CHECK(collect(&d)&&d.settings.econ.foodGuarantees==33);
 #endif
   CLICK(ID_ECON_RESET);
-  CHECK(collect(&d)&&!d.settings.econ.resourceOverride&&d.settings.econ.resourceMax[10]==128);
+  CHECK(collect(&d)&&d.settings.econ.resourceOverride==2&&d.settings.econ.resourceMax[10]==128);
 #if WS_ECON_FOOD
   CHECK(d.settings.econ.foodGuarantees==33);
   CLICK(ID_ECON_FOOD);CLICK(ID_ECON_FOOD+5);

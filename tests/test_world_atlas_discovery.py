@@ -43,6 +43,28 @@ class DiscoveryStaging(unittest.TestCase):
 
 
 EDGE = r'''
+__declspec(dllexport) int geography_sight_case(void){
+ WSVisibilityWorld v;
+ prepare(wsVisibilityEncode(1,0),1);
+ if(spyFailure||!wsVisibilityWorldRead(worldBytes,&v))return 1;
+ move_ship(22);
+ if(!chartFixtureObserve(100)||fog_state(&v,20,20)!=1||fog_state(&v,128,128)!=3)return 2;
+ WSVisibilityChartReadView read;
+ if(!wsVisibilityChartReadBegin(&v,&read))return 3;
+ int full=wsAtlasBlockFog(&v,32,2,2),distant=wsAtlasBlockFog(&v,32,16,16);
+ int partial=wsAtlasBlockFog(&v,32,8,2);
+ wsVisibilityChartReadEnd(&read);
+ if(full!=1||distant!=3||partial!=2)return 4;
+ for(uint32_t i=0;i<wsChartActive.tileBytes;i++)if(wsChartActive.tileBits[i])return 5;
+ move_ship(128);
+ if(!chartFixtureObserve(200)||fog_state(&v,20,20)!=3||fog_state(&v,128,128)!=1)return 6;
+ unsigned char *blob=NULL;uint32_t size=0;char error[128];
+ if(!WorldSettingsVisibilitySaveBlob(&blob,&size,error,sizeof error))return 7;
+ int staged=WorldSettingsVisibilityStageBlob(blob,size,error,sizeof error);free(blob);
+ if(!staged||!WorldSettingsVisibilityApplyBlob(worldBytes,error,sizeof error))return 8;
+ if(fog_state(&v,128,128)!=3||!chartFixtureObserve(300)||fog_state(&v,128,128)!=1)return 9;
+ return 0;
+}
 __declspec(dllexport) int huge_edge_case(void){
  WSVisibilityWorld v;
  prepare(0,0);
@@ -218,6 +240,9 @@ class DiscoveryNative(unittest.TestCase):
 
     def test_setup_load_and_last_seen_building(self):
         self.assertEqual(self.lib.sight_case(), 0)
+
+    def test_geography_uses_current_sight_without_creating_terra_history(self):
+        self.assertEqual(self.lib.geography_sight_case(), 0)
 
     def test_last_tile_of_a_huge_world(self):
         self.assertEqual(self.lib.huge_edge_case(), 0)

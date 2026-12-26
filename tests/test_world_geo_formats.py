@@ -226,6 +226,39 @@ class GeoFormatTests(unittest.TestCase):
                     self.assertEqual(restored, expected)
                     self.invoke('validate', restored, target)
 
+    def test_first_v8_presets_and_codes_keep_automatic_and_manual_resources(self):
+        first = b'ws8-def2183e493778cdebf24c40b4ce6acb6b2af7fb117732b377e483ba28267738'
+        unknown = first[:-1] + b'9'
+
+        def with_crc(body):
+            return body + f'.{zlib.crc32(body):08X}'.encode()
+
+        for mode in (0, 1):
+            options = economy(resourceOverride=mode, resourceMin10=1, resourceMax10=3, resourceRate14=3,
+                              foodGuarantees=5, customFleet=1, customMoney=88245, individualCargo=1,
+                              shipType0=1505, shipLevel0=8, shipType1=1501, shipLevel1=3,
+                              shipFood0=25, shipFood1=40, shipBricks2=50)[16:16+snap.ECON_SETTINGS_SIZE]
+            preset = self.invoke('preset', options, 'v8full')
+            code = self.invoke('code', options, 'v8full')
+            current = preset.splitlines()[1].removeprefix(b'GENERATOR=')
+            self.assertNotEqual(current, first)
+            self.assertTrue(code.startswith(b'A1503-3.' + current + b'.'))
+            # Both v8 writers use the same fields. The checksum covers the original header too.
+            old_preset = preset.replace(current, first, 1)
+            old_body = code[:-9].replace(current, first, 1)
+            for kind, raw, expected in (('preset', old_preset, preset), ('code', with_crc(old_body), code)):
+                for target in ('v8', 'v8full'):
+                    with self.subTest(mode=mode, format=kind, target=target):
+                        restored = self.invoke(kind+'-read', raw, target)
+                        self.assertEqual(restored, options)
+                        self.invoke('validate', restored, target, reject=target == 'v8')
+                        self.assertEqual(self.invoke(kind, restored, target), expected)
+            self.invoke('code-read', old_body+code[-9:], 'v8full', reject=True)
+            self.invoke('code-read', with_crc(old_body.replace(first, unknown)), 'v8full', reject=True)
+            self.invoke('code-read', with_crc(old_body[:-1]), 'v8full', reject=True)
+            self.invoke('preset-read', old_preset.replace(first, unknown), 'v8full', reject=True)
+            self.invoke('preset-read', old_preset.replace(b'shipBricks2=50\n', b''), 'v8full', reject=True)
+
     def test_economy_preserves_active_and_inactive_choices(self):
         data = economy(resourceOverride=1, resourceMin3=1, resourceMax3=2, resourceRate14=4,
                        mineralCap=2, cropCap=3, foodGuarantees=37, customFleet=1, customMoney=99999,

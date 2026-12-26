@@ -51,6 +51,9 @@ static int wsEconPlace(WSEconMatch*m,int k,uint32_t*seen){
   if(!(m->support[i]&bit)||(m->assigned[i]&bit)||wsPop(m->assigned[i])>=m->capacity[i])continue;
   /* Retain the selected spread/region pattern before filling new slots. */
   int64_t score=(m->old[i]&bit)?INT64_C(100000000000):0;
+  /* Use a new coast or mountain before stacking bonuses, except when the
+   * player explicitly wants concentrated regions. No extra RNG draws. */
+  if(m->mode!=2)score-=INT64_C(200000000000)*wsPop(m->assigned[i]);
   if(m->mode)for(uint32_t j=0;j<planCount;j++)if(m->assigned[j]&bit){
    int64_t distance=(int64_t)wsResourceCentreDistance(i,j);
    score+=m->mode==1?distance:-distance;
@@ -68,17 +71,11 @@ static int wsEconPlace(WSEconMatch*m,int k,uint32_t*seen){
  }
  return 0;
 }
-static int wsEconHasLimits(const WSEconomy*e,int mineral){
- if(!e->resourceOverride)return 0;
- if(mineral?e->mineralCap:e->cropCap)return 1;
- for(int k=mineral?10:0;k<(mineral?15:10);k++)
-  if(e->resourceMin[k]||e->resourceMax[k]!=128||e->resourceRate[k])return 1;
- return 0;
-}
 static int wsEconAssign(const WSWorldSettings*s,const WSEconAccess*a,int mineral,uint32_t seed,
                         uint32_t*out,char*error,uint32_t cap){
  const WSEconomy*e=&s->econ;
- int limit=e->resourceOverride?(mineral?e->mineralCap:e->cropCap):0;
+ int manual=e->resourceOverride==WS_ECON_MANUAL;
+ int limit=manual?(mineral?e->mineralCap:e->cropCap):0;
  WSEconMatch m={0};
  m.first=mineral?10:0;m.end=mineral?15:10;m.seed=seed;m.mode=s->resourceDistribution;
  uint32_t bits=mineral?0x2fu:WS_OPTIONAL_CROPS,fixed=0;
@@ -90,7 +87,7 @@ static int wsEconAssign(const WSWorldSettings*s,const WSEconAccess*a,int mineral
   m.support[i]=slots?wsResourceSupported(i,mineral):0;
   m.old[i]=out[i]&bits;
  }
- if(!wsEconHasLimits(e,mineral)){
+ if(e->resourceOverride==WS_ECON_LEGACY){
   /* The ordinary profile retains every assignment. Food alone can add a
    * requested bonus, but must never lower density, move a deposit or trade
    * away an existing guarantee for another player. */
@@ -109,11 +106,11 @@ static int wsEconAssign(const WSWorldSettings*s,const WSEconAccess*a,int mineral
  for(int k=m.end-1;k>=m.first;k--)if(!wsEconCover(&m,a,k))
   return wsEconFailure(k,error,cap,"no suitable space near a start. Change climates, caps or seed.");
  for(int k=m.first;k<m.end;k++){
-  int available=0,original=0,rate=e->resourceRate[k];
+  int available=0,original=0,rate=manual?e->resourceRate[k]:0;
   for(uint32_t i=0;i<planCount;i++){
    available+=!!(m.support[i]&wsEconBit[k]);original+=!!(m.old[i]&wsEconBit[k]);
   }
-  int low=e->resourceMin[k],high=e->resourceMax[k];
+  int low=manual?e->resourceMin[k]:0,high=manual?e->resourceMax[k]:128;
   if(!low&&!(fixed&wsEconBit[k]))low=1;
   if(low>high||m.used[k]>high)
    return wsEconFailure(k,error,cap,"raise the maximum to keep essential or nearby resources.");
@@ -123,6 +120,13 @@ static int wsEconAssign(const WSWorldSettings*s,const WSEconAccess*a,int mineral
   if(rate){
    int divisor=1<<(4-rate);
    target=(available+divisor-1)/divisor;
+  }else if(available){
+   /* Inhabited land cannot count toward an automatic target. Base the
+    * target on compatible, usable islands, not the global roll. Keep the
+    * Low/Mixed roll and raise a missing regional good to one if possible. */
+   int fertility=mineral?s->mineralFertility:s->plantFertility;
+   int floor=fertility==0?available:fertility==1?(available+1)/2:1;
+   if(target<floor)target=floor;
   }
   m.goal[k]=target>high?high:target;
   while(m.used[k]<low){
@@ -132,13 +136,19 @@ static int wsEconAssign(const WSWorldSettings*s,const WSEconAccess*a,int mineral
    m.used[k]++;
   }
  }
- /* Explicit rates before automatic density. The residual capacity of a
-  * shared mountain or a per-island cap may limit the rate, never a minimum. */
+ /* Try one source of every remaining type before adding duplicates. Hard
+  * limits and guaranteed starts always win. Tiny, pinned or tightly capped
+  * maps may still have to trade for a type with no room on ordinary land. */
+ for(int k=m.first;k<m.end;k++)if(!m.used[k]&&m.goal[k]){
+  uint32_t seen=0;
+  if(wsEconPlace(&m,k,&seen))m.used[k]++;
+ }
+ /* Explicit rates before additional automatic density. */
  for(int automatic=0;automatic<=1;automatic++){
   int more;
   do{
    more=0;
-   for(int k=m.first;k<m.end;k++)if((!e->resourceRate[k])==automatic&&m.used[k]<m.goal[k]){
+   for(int k=m.first;k<m.end;k++)if((!manual||!e->resourceRate[k])==automatic&&m.used[k]<m.goal[k]){
     uint32_t seen=0;
     if(wsEconPlace(&m,k,&seen)){m.used[k]++;more=1;}
     else m.goal[k]=m.used[k];
