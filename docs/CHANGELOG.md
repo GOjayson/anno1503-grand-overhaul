@@ -2,6 +2,13 @@
 
 <a name="unreleased"></a>
 
+## Unreleased single-player World Settings
+
+- Choose Terra Incognita before the chart opens. Explored areas outside strict sight turn grey and regain colour on approach.
+- Switch between Simple and Advanced views, edit all climate and size ranges in one table, and see which limits conflict.
+- Zoom, pan and filter the chart, revisit the last ten rolls and copy a full world code from Presets.
+- The [editor guide](WORLD_SETTINGS_EDITOR.md) describes the single-player installation and how existing presets and exploration saves work.
+
 ## 0.13.0-beta.1
 
 Changes in the release candidate since [v0.12.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.12.0-beta.1).

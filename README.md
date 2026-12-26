@@ -56,6 +56,8 @@ closes the temporary launch menu after handoff. The
 
 ## What you can customize
 
+**On this branch** the [single-player editor](docs/WORLD_SETTINGS_EDITOR.md) adds a hidden start, a climate grid, chart layers, zoom, map history, world codes and grey fog over previously explored terrain. Leave Local-host multiplayer unchecked to use this editor. The existing beta download keeps the earlier menu shown below.
+
 In a single-player endless game, **Custom world** opens the World Settings
 menu. Preview or regenerate the map, reuse a seed, or load a preset.
 **Original game** uses Anno's built-in setup and generation. Tutorials,

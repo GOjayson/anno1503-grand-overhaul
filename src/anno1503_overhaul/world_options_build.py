@@ -31,8 +31,8 @@ PINNED_RUNTIMES = {
     'world-only': '9a55e5bd6450bee84043f3dfe977defbc40fda10fd7ef9bae7422a964d08f362',
     'food-world': 'a73a048002265774a1007a621822e230981819f19c391c646857ea23739291b8',
 }
-PUBLIC_WORLD_RUNTIME_SHA256 = '818bd00cd22acebf17cfcd414c5129aade4b32481d79449487b99ef388f32bc4'
-CULTURE_WORLD_RUNTIME_SHA256 = '7727194244be9dc8bfe8c86af41a6d2de87bdbadc1774da448644866122e6c43'
+PUBLIC_WORLD_RUNTIME_SHA256 = '10f135b5cee0cc50cdeadb8a97c3978947f56ac20b2e1a732ebc66839238e971'
+CULTURE_WORLD_RUNTIME_SHA256 = 'b40ad3e4d87cc0e51bc61fa5c1f58d80dff1b3b31b3a09851d2704188841c604'
 PINNED_GENERATOR = 'ws6-eb699b0c8b3d23da9c9d3e197e8ad0e2b961562bc51e83d0ef3ad8b03a567a1c'
 REQUIRED_EXPORTS = old.REQUIRED_EXPORTS | {'WorldSettingsSettingsSize', 'WorldSettingsBuildPlan',
     'WorldSettingsPlanCount', 'WorldSettingsPlanIsland', 'WorldSettingsStartingIslandEligible',
@@ -434,6 +434,12 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
             # Stock public single-player already staged this transform.
             stage_terra_minerals(files)
         navy_world._chart_sources(files)
+    # Preserve the frozen pre-drinks and multiplayer profiles. Apply the
+    # editor only to the current single-player build, after Navy sight changes.
+    if (ROUTE_UNIT in UNITS and _public_inputs is not None and not _multiplayer_preview and not unified
+            and (not _food06_profile or _alcohol)):
+        from .world_atlas import apply_singleplayer_atlas
+        apply_singleplayer_atlas(files)
     required_exports = REQUIRED_EXPORTS
     if _multiplayer_preview:
         if _multiplayer_food_world is not None:

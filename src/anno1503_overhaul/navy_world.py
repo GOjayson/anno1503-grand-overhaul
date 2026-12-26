@@ -28,7 +28,7 @@ DEFAULT = navy.DEFAULT.with_name('Navy + World Settings ' + navy.VERSION)
 RUNTIME = 'native/AnnoWorldSettings.dll'
 PLAN = base.ENGINE_PLAN
 SPEC = 'world_patch.json'
-RUNTIME_SHA256 = 'c81c5de09aa2becf5e5412fcbbc600aabc759acd0bb81a0782f900518390a099'
+RUNTIME_SHA256 = '8c09964cfa7d9183b4662d50643a37529c6bf10f1ba1360e9d2148388272682d'
 PINS = 'developer/source/engine_resume/ai_loader/visibility_native_pins.h'
 OBSERVER = source_directory() / 'native/navy_world/observer.inc'
 
@@ -37,15 +37,15 @@ OBSERVER = source_directory() / 'native/navy_world/observer.inc'
 _MANAGED_RUNTIME = {
     (False, False, False): (
         RUNTIME_SHA256,
-        '5bd62a3227541ce1a804f85b04f32615876bf778606bc6165bf4440810661bc3',
+        'c10dcf271710f1a2447dfed425644ca0ef8ac5a642a58042624e56b0f3371dc5',
     ),
     (False, True, False): (
-        'f305cd6db11650ec7e06176198606f135b3924779e09e4a9954422f4868c047d',
-        '2ea4670f73e4562f430017ef056c27a8c2d85cff4a58288cff00d16f4f4db494',
+        'a554a1cc62a6eccf00e2656aa73066f2ddea64e62d9fb6d1407ca8dd4b4610a0',
+        'f6f704b5f9d8fa298388a489602c3498a92323d5c0fb57c297d169d39142fc8f',
     ),
     (False, True, True): (
-        '4bc28143988d92eeeac6fa0717f0f3bb77a89475fc3cfe653a5f8d5b95a12078',
-        '8ef185494c95ab71022a621ae24a6eb21441e5f921ced95abf0a5136d10fe400',
+        '7d4d54a4010dec7c73b0f418a68d4075294ccc910a200d6558225c79117d5338',
+        '1df78d072e58005e1f581364fc7ddd230476bc9c4a54fe4b66445af5a5a5949e',
     ),
     (True, False, False): (
         '91d14e3b79107a600d100d3b6683183d9f1af5c0ee222e6b0c8885962353a684',
@@ -312,6 +312,8 @@ def _candidate(stock, compiler=navy.COMPILER):
         _verify_host(stock, work / 'host', original, files, proof)
         stage_terra_minerals(files)
         _chart_sources(files)
+        from .world_atlas import apply_singleplayer_atlas
+        apply_singleplayer_atlas(files)
         # Keep command-line unit order and normalization identical to the
         # reviewed World builder, while staging only compilation inputs.
         sources = {n: v for n, v in files.items() if n.startswith('developer/source/')
