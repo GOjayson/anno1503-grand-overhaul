@@ -25,16 +25,18 @@ static unsigned char wsAtlasFogCell(const WSVisibilityWorld*v,uint32_t side,uint
  return WS_ATLAS_VISIBLE;
 }
 
-/* Keep a quarter of the colour, preserving alpha and neutral greys. The
- * symmetric luminance weights also work for either red/blue byte order.
- * No additional projection, full-screen pass or observer traversal. */
+/* Keep 3/8 of the original colour. Blend the two outer channels together
+ * in independent 16-bit lanes. Each numerator stays below 2048, including
+ * rounding. Symmetric weights work for either red/blue byte order. */
 static void wsAtlasFogRun(unsigned char*row,uint32_t run){
  for(uint32_t i=0;i<run;i++){
   uint32_t pixel;
   memcpy(&pixel,row+(size_t)i*4u,4);
   uint32_t luma=((pixel&255u)+2u*((pixel>>8)&255u)+((pixel>>16)&255u)+2u)>>2;
-  uint32_t grey=(luma-(luma>>2))*0x010101u;
-  uint32_t result=(pixel&0xff000000u)|(((pixel>>2)&0x003f3f3fu)+grey);
+  uint32_t bias=5u*luma+4u;
+  uint32_t rb=(((pixel&0x00ff00ffu)*3u+bias*0x00010001u)>>3)&0x00ff00ffu;
+  uint32_t g=(((pixel>>8)&255u)*3u+bias)>>3;
+  uint32_t result=(pixel&0xff000000u)|rb|(g<<8);
   memcpy(row+(size_t)i*4u,&result,4);
  }
 }

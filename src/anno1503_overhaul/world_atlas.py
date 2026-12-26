@@ -67,7 +67,7 @@ void wsAtlasAvailability(const WSWorldSettings*s,uint32_t out[18]){
     create = replace(create, b'wsMenuPage(d,0);', b'wsMenuPage(d,8);', 'open overview')
     create = replace(create, b'Strict line of sight shows moving enemies within 48 tiles. Buildings remain as last seen until you return.',
                      b'With strict sight, unknown waters stay dark in Terra Incognita. Explored areas outside sight turn grey. '
-                     b'Buildings remain as last seen. Ships and troops need live sight.', 'fog explanation')
+                     b'Buildings remain as last seen. Ships, troops and wildlife need live sight.', 'fog explanation')
     create = replace(create, b'"AI difficulty"', b'"AI aggression"', 'clarify war settings')
     create = replace(create, b'All islands count, including natives, Pirates and Venetians. Every climate is kept for resources. Overall Island size still applies; choose Mixed on Map for unrestricted sizes.',
                      b'All islands count, including inhabited ones. A dash means no eligible template. Choose Mixed on Map to allow every available size.', 'explain disabled cells')
@@ -163,6 +163,8 @@ static void wsAtlasFillOverlay(HWND);
 
 
 def apply_singleplayer_atlas(files):
+    from .world_atlas_animals import apply_atlas_animals
     from .world_atlas_fog import apply_atlas_fog
     apply_atlas_editor(files)
     apply_atlas_fog(files)
+    apply_atlas_animals(files)

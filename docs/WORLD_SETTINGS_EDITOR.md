@@ -43,6 +43,8 @@ A covered chart hides resource matches, starting markers, island details and gen
 
 ## Explore in two layers
 
-With **Unexplored** and **Strict line of sight**, unexplored land and sea stay dark. Previously visited areas turn grey on the main map when your observers leave. Buildings retain their last seen appearance and moving enemies disappear. Sail back or move a scout into range to restore full colour and current information. Settlements also provide sight. Navy captain bonuses extend sight when installed.
+With **Unexplored** and **Strict line of sight**, unexplored land and sea stay dark. Previously visited areas turn grey on the main map when your observers leave, retaining 37.5% of their original colour. Buildings retain their last seen appearance and moving enemies disappear. Sail back or move a scout into range to restore full colour and current information. Settlements also provide sight. Navy captain bonuses extend sight when installed.
+
+**Strict line of sight** hides wild animals, birds, whales and dolphins beyond your observers' range in all three map modes. Animals continue to move while hidden. Known resource markers remain on the chart.
 
 **Reveal all activity** keeps charted terrain in full colour. It leaves unknown areas covered. Geography revealed and Fully explored keep their earlier rendering. The grey layer uses current observers and the existing saved exploration chart. It adds no new save data and does not change the minimap palette.
