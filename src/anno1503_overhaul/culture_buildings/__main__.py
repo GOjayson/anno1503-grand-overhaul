@@ -296,7 +296,15 @@ def main(argv=None) -> int:
     foundation.add_argument("--save", type=Path, required=True)
     foundation.add_argument("--output", type=Path, required=True)
     foundation.add_argument("--title", default="Venetian foundation")
-    for command in (builder, foundation, commands.add_parser("verify"), commands.add_parser("launch")):
+    from .waterfront_preview import MAX_SAVE_BYTES, MODELS, preview
+    waterfront = commands.add_parser("preview-waterfront", help="Stage a decorative waterfront in a new lab save.")
+    waterfront.add_argument("--save", type=Path, required=True)
+    waterfront.add_argument("--output", type=Path, required=True)
+    waterfront.add_argument("--model", choices=MODELS, required=True)
+    waterfront.add_argument("--island", type=int, required=True)
+    waterfront.add_argument("--x", type=int, required=True, help="Local leftmost house column.")
+    waterfront.add_argument("--y", type=int, required=True, help="Local first house row, with the sea at increasing Y.")
+    for command in (builder, foundation, waterfront, commands.add_parser("verify"), commands.add_parser("launch")):
         command.add_argument("--copy", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
@@ -311,6 +319,26 @@ def main(argv=None) -> int:
             site = commission(args.save, args.output, archive=safe_child(args.copy, "Anlagen.addon", exists=True),
                               food_overhaul=inputs.profile == "on", title=args.title)
             print(f"Completed a 4x4 foundation at {site} in {args.output}.")
+        elif args.command == "preview-waterfront":
+            from ..world_island_rotation import definition_dimensions
+            inputs, _ = verify(args.copy)
+            if not inputs.venetian_water:
+                raise ValueError("Select an experimental Venetian water copy.")
+            source = checked_path(args.save)
+            target = checked_path(args.output, exists=False)
+            if source.suffix.lower() != ".sav" or target.suffix.lower() != ".sav" or target.exists():
+                raise ValueError("Specify a .sav source and a new .sav destination.")
+            if not source.is_file() or source.stat().st_size > MAX_SAVE_BYTES:
+                raise ValueError("Expected a regular save file of at most 64 MiB.")
+            archive = safe_child(args.copy, "Anlagen.addon", exists=True)
+            before = source.read_bytes()
+            result = preview(before, island=args.island, x=args.x, y=args.y, model=args.model,
+                             dimensions=definition_dimensions(archive), food_overhaul=inputs.profile == "on")
+            if source.read_bytes() != before:
+                raise ValueError("The save changed during preview preparation.")
+            with target.open("xb") as stream:
+                stream.write(result)
+            print(f"Created the {args.model} waterfront preview in {target}.")
         elif args.command == "verify":
             verify(args.copy)
             print(f"Verified Culture Buildings copy at {args.copy}.")

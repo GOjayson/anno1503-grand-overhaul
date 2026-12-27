@@ -55,6 +55,53 @@ the target island, matching goods, completed research, one survey in one
 building sector and room for the underwater banks. It refuses to overwrite
 a file. Keep prototype saves separate from ordinary campaigns and multiplayer.
 
+## Compare the three waterfront designs
+
+The `preview-waterfront` command stages a visual test in a **new save**.
+It places three decorative 3×3 Venetian houses beside nine cobbled road
+tiles on dry ground. A 9×5 apron of decorative pier pieces covers the
+bank and extends into the water. The outer wall has two rounded corners
+and two stairways. The command keeps the original elevations and textures.
+It clears only ordinary grass on the plot.
+
+| Model | Surface and waterline |
+|---|---|
+| `plain` | Light paving and a straight wall using Venetian pier 3974 |
+| `stone` | Darker, rough masonry using stone pier 3996 |
+| `mooring` | Light paving with striped mooring poles, bollards and a patterned edge |
+
+Use the same empty coastal site in a dedicated single-player Add-On save
+for all three outputs. Select a verified `--venetian-water` copy matching
+the save's Food setting. The player must have researched stone bridges,
+own the entire 9×9 plot and have the only city on the island. Move ships
+at least six tiles clear. The origin is the first house's island-local
+tile. The first four rows must be level at height 48, with the sea toward
+increasing Y and the last row fully submerged at height 32 or lower.
+
+Set `$inputSave` to the unmodified test save and `$saveFolder` to the
+test profile's save directory. Replace the example island ID and local
+coordinates with those of the selected site.
+
+```powershell
+foreach ($model in 'plain', 'stone', 'mooring') {
+    $target = Join-Path $saveFolder "$([guid]::NewGuid()).sav"
+    python -B -m anno1503_overhaul.culture_buildings preview-waterfront --copy "$copy" --save "$inputSave" --output "$target" --model $model --island 21 --x 110 --y 231
+}
+```
+
+In the game, load each **Riva** save and inspect all four camera angles
+with X. Save in a separate slot, reload it and repeat. In the Food
+Overhaul off run, all three designs retained the same 57 object positions,
+IDs, rotations and heights after reload. The island elevation grid was
+unchanged. Natural shore still shows where the sides meet the bank.
+The three designs also generated successfully with Food Overhaul on.
+Only the off profile received this in-game visual check.
+
+These are staged scenes for comparing the masonry. They add no build
+menu entry, housing simulation, walking surface on the decorative piers
+or support for building on top of them. The functional crossing and paid
+survey remain separate experiments.
+
 ## What the original town does
 
 The [Mercoli template](../legacy/world_settings/developer/source/engine_resume/ai_food/experiment_runtime/world_catalogue.h#L447)

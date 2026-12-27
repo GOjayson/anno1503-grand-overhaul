@@ -97,7 +97,7 @@ def _site(rows):
     return sites[0]
 
 
-def _access(rows, isle, x, y):
+def _access(rows, isle, x, y, *, plot_width=4, plot_height=4):
     west, north, width, height = unpack_from("<4H", isle)
     humans, owners, research = [], [], []
     for tag, player in rows:
@@ -117,7 +117,7 @@ def _access(rows, isle, x, y):
                     raise ValueError("Invalid ship position")
                 sx, sy = unpack_from("<ff", body, 8)
                 if (not isfinite(sx) or not isfinite(sy)
-                        or (x-6 <= sx-west < x+10 and y-6 <= sy-north < y+10)):
+                        or (x-6 <= sx-west < x+plot_width+6 and y-6 <= sy-north < y+plot_height+6)):
                     raise ValueError("Move ships away from the work site and save again")
             elif kind == b"STADT2":
                 if len(body) < 6:
@@ -134,8 +134,8 @@ def _access(rows, isle, x, y):
         if tag != b"ENTRY" or len(record) < 4:
             raise ValueError("Invalid production record")
         u, v = unpack_from("<HH", record)
-        if x <= u < x+4 and y <= v < y+4:
-            raise ValueError("A production record still occupies the survey")
+        if x <= u < x+plot_width and y <= v < y+plot_height:
+            raise ValueError("A production record still occupies the waterfront site")
     return _coverage(_one(fields, b"ID3"), width, height)
 
 
