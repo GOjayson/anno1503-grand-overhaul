@@ -15,14 +15,22 @@ mask. The prototype extends the native pier height and road checks for
 1477 on two reviewed world modules. This keeps the original pier IDs
 and reuses the existing stone bridge technology.
 
-The survey uses a temporary Venetian warehouse façade. It has no storage
-or workers. Place one survey in clear shallows with an entire side next
-to level, owned land. Keep ships away and save under a separate name.
-Run `commission` on the finished save. It removes the survey and raises
-the shore in a **new save**. Reload that save before placing roads or
-buildings. The resulting block is permanent terrain with no additional
-fertility. Keep the pre-conversion save to undo it. There is no live
-terrain editor or second building layer here.
+Use the quay for crossings. To build houses or roads over shallows, use
+the survey to extend the shoreline.
+
+1. **Save before paying for the survey.** The game charges at placement.
+   The converter checks more conditions than the placement preview. Reload
+   the earlier save to recover the cost if the site fails those checks.
+2. Place one survey in clear shallows. All four tiles on one side must
+   touch level, owned land. The city must also own the underwater banks.
+   Leave room for the slopes and move nearby ships away. The temporary
+   warehouse façade has no storage or workers.
+3. Save again under a separate name. Wait for the save to finish, then
+   run `commission`. It consumes the survey and raises the shore in a
+   **new save**. It leaves the source file untouched.
+4. Load the new save in the same test copy. Roads and buildings now use
+   ordinary terrain. Reclamation adds no fertility and is permanent in
+   that save. There is no live terrain editor or second building layer.
 
 Use the matching clean donor for each Food setting. Run these commands
 from the repository root with the original and donor paths set.
@@ -32,11 +40,15 @@ $env:PYTHONPATH = "$PWD/src"
 $copy = "$PWD/.local/game-copies/Venice off"
 python -B -m anno1503_overhaul.culture_buildings build --venetian-water --original-game "$env:ANNO_ORIGINAL" --donor "$env:ANNO_CULTURE_STOCK" --food-overhaul off --copy "$copy"
 python -B -m anno1503_overhaul.culture_buildings launch --copy "$copy"
-python -B -m anno1503_overhaul.culture_buildings commission --copy "$copy" --save "$saveFolder/survey.sav" --output "$saveFolder/new-shore.sav" --title "New shore"
+
+# After placing the survey and saving in the dedicated test profile
+$newSave = Join-Path $saveFolder "$([guid]::NewGuid()).sav"
+python -B -m anno1503_overhaul.culture_buildings commission --copy "$copy" --save "$surveyFile" --output "$newSave" --title "New shore"
 ```
 
-Set `$saveFolder` to the dedicated test profile directory and substitute
-the actual survey filename. For Food Overhaul on, use a different copy,
+Set `$saveFolder` to the dedicated test profile directory and `$surveyFile`
+to the full path of the saved survey. The in-game title can differ from
+the filename. For Food Overhaul on, use a different copy,
 `ANNO_CULTURE_FOOD` and `--food-overhaul on`. Use separate test saves.
 The converter expects a single-player Add-On game, one human city on
 the target island, matching goods, completed research, one survey in one
@@ -68,7 +80,7 @@ cannot establish whether shoppers or carts cross those edges.
 
 - The game help in `Help/Holzpier.htm` describes pedestrian travel over
   wooden piers. `Help/Steinbruecke.htm` describes cart traffic over river
-  bridges. Open-water crossings and cart service on piers need live tests.
+  bridges. The tests below cover short channels within one island.
 - Player piers 2509 and 2529 and Venetian piers 3974 and 3996 are 1×1
   `PIER` models with clear walk and ownership masks. The two player entries
   use surface flags `0x4087` and a model offset of −1.35. The Venetian
@@ -92,15 +104,57 @@ and original NPC entries in all three archives for each Food profile.
 The native replays check placement on shallow, dry and deep tiles. The
 converter tests cover all four shore orientations, exactly 16 newly level
 tiles, unchanged surrounding buildings, and refusal of invalid surveys.
-Both managed test copies converted a prepared survey save with a synthetic
-marker. These checks do not measure traffic.
 
-For the in-game check, compare isolated households and lumberyards with
-stone, wood, Venetian and dry road connections. Leave an unbridged plot
-as a control. Check supplies and timber transfers before and after reload.
-At a second site, place a survey, reload it, convert the save and try a
-Venetian house and street on the new ground. Ship routes, fires, multiplayer,
-new University research and long campaigns need separate investigation.
+## In-game results
+
+Two isolated History Edition Add-On copies ran prepared single-player
+scenarios with stone bridge research already complete. The checks used
+F10 to save and F9 to reload, including a copy of the converted save in
+the test profile's quickload slot. Readings come from the game's saves
+before and after each reload. Automatic house upgrades were disabled.
+
+| Check | Food Overhaul off | Food Overhaul on |
+|---|---|---|
+| Place the missing centre of a five-tile quay and reload | All five tiles retained | All five tiles retained |
+| Connected Venetian house after reload and shopping | 8 residents, 4 goods | 8 residents, 6 goods |
+| Unbridged house across the same channel | No goods | No goods |
+| Timber delivered before saving, then reloaded | 25 t retained | 25 t retained |
+| Survey placed from the menu, saved and reloaded | Marker retained | Marker retained |
+| Converted 4×4 plot after building and reloading | 4 roads, 3×3 home, 8 residents, 4 goods | 4 roads, 3×3 home, 8 residents, 6 goods |
+
+**Shoppers.** The first shallow channel was walkable even without a
+crossing. The deeper control used heights 48, 32, 16, 16, 32, 48 across
+five tiles. Filling the gap with a paid quay tile left terrain heights
+unchanged. The connected household acquired food, leather, cloth and
+salt with Food Overhaul off. With it on, fish, game and potatoes replaced
+the single food supply. The unbridged control lost residents.
+
+**Market carts.** Six lumberyards started with 5 t each. The two- and
+five-tile Venetian crossings, standard stone and wood piers and dry road
+each delivered 5 t. Only the disconnected yard kept its timber. Both
+Venetian and standard markets gave the same results in both copies.
+
+**Reloading a save made during a delivery can lose cargo.** Loading a
+save made after all five pickups but before delivery left stock at 0 t across
+both market types and Food settings. In a separate Food off run, only
+the wood pier and dry road loads had left their yards at save time.
+Continuing without reloading delivered 25 t. Reloading that same save
+delivered 15 t from the other three yards, including both Venetian routes.
+Only goods in transit were lost in these scenarios. Whether this also
+happens in an unmodified game is unknown. Let deliveries finish before
+saving for a reload or conversion.
+
+**Foundation.** The game deducted 48 bricks, 32 wood and 16 tools. The
+marker survived reload without changing the shore. After conversion all
+25 corner heights of the 16 tiles were 48. All 95 previous placements
+on the island were unchanged. Four unpaved road tiles joined two existing
+stall roads. A Venetian Pioneer house placed entirely on the new ground
+grew from five to eight residents after reload. A second reload preserved
+the house, roads and all stocked goods. The bank still has a visible
+texture seam. Only the north-facing land connection was played in-game.
+
+Ship navigation, fires, multiplayer, new University research and long
+campaigns need separate investigation.
 
 ## Reproduce the checks
 

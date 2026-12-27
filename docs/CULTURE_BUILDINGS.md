@@ -246,7 +246,12 @@ and functional buildings unchanged.
 The [Venetian water cities prototype](VENETIAN_WATER_CITIES.md) adds two
 separate choices under **Functional → Venetian** in an opt-in test copy.
 The foot quay and the 4×4 foundation survey require stone bridge research.
-Completing the foundation requires converting a separate single-player save.
+In both Food settings, shoppers and carts crossed the quay. A converted
+plot supported four road tiles and an occupied 3×3 Venetian house through
+reload. Save before paying for a survey, then convert a separate
+single-player save to complete it. Let carts finish deliveries first.
+The [in-game results](VENETIAN_WATER_CITIES.md#in-game-results) cover
+the risk of losing cargo when reloading mid-delivery.
 
 ### Population requirements
 
