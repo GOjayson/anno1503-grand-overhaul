@@ -15,22 +15,25 @@ mask. The prototype extends the native pier height and road checks for
 1477 on two reviewed world modules. This keeps the original pier IDs
 and reuses the existing stone bridge technology.
 
-Use the quay for crossings. To build houses or roads over shallows, use
-the survey to extend the shoreline.
+Use the foot quay for crossings. To build houses or roads over shallows,
+place a survey and choose the **mooring quay** or ordinary shore when
+converting the save. Both choices use the same paid survey.
 
 1. **Save before paying for the survey.** The game charges at placement.
    The converter checks more conditions than the placement preview. Reload
    the earlier save to recover the cost if the site fails those checks.
 2. Place one survey in clear shallows. All four tiles on one side must
    touch level, owned land. The city must also own the underwater banks.
-   Leave room for the slopes and move nearby ships away. The temporary
+   Leave room for the slopes and move nearby ships away. For moorings
+   keep a one-tile border clear on the three sides facing water. The temporary
    warehouse façade has no storage or workers.
 3. Save again under a separate name. Wait for the save to finish, then
    run `commission`. It consumes the survey and raises the shore in a
    **new save**. It leaves the source file untouched.
-4. Load the new save in the same test copy. Roads and buildings now use
-   ordinary terrain. Reclamation adds no fertility and is permanent in
-   that save. There is no live terrain editor or second building layer.
+4. Load the new save in the same test copy. Use the normal construction
+   menu on the 16 centre tiles. The supporting terrain change adds no
+   fertility and is permanent in that save. There is no live terrain
+   editor or second building layer.
 
 Use the matching clean donor for each Food setting. Run these commands
 from the repository root with the original and donor paths set.
@@ -43,7 +46,7 @@ python -B -m anno1503_overhaul.culture_buildings launch --copy "$copy"
 
 # After placing the survey and saving in the dedicated test profile
 $newSave = Join-Path $saveFolder "$([guid]::NewGuid()).sav"
-python -B -m anno1503_overhaul.culture_buildings commission --copy "$copy" --save "$surveyFile" --output "$newSave" --title "New shore"
+python -B -m anno1503_overhaul.culture_buildings commission --mooring --copy "$copy" --save "$surveyFile" --output "$newSave" --title "Venetian moorings"
 ```
 
 Set `$saveFolder` to the dedicated test profile directory and `$surveyFile`
@@ -54,6 +57,37 @@ The converter expects a single-player Add-On game, one human city on
 the target island, matching goods, completed research, one survey in one
 building sector and room for the underwater banks. It refuses to overwrite
 a file. Keep prototype saves separate from ordinary campaigns and multiplayer.
+
+## Build on the mooring quay
+
+`commission --mooring` creates a level 4×4 stone deck surrounded on three
+sides by Venetian piers. Omit `--mooring` for the earlier grassy shore.
+The deck uses the existing Fels02 terrain texture, leaving each tile free
+for construction. The wall, striped poles, bollards and stairs use native
+`PIER` records at height 48. These outer tiles carry traffic and occupy
+their own building slots. Keep boat routes clear of the foundation.
+
+The diagram shows the tested layout with land to the north. The converter
+rotates the edge pieces to face the water. A side can start one tile later
+where the landward tip already contains level land or a fishing ground.
+An obstruction anywhere else on the rim stops the conversion.
+
+```text
+                  Land
+             ↓           ↓
+         ·   =   =   =   =   ·
+         B   H   H   H   =   P
+         |   H   H   H   =   |
+         P   H   H   H   F   B
+         C   R   S   S   M   C
+                  Sea
+```
+
+The deck starts empty. In this example a player built a 3×3 residence
+(`H`), a food stall (`F`) and six paved road tiles (`=`). The two dots
+mark the optional tips. The sides use plain walls, bollards (`B`) and
+poles (`P`). The front has rounded corners (`C`), red and mixed poles
+(`R`, `M`) and twin stairs (`S`).
 
 ## Compare the three waterfront designs
 
@@ -97,10 +131,9 @@ unchanged. Natural shore still shows where the sides meet the bank.
 The three designs also generated successfully with Food Overhaul on.
 Only the off profile received this in-game visual check.
 
-These are staged scenes for comparing the masonry. They add no build
-menu entry, housing simulation, walking surface on the decorative piers
-or support for building on top of them. The functional crossing and paid
-survey remain separate experiments.
+These staged scenes compare masonry. They add no build menu entry,
+housing simulation or walking surface on the decorative piers. For a
+playable deck, start from a paid survey and use `commission --mooring`.
 
 ## What the original town does
 
@@ -153,6 +186,47 @@ converter tests cover all four shore orientations, exactly 16 newly level
 tiles, unchanged surrounding buildings, and refusal of invalid surveys.
 
 ## In-game results
+
+### Mooring quay
+
+Both verified test copies used their own previously saved, paid survey
+on the north-connected shore at Plantau. The conversion left 16 free
+deck tiles and added 12 pier pieces. One side met level ground and the
+other met a fish resource. All building and road placements on the deck
+used the in-game construction menu.
+
+| Observed after quicksave, quickload and a fresh save | Food Overhaul off | Food Overhaul on |
+|---|---|---|
+| Venetian Pioneer household | 8 residents, 4 goods | 8 residents, 6 goods |
+| Added food stall after the first reload | Retained | Retained |
+| Paved road tiles after the second reload | 6 | 6 |
+| Pier pieces retained with original rotation and height | 12 of 12 | 12 of 12 |
+| All island placements unchanged on the second reload | 115 of 115 | 115 of 115 |
+
+Both homes started with five residents. Before adding the stall, the
+residents obtained leather, cloth and salt on shore along with food
+(off) or fish, game and potatoes (on). The second reload preserved the
+household inventory categories, stall record, road junction and both the
+height and texture grids of the commissioned island. The joins between
+shallow textures and natural shoreline can still be visible.
+
+**Separate routing checks.** Deep channels forced shoppers and market
+carts across four different routes made from the same native pier IDs.
+Three five-tile crossings used plain piers, the side with bollards and
+poles, and the front with its stairs and striped poles. A seven-tile
+detour tested four right-angle turns. There was also a dry-road control
+and an unbridged channel. All five connected homes stocked all tested
+goods with both Food settings. The unbridged home received none. In both
+cart runs the five connected lumberyards delivered 5 t each. The sixth
+retained its 5 t. All 25 t remained in storage after reload.
+
+Corner orientation matters. In an additional Food off check, using
+corner pieces as straight segments blocked both shoppers and carts.
+The commissioned quay turns the corners to face outwards. Only the
+north-connected deck was tested in-game. Synthetic saves cover all four
+shore orientations.
+
+### Foot quay and ordinary foundation
 
 Two isolated History Edition Add-On copies ran prepared single-player
 scenarios with stone bridge research already complete. The checks used

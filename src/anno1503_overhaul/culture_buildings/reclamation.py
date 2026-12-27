@@ -68,12 +68,17 @@ def _raise_shore(grid, width, x, y, owned):
     return block, raised, changed
 
 
-def _texture(u, v, land, z):
-    # GFXID encodes an 8x8 atlas and a two-bit rotation. Repeat the 3x3
-    # centre seen at (32,32) in Mercoli. Use existing sand and shallows
-    # on the graded margin so a raised tile never shows deep ocean.
+def _texture(u, v, land, z, *, mooring=False):
+    # GFXID stores two three-bit selectors and a two-bit rotation. Each
+    # axis has six UV divisions. The 3x3 repeat follows Mercoli at (32,32).
     if land:
-        return (120 << 8) | ((2-v % 3) << 5) | ((u % 3) << 2) | 1
+        # The Fels02 atlas provides neutral stone under ordinary roads and
+        # houses without occupying their building slot.
+        atlas = 20 if mooring else 120
+        return (atlas << 8) | ((2-v % 3) << 5) | ((u % 3) << 2) | 1
+    if mooring:
+        # The deep row of Untiefen01 keeps sand from showing below the wall.
+        return (23 << 8) | ((3+u % 3) << 5) | (5 << 2)
     bank = 25 if max(z) >= 32 else 23
     return (bank << 8) | ((1+u % 3) << 5) | ((3+v % 3) << 2)
 
@@ -105,7 +110,48 @@ def _check_features(tag, part, changed):
             pos += 8+size
 
 
-def _records(tag, chunk, width, height, dimensions, changed, block, raised):
+def _mooring_rim(x, y, side, grid, width, parts, dimensions):
+    """Orient the native Venetian PIER pieces around a free 4x4 interior."""
+    turns = "NESW".index(side)
+    rim = {}
+    tips = set()
+
+    def pier(u, v, ident, direction):
+        if dimensions.get(ident) != (1, 1):
+            raise ValueError(f"Unexpected Venetian pier footprint for {ident}")
+        tip = v == 0
+        for _ in range(turns):
+            u, v = _SIZE-1-v, u
+        point = x+u, y+v
+        if tip:
+            tips.add(point)
+            if _corners(grid, width, *point) == (_LAND,)*4:
+                return
+        rim[point] = ident | ((direction-turns) % 4) << 14
+
+    # Mercoli corners at the left and right ends face rotations 3 and 0.
+    for i, ident in enumerate((3981, 3982, 3977, 3977, 3983, 3981)):
+        pier(i-1, _SIZE, ident, 3 if i == 0 else 0)
+    for i, (left, right) in enumerate(((3974, 3974), (3988, 3975), (3974, 3974), (3975, 3988))):
+        pier(-1, i, left, 3)
+        pier(_SIZE, i, right, 1)
+
+    # Natural shores can reach one tile farther on one side. Shorten only
+    # the two landward ends to leave existing fishing grounds intact.
+    for tag, part in parts:
+        if tag != b"GELAENDE":
+            continue
+        if len(part) < 6 or (len(part)-6) % 6:
+            raise ValueError("Incomplete shore object list")
+        ox, oy, _, _ = unpack_from(_EXTENT, part)
+        for raw, flags, _, dx, dy in iter_unpack(_PLACEMENT, part[6:]):
+            point = ox+dx, oy+dy
+            if point in tips and raw & 0x3fff == 11 and not flags:
+                rim.pop(point, None)
+    return rim
+
+
+def _records(tag, chunk, width, height, dimensions, affected, block, raised, rim):
     if len(chunk) < 6 or (len(chunk)-6) % 6:
         raise ValueError("Incomplete shore object list")
     x, y, w, h = unpack_from(_EXTENT, chunk)
@@ -113,24 +159,29 @@ def _records(tag, chunk, width, height, dimensions, changed, block, raised):
         raise ValueError("Object sector exceeds the island")
     ground = tag == b"GELAENDE"
     new_grass = {(u-x, v-y) for u, v in block if x <= u < x+w and y <= v < y+h} if ground else set()
-    records = []
-    touched = bool(new_grass)
+    records = [(word, 0, _LAND, u-x, v-y) for (u, v), word in rim.items()
+               if tag == b"PROD2" and x <= u < x+w and y <= v < y+h]
+    if any(max(dx, dy) > 127 for _, _, _, dx, dy in records) or any(
+            max(dx, dy) > 127 for dx, dy in new_grass):
+        raise ValueError("Foundation exceeds its sector's signed offsets")
+    touched = bool(new_grass or records)
     for raw, flags, level, dx, dy in iter_unpack(_PLACEMENT, chunk[6:]):
         ident = raw & 0x3fff
         a, b = dimensions.get(ident, (0, 0))
         if raw & 0x4000:
             a, b = b, a
         u, v = x+dx, y+dy
+        # A multi-tile anchor can be repeated across a sector boundary.
         if not (a and b and 0 <= u < u+a <= width and 0 <= v < v+b <= height):
             raise ValueError(f"Unknown or out-of-bounds shore object {ident}")
-        if (a == b == 1 and (u, v) in changed) or (
-            (a, b) != (1, 1) and not changed.isdisjoint(product(range(u, u+a), range(v, v+b)))
+        if (a == b == 1 and (u, v) in affected) or (
+            (a, b) != (1, 1) and not affected.isdisjoint(product(range(u, u+a), range(v, v+b)))
         ):
             # A bare grass square is replaceable. A fish resource may stay
             # on a sloped bank but must never become dry or be deleted.
             if not ground or (a, b) != (1, 1) or ident not in (2, 11) or flags:
                 raise ValueError(f"Shore occupied by object {ident} at {(u, v)}")
-            if (u, v) in block:
+            if (u, v) in block or (u, v) in rim:
                 if ident != 2:
                     raise ValueError("Reclamation would cover a fish resource")
                 continue
@@ -145,8 +196,11 @@ def _records(tag, chunk, width, height, dimensions, changed, block, raised):
 
 
 def reclaim(isle: bytes, x: int, y: int, side: str, *,
-            dimensions: Mapping[int, Point], owned: Set[Point]) -> bytes:
+            dimensions: Mapping[int, Point], owned: Set[Point], mooring: bool = False,
+            production: Set[Point] = frozenset()) -> bytes:
     """Raise exactly 4×4 tiles from the local upper left (x,y) in owned shallows."""
+    if type(mooring) is not bool:
+        raise ValueError("Choose either an ordinary foundation or a mooring quay")
     if not isinstance(isle, bytes) or not 12 <= len(isle) <= 64 * 1024 * 1024:
         raise ValueError("Invalid INSEL5 payload")
     width, height = unpack_from("<HH", isle, 4)
@@ -165,9 +219,19 @@ def reclaim(isle: bytes, x: int, y: int, side: str, *,
         if p not in owned or _corners(grid, width, *p) != (_LAND,)*4:
             raise ValueError("The land side must touch four owned level tiles")
     block, raised, changed = _raise_shore(grid, width, x, y, owned)
+    rim = _mooring_rim(x, y, side, grid, width, parts, dimensions) if mooring else {}
+    affected = changed.union(rim)
+    if not production.isdisjoint(affected if mooring else block):
+        raise ValueError("A production record still occupies the waterfront site")
+    if not affected <= owned:
+        raise ValueError("The city must own the complete mooring quay")
     for u, v in changed:
         z = _corners(raised, width, u, v)
-        pack_into("<H", graphics, 2*(v*width+u), _texture(u-x, v-y, (u, v) in block, z))
+        at = 2*(v*width+u)
+        # Keep the original beach where the sides blend into the shore.
+        if not mooring or (u, v) in block or (u, v) in rim or max(z) <= 32:
+            texture = _texture(u-x, v-y, (u, v) in block, z, mooring=mooring)
+            pack_into("<H", graphics, at, texture)
         # Fill has no agricultural bonus.
         fertility[v*width+u] = 0
 
@@ -183,16 +247,16 @@ def reclaim(isle: bytes, x: int, y: int, side: str, *,
         elif tag == b"FRUCHTBAR":
             part = bytes(fertility)
         elif tag in (b"HIRSCH", b"BERGWERK2", b"OCCUR"):
-            _check_features(tag, part, changed)
+            _check_features(tag, part, affected)
         elif tag in (b"GELAENDE", b"PROD2", b"FLUESSE"):
-            part = _records(tag, part, width, height, dimensions, changed, block, raised)
+            part = _records(tag, part, width, height, dimensions, affected, block, raised, rim)
             if tag in layers:
                 tx, ty, tw, th = unpack_from(_EXTENT, part)
-                covered = {p for p in changed if tx <= p[0] < tx+tw and ty <= p[1] < ty+th}
+                covered = {p for p in affected if tx <= p[0] < tx+tw and ty <= p[1] < ty+th}
                 if covered & layers[tag]:
                     raise ValueError("Overlapping object sectors on the shore")
                 layers[tag].update(covered)
         result += _chunk(tag, part)
-    if any(covered != changed for covered in layers.values()):
+    if any(covered != affected for covered in layers.values()):
         raise ValueError("Missing object sectors on the shore")
     return bytes(result)
