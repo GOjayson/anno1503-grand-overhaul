@@ -30,13 +30,13 @@ class Style:
 
 # Column order for the style names, residences and decorative entries below.
 LABEL_LANGUAGES = ("en", "de", "nl", "fr", "it", "es")
-# Both art rows follow Pioneer, Settler, Citizen, Merchant, Aristocrat. Keep the
-# original first row at its published IDs. Adjacent tiers can share a design.
+# Both art rows follow Pioneer, Settler, Citizen, Merchant, Aristocrat. Keep
+# the published IDs stable when changing the art. Adjacent tiers can share a design.
 STYLES = (
     Style("VENETIAN", "Venetian Buildings|Venezianische Gebäude|Venetiaanse gebouwen|Bâtiments vénitiens|Edifici veneziani|Edificios venecianos",
           "Venetian Residence|Venezianisches Wohnhaus|Venetiaans woonhuis|Maison vénitienne|Casa veneziana|Casa veneciana", RESIDENCE_ID,
           tuple(art for _, _, art in TIER_SOURCES),
-          (3951, 3972, 3969, 3960, 3969), range(3950, 3999)),
+          (3951, 3972, 3969, 3960, 3953), range(3950, 3999)),
     Style("AFRICAN", "African Buildings|Afrikanische Gebäude|Afrikaanse gebouwen|Bâtiments africains|Edifici africani|Edificios africanos",
           "African Residence|Afrikanisches Wohnhaus|Afrikaans woonhuis|Maison africaine|Casa africana|Casa africana", AFRICAN_RESIDENCE,
           AFRICAN_TIER_ART,
@@ -330,13 +330,12 @@ def residence_footprint(ident: int) -> tuple[int, int]:
 def categories():
     """Return the ten ordered data-only menu categories and labels for all six languages."""
     from .culture_menu import CultureBuilding, CultureCategory
-    from .roles import EXTRA_LABELS, panel_names, working_labels
+    from .roles import ARISTOCRAT_TITLES, EXTRA_LABELS, decoration_names, panel_names, working_labels
 
-    suffixes = _labels("decorative|Dekoration|decoratie|décoration|decorazione|decoración")
     groups = []
     for style in STYLES:
         house_labels = _labels(style.residence_labels)
-        aristocrat_labels = {
+        aristocrat_tooltips = {
             "en": house_labels["en"].replace("Residence", "Aristocrat Residence"),
             "de": house_labels["de"] + " (Aristokraten)",
             "nl": house_labels["nl"] + " (aristocraten)",
@@ -347,8 +346,8 @@ def categories():
         working = [
             CultureBuilding(style.first, house_labels, "residence", style.houses[1:4],
                             art_source=style.housing[0]),
-            CultureBuilding(style.houses[-1], aristocrat_labels, "aristocrat",
-                            art_source=style.housing[-1]),
+            CultureBuilding(style.houses[-1], _labels(ARISTOCRAT_TITLES[style.key]), "aristocrat",
+                            art_source=style.housing[-1], tooltips=aristocrat_tooltips),
         ]
         decorations = []
         for source in style.source_ids:
@@ -359,11 +358,8 @@ def categories():
                 role = working_labels(source, FUNCTIONAL[source], labels)
                 working.append(CultureBuilding(WORK_IDS[source], panel_names(role), "industry",
                                                HIDDEN_LEVELS.get(source, ()), art_source=source, tooltips=role))
-            # The mode name is also visible after placing a decoration and
-            # selecting it in a town containing the working counterpart.
-            for lang, suffix in suffixes.items():
-                labels[lang] += f" ({suffix})"
-            decorations.append(CultureBuilding(OBJECT_IDS[source], labels, art_source=source))
+            titles, tooltips = decoration_names(source, labels)
+            decorations.append(CultureBuilding(OBJECT_IDS[source], titles, art_source=source, tooltips=tooltips))
         for ident, (source, _) in EXTRA_JOBS.items():
             if source in style.source_ids:
                 role = _labels(EXTRA_LABELS[ident])
@@ -386,7 +382,8 @@ def save_targets() -> dict[int, tuple[str, str, bool]]:
                     for ident in residence_ids(base):
                         targets[ident] = (style, tier, True)
             else:
-                targets[building.ident] = (style, building.labels["en"], False)
+                labels = building.tooltips if building.icon == "ornament" and building.tooltips else building.labels
+                targets[building.ident] = (style, labels["en"], False)
                 for level, ident in enumerate(building.alternate_ids, 2):
                     targets[ident] = (style, f"{building.labels['en']} {level}", False)
     return targets

@@ -63,7 +63,7 @@ class CultureRegistryTests(unittest.TestCase):
                     self.assertFalse(targets[entry.ident][2])
                 for building in (*category.buildings, *category.functional):
                     self.assertEqual(set(building.labels), LANGUAGES)
-                    self.assertTrue(all(0 < len(label.encode("cp1252")) <= 72
+                    self.assertTrue(all(0 < len(label.encode("cp1252")) <= 31
                                         for label in building.labels.values()))
                     self.assertIsInstance(building.art_source, int)
                     self.assertTrue(3000 <= building.art_source < 4000)
@@ -72,6 +72,36 @@ class CultureRegistryTests(unittest.TestCase):
                         seen.add(ident)
         self.assertEqual(set(targets), seen)
         self.assertEqual(len(seen), 196 + 2 * 50 + len(FUNCTIONAL) + 32 + 8 + len(EXTRA_JOBS))
+
+    def test_short_titles_keep_the_full_menu_descriptions_in_every_language(self):
+        categories = full_cultures.categories()
+        selector = culture_menu._selector(categories)
+        tooltips = {cell.ident: cell.labels for grid in selector.grids for cell in grid.cells}
+        modes = {
+            "en": ("decorative", "decor"), "de": ("Dekoration", "Deko"),
+            "nl": ("decoratie", "sier"), "fr": ("décoration", "déco"),
+            "it": ("decorazione", "dec."), "es": ("decoración", "dec."),
+        }
+        for language, (mode, short) in modes.items():
+            titles = set()
+            for category in categories:
+                with self.subTest(language=language, culture=category.key):
+                    pioneer, aristocrat, *_ = category.functional
+                    title = selector.names[aristocrat.ident][language]
+                    titles.add(title)
+                    self.assertNotEqual(title, pioneer.labels[language])
+                    self.assertNotEqual(title, tooltips[aristocrat.ident][language])
+                    self.assertEqual(selector.names[aristocrat.ident + 1][language], title)
+                    for building in category.buildings:
+                        asset = full_cultures._labels(full_cultures.ASSETS[building.art_source])[language]
+                        tooltip = f"{asset} ({mode})"
+                        self.assertEqual(tooltips[building.ident][language], tooltip)
+                        panel = selector.names[building.ident][language]
+                        if len(tooltip.encode("cp1252")) > 31:
+                            self.assertTrue(panel.endswith(f" ({short})"), panel)
+                        else:
+                            self.assertEqual(panel, tooltip)
+            self.assertEqual(len(titles), len(categories))
 
     def test_separate_save_ids_for_each_mode_and_legacy_ornaments(self):
         from anno1503_overhaul.culture_buildings.functional import FUNCTIONAL
@@ -205,6 +235,7 @@ class CultureRegistryTests(unittest.TestCase):
             replace(first, buildings=(replace(building, ident=culture_menu.SELECTOR_ID),)),
             replace(first, buildings=(replace(building, alternate_ids=(building.ident,)),)),
             replace(first, buildings=(replace(building, labels={"en": "Only English"}),)),
+            replace(first, buildings=(replace(building, labels={**building.labels, "fr": "é" * 32}),)),
             replace(first, buildings=(replace(building, icon="unregistered"),)),
             replace(first, key=second.key + "OTHER"),
         ):
@@ -332,6 +363,26 @@ class CultureLocaleTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "text input"):
                         culture_menu._localized_selector(effective + b"!", path, self.selector,
                                                         expected_text=effective)
+
+    def test_french_aristocrat_titles_and_tooltips_with_both_diets(self):
+        path = Path("Languages/Fra/Texte.dat")
+        original = self.texts["Fra"]
+        reported = (
+            (1700, "Aristocrates vénitiens", "Maison vénitienne (aristocrates)"),
+            (2380, "Aristocrates amérindiens", "Tente amérindienne (aristocrates)"),
+            (2480, "Aristocrates polynésiens", "Maison polynésienne (aristocrates)"),
+        )
+        for food in (False, True):
+            effective = localized_food_text("Fra", original) if food else original
+            output = culture_menu._localized_selector(effective, path, self.selector, expected_text=effective)
+            start, end = menu._section(output, b"[ANLAGEN]")
+            names = output[start:end].decode("cp1252").splitlines()
+            tooltips = output[:start].decode("cp1252").splitlines()
+            for base, title, tooltip in reported:
+                with self.subTest(food=food, base=base):
+                    self.assertEqual(tooltips.count(tooltip), 1)
+                    for ident in (base, base + 1):
+                        self.assertEqual(names.count(f"{ident}:{title}"), 1)
 
     def test_accented_labels_use_the_packs_encoding_and_line_endings(self):
         path = Path("Languages/Fra/Texte.dat")

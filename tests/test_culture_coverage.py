@@ -80,8 +80,21 @@ class WorkingRecipeTests(unittest.TestCase):
                 self.assertIn(other, style.source_ids)
                 used.update((primary, other))
         existing = {art for style in catalogue.STYLES for art in style.housing}
-        self.assertEqual(used - existing, {3951, 3972})
-        self.assertEqual(len(used), 39)
+        self.assertEqual(used - existing, {3951, 3969, 3972})
+        self.assertEqual(len(used), 40)
+
+    def test_venetian_terrace_stays_with_citizens_and_workshops_keep_their_jobs(self):
+        venice = next(style for style in catalogue.STYLES if style.key == "VENETIAN")
+        pairs = dict(zip(venice.houses, zip(venice.housing, venice.alternate_housing, strict=True), strict=True))
+        self.assertEqual(pairs, {
+            1620: (3952, 3951),
+            1640: (3954, 3972),
+            1660: (3953, 3969),  # House III and Terrace house
+            1680: (3979, 3960),  # Shoemaker's house and Palazzo
+            1700: (3960, 3953),  # Palazzo and House III
+        })
+        self.assertEqual(FUNCTIONAL[3979], 1027)
+        self.assertEqual(EXTRA_JOBS[1474], (3979, 1027))
 
     def test_residential_selector_rejects_repeated_or_mismatched_art(self):
         head = b"\x04\x04" + bytes(54)

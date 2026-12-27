@@ -1,7 +1,7 @@
 # Culture Buildings
 
-> The **v0.13.0-beta.1 candidate** changes the sizes and IDs of working
-> homes. Use a fresh modded copy. Keep older towns with their matching
+> **v0.13.0-beta.1** changed the sizes and IDs of working homes.
+> Use a fresh modded copy. Keep older towns with their matching
 > installation. See [House variations](#house-variations) for plot sizes.
 
 Select **Culture Buildings** in [Windows Setup](INSTALLER.md) and choose
@@ -41,6 +41,11 @@ to read the action.
   check its role. For example, the Venetian fish hall is a market and the
   Doge's Palace is a medium fort. Some designs are only in Decorative.
 
+The selection panel uses short names for Aristocrat households in all six
+languages. In French, both Venetian Aristocrat homes use **Aristocrates vénitiens**.
+Long decorative names use a shorter marker such as **(déco)** in French.
+Hover over the build button to read the full description.
+
 In **Functional → Venetian**, choose the **Venetian fishing hut** and use a
 fish-bearing coast. The player fishery costs 180 coins, six wood and two
 tools. The Inuit hut uses the same recipe with its dock rotated to face
@@ -61,11 +66,24 @@ with the first design. Anno can pick again when the tier changes. Neighbours
 can match.
 For a specific façade without residents, choose it under **Decorative**.
 
-The 100 working house records use 39 original designs. Venetian Pioneers
-can now live in the Town house and Settlers in the Tower house. Some
-cultures share designs across tiers, so check the household panel to see
-the current population tier. Both appearances have the same plot size,
-price, capacity and requirements.
+The 100 working house records use 40 original designs. Some cultures share
+designs across tiers, so check the household panel to see the current
+population tier. Both appearances have the same plot size, price,
+capacity and requirements.
+
+| Venetian household | First appearance | Second appearance |
+| --- | --- | --- |
+| Pioneer | House II | Town house |
+| Settler | House IV | Tower house |
+| Citizen | House III | Terrace house |
+| Merchant | Tailor façade | Palazzo |
+| Aristocrat | Palazzo | House III |
+
+The Merchant façade is the **Shoemaker's house** design also used by the
+Tailor. The household has no workshop job. Compared with v0.13.0-beta.1,
+two Venetian variants that used the Terrace house now have red roofs.
+Their IDs are unchanged, so an existing Merchant or Aristocrat home
+using one of those IDs may look different in this build.
 
 Most functional homes now fit a **3×3** plot. Leave **4×4** for all
 Polynesian homes and for Mongolian Aristocrats. Mongolian Pioneers use
@@ -290,6 +308,11 @@ copy. Use separate saves for each Food profile.
 
 ## Validation
 
+The revised Venetian façades and shorter panel titles have automated
+coverage. The live checks below predate these changes. The next in-game
+pass should check the Venetian street view and both appearances of the
+Venetian, Native American and Polynesian Aristocrat homes in French.
+
 ### House variations
 
 The Dutch single-player checks used separate towns for placement,
@@ -417,7 +440,7 @@ did not cover progression through every population milestone.
 - Six working models previously referenced a fourth palette. Loading the
   African goat shed stalled the game before the town appeared. The builder
   now reuses empty slots within the three supported by the game. Tests
-  check all 20,166 texture references added to each archive.
+  check all 20,256 texture references added to each archive.
 - With Food Off, five stock buildings already fill the food producer index.
   Both coastal fisheries, the ice fishers' twin huts and the Pirate farm
   skip duplicate registration. Food 0.6 splits the food outputs and keeps

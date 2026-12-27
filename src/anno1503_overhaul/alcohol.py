@@ -163,12 +163,12 @@ def _culture_policy(source: Path, sizes: dict) -> tuple[dict, dict]:
     outputs = {
         **alcohol_culture_native.OUTPUT_SHA256,
         **alcohol_culture_archives.OUTPUT_SHA256,
-        "Texte.dat": "b1f492948dfd6359443cf6bc0448240fd1331201d26bacaa9d75ca92912ce6b8",
-        "Languages/Texte.dat": "7c84aa781bd3f794a14f6d938c0857cfc91eb6a05e2e6ecf3be7851d7e8f08fc",
+        "Texte.dat": "f0c796fa127b890cad077603e6720e55d29fc05924d08110e178c9ef6caf0933",
+        "Languages/Texte.dat": "285fe9df74109e1f67e816b73f2c287523bb1f534a7d7fc26675594df26120ab",
     }
     locales = vanilla.installed_locales(source)
     if "Nl" in locales:
-        outputs["Languages/Nl/Texte.dat"] = "9ab1fa9e7c01350ef41ea9bd66e4cab120b450f49c3175ed3bad390d97d1a59e"
+        outputs["Languages/Nl/Texte.dat"] = "fb86a9dd3c1c97250f55ab7585209fe7180f9eeb13aa68c5f490a126eada18d3"
     for path, template in menu.atlas_paths(locales):
         for suffix in (".inc", ".tex"):
             outputs[path.with_suffix(suffix).as_posix()] = (

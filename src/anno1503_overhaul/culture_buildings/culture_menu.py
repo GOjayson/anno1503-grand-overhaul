@@ -10,6 +10,7 @@ from ..world_runtime_build import PE
 from . import menu
 from .full_cultures import LABEL_LANGUAGES
 from .residence import residence_ids
+from .roles import PANEL_TITLE_BYTES
 
 
 # Each detour replaces complete stock instructions in both reviewed View.dll builds.
@@ -137,11 +138,11 @@ MARKER_FONT = {
 }
 
 
-def _labelset(labels):
+def _labelset(labels, max_bytes=72):
     if set(labels) != set(LABEL_LANGUAGES):
         raise ValueError("Every culture name and entry needs labels in all six game languages")
     for value in labels.values():
-        if (not isinstance(value, str) or not value or len(value.encode("cp1252")) > 72
+        if (not isinstance(value, str) or not value or len(value.encode("cp1252")) > max_bytes
                 or any(c in value for c in "\r\n\0[]%")):
             raise ValueError(f"Invalid construction menu label {value!r}")
 
@@ -212,7 +213,7 @@ def _selector(categories):
             culture_links.append(_Cell(link, category.labels, SELECTOR_ICONS[ordinal], category.key[:3]))
             items = []
             for building in getattr(category, field):
-                _labelset(building.labels)
+                _labelset(building.labels, PANEL_TITLE_BYTES)
                 if building.tooltips is not None:
                     _labelset(building.tooltips)
                 for ident in building.named_ids:
