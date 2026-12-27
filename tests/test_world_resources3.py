@@ -79,9 +79,12 @@ def build(base, path, *, previous=False, food=False):
               + source[source.index('#include "preview_state.inc"'):source.index('static uint32_t wsU32(')])
     (path / 'fixture.c').write_text(PRELUDE + source + CHECKS, encoding='ascii')
     binary = path / ('resources.dll' if os.name == 'nt' else 'resources.so')
-    flags = [] if os.name == 'nt' else ['-fPIC', '-Wno-misleading-indentation']
+    # MinGW also diagnoses compact statements in the shared legacy planner.
+    # Keep these diagnostics visible without blocking the resource assertions.
+    flags = [] if os.name == 'nt' else ['-fPIC']
     subprocess.run(native_compiler() + flags + ['-std=c11', '-O2', '-shared', '-Wall', '-Wextra', '-Werror',
-                   '-Wno-unused-function', '-Wno-unused-const-variable', 'fixture.c', '-o', str(binary)],
+                   '-Wno-error=misleading-indentation', '-Wno-unused-function', '-Wno-unused-const-variable',
+                   'fixture.c', '-o', str(binary)],
                    cwd=path, check=True, timeout=120)
     return C.CDLL(str(binary))
 
