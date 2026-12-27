@@ -1,5 +1,7 @@
 """Localized job descriptions and compact titles for placed buildings."""
 
+from .cultural_jobs import JOB_ROLES, barricade_labels
+
 # Titles of 32 bytes and up have appeared blank in the selection panel.
 # Keep this budget separate from the longer construction menu tooltips.
 PANEL_TITLE_BYTES = 31
@@ -37,6 +39,7 @@ ROLES = {
     2223: "Large fort|Große Burg|Groot fort|Grand fort|Forte grande|Fuerte grande",
     2246: "Watchtower|Wachturm|Wachttoren|Tour de guet|Torre di guardia|Atalaya",
     3506: "Ice fishing hole|Eisloch|Bijt in het ijs|Trou de pêche sur glace|Foro nel ghiaccio|Agujero de pesca en hielo",
+    **JOB_ROLES,
 }
 
 
@@ -109,13 +112,15 @@ def working_labels(source, template, labels):
 
     if source == 3505:
         return _labels("Ice fishers' twin huts|Eisfischerhütten|Dubbele ijsvissershut|Huttes de pêche sur glace|Capanne di pesca sul ghiaccio|Cabañas de pesca en hielo")
-    if source in (3506, 3515):
+    if source in (3506, 3515, 3862):
         return labels.copy()
+    if template == 2558:
+        return barricade_labels(source)
 
     # Preserve the existing tailor's name alongside the new shoemaker.
     if source == 3979:
         return _labels(ROLES[template])
-    if template in (804, 810, 812, 814, 817, 819, 823, 1039, 1335, 2246):
+    if template in (804, 810, 812, 814, 817, 819, 823, 1039, 1335):
         return labels.copy()
     roles = _labels(ROLES[template])
     return {lang: f"{name} ({roles[lang]})" if roles[lang] != name else name

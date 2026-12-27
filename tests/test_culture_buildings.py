@@ -28,6 +28,7 @@ CATALOGUE = (
 class CultureRegistryTests(unittest.TestCase):
     def test_catalogue_covers_every_style_and_persistent_house_tier(self):
         from anno1503_overhaul.culture_buildings.functional import EXTRA_JOBS, FUNCTIONAL
+        from anno1503_overhaul.culture_buildings.home_choice import FIXED_IDS
 
         categories = full_cultures.categories()
         self.assertEqual(tuple((category.key, len(category.buildings)) for category in categories), CATALOGUE)
@@ -71,7 +72,10 @@ class CultureRegistryTests(unittest.TestCase):
                         self.assertNotIn(ident, seen)
                         seen.add(ident)
         self.assertEqual(set(targets), seen)
-        self.assertEqual(len(seen), 196 + 2 * 50 + len(FUNCTIONAL) + 32 + 8 + len(EXTRA_JOBS))
+        self.assertEqual(len(seen), 196 + 2 * 50 + len(FIXED_IDS) + len(FUNCTIONAL) + 32 + 8 + len(EXTRA_JOBS))
+        for base, fixed in FIXED_IDS.items():
+            self.assertEqual(targets[fixed], targets[base])
+            self.assertEqual(full_cultures.residence_footprint(fixed), full_cultures.residence_footprint(base))
 
     def test_short_titles_keep_the_full_menu_descriptions_in_every_language(self):
         categories = full_cultures.categories()
@@ -95,7 +99,7 @@ class CultureRegistryTests(unittest.TestCase):
                     for building in category.buildings:
                         asset = full_cultures._labels(full_cultures.ASSETS[building.art_source])[language]
                         tooltip = f"{asset} ({mode})"
-                        self.assertEqual(tooltips[building.ident][language], tooltip)
+                        self.assertTrue(tooltips[building.ident][language].startswith(tooltip + " · "))
                         panel = selector.names[building.ident][language]
                         if len(tooltip.encode("cp1252")) > 31:
                             self.assertTrue(panel.endswith(f" ({short})"), panel)
@@ -117,14 +121,16 @@ class CultureRegistryTests(unittest.TestCase):
             self.assertEqual(FUNCTIONAL[source], 810)
             self.assertIn("fishing hut", full_cultures.ASSETS[source])
 
-    def test_selector_routes_to_all_ten_cultures_and_keeps_hidden_tiers_unlisted(self):
+    def test_selector_routes_to_all_ten_cultures_and_keeps_hidden_tiers_off_the_parent_page(self):
+        from anno1503_overhaul.culture_buildings.specialists import SPECIALIST_JOBS
+
         categories = full_cultures.categories()
         selector = culture_menu._selector(categories)
         self.assertEqual(selector.main_link.ident, culture_menu.SELECTOR_ID)
         self.assertEqual(selector.routes[0, culture_menu.SELECTOR_ID], 1)
         self.assertEqual(selector.routes[1, culture_menu.ORNAMENTS_ID], 0)
         modes = selector.grids[0]
-        self.assertEqual([c.marker for c in modes.cells], ["DEC", "FUN", "<"])
+        self.assertEqual([c.marker for c in modes.cells], ["DEC", "FUN", "BACK"])
         self.assertEqual(set(selector.names), set(full_cultures.save_targets()))
         for n, field in enumerate(("buildings", "functional"), 2):
             self.assertEqual(selector.routes[1, modes.cells[n-2].ident], n)
@@ -144,7 +150,8 @@ class CultureRegistryTests(unittest.TestCase):
                         if (page, culture_menu.NEXT_ID) not in selector.routes:
                             break
                         page = selector.routes[page, culture_menu.NEXT_ID]
-                    self.assertEqual(shown, [building.ident for building in getattr(category, field)])
+                    self.assertEqual(shown, [building.ident for building in getattr(category, field)
+                                             if building.ident not in SPECIALIST_JOBS])
                     for building in getattr(category, field):
                         for ident in building.named_ids[1:]:
                             self.assertNotIn(ident, shown)
@@ -380,7 +387,7 @@ class CultureLocaleTests(unittest.TestCase):
             tooltips = output[:start].decode("cp1252").splitlines()
             for base, title, tooltip in reported:
                 with self.subTest(food=food, base=base):
-                    self.assertEqual(tooltips.count(tooltip), 1)
+                    self.assertEqual(sum(text.startswith(tooltip + " · ") for text in tooltips), 1)
                     for ident in (base, base + 1):
                         self.assertEqual(names.count(f"{ident}:{title}"), 1)
 

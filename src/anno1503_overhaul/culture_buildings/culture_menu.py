@@ -9,6 +9,7 @@ from ..world_native import _align, checksum
 from ..world_runtime_build import PE
 from . import menu
 from .full_cultures import LABEL_LANGUAGES
+from .home_choice import FIXED_IDS
 from .residence import residence_ids
 from .roles import PANEL_TITLE_BYTES
 
@@ -37,10 +38,11 @@ class CultureBuilding:
 
     @property
     def named_ids(self) -> tuple[int, ...]:
-        """Include hidden tiers and their appearances without adding menu buttons."""
+        """Return every selection-panel ID sharing this building's title."""
         tiers = (self.ident, *self.alternate_ids)
         if self.icon in ("residence", "aristocrat"):
-            return tuple(ident for base in tiers for ident in residence_ids(base))
+            names = tuple(ident for base in tiers for ident in residence_ids(base))
+            return names + ((FIXED_IDS[self.ident],) if self.ident in FIXED_IDS else ())
         return tiers
 
 
@@ -58,6 +60,7 @@ class _Cell:
     labels: dict[str, str]
     icon: tuple[str, int]
     marker: str = ""
+    badge: str = ""
 
 
 @dataclass(frozen=True)
@@ -103,6 +106,8 @@ SELECTOR_ID = 520
 ORNAMENTS_ID = 544
 CULTURE_IDS = (521, 522, 540, 541, 542, 543, 503, 505, 507, 509)
 DECORATIVE_ID, FUNCTIONAL_ID = CULTURE_IDS[:2]
+# Reuse the same always-available, page-local routing definitions.
+HOUSING_ID, TRADE_ID = CULTURE_IDS[:2]
 PREVIOUS_ID, NEXT_ID = 545, 501
 GRID_SLOTS = max(grid.cells for grid in menu.ORNAMENT_GRIDS)
 MAX_BUILDINGS_PER_GRID = GRID_SLOTS - 3  # Previous, Next and Back
@@ -125,6 +130,10 @@ SELECTOR_ICONS = (
     ("THUMBNAILMILITAR", 0), (menu.ADDON_ORNAMENTS, 19),
 )
 MARKER_FONT = {
+    "0": (7, 5, 5, 5, 7), "1": (2, 6, 2, 2, 7), "2": (7, 1, 7, 4, 7),
+    "3": (7, 1, 7, 1, 7), "4": (5, 5, 7, 1, 1), "5": (7, 4, 7, 1, 7),
+    "6": (7, 4, 7, 5, 7), "7": (7, 1, 2, 2, 2), "8": (7, 5, 7, 5, 7),
+    "9": (7, 5, 7, 1, 7), "/": (1, 1, 2, 4, 4),
     "A": (2, 5, 7, 5, 5), "B": (6, 5, 6, 5, 6), "C": (3, 4, 4, 4, 3),
     "D": (6, 5, 5, 5, 6), "E": (7, 4, 6, 4, 7), "F": (7, 4, 6, 4, 4),
     "G": (3, 4, 5, 5, 3), "H": (5, 5, 7, 5, 5), "I": (7, 2, 2, 2, 7),
@@ -148,6 +157,9 @@ def _labelset(labels, max_bytes=72):
 
 
 def _selector(categories):
+    from .construction_labels import CHOOSE, TRADE, choice_cells, describe, job_badge, trade_cells
+    from .specialists import SPECIALIST_JOBS
+
     if not 1 <= len(categories) <= len(CULTURE_IDS):
         raise ValueError("The culture selector needs one to ten cultures")
     title = {"de": "Kulturgebäude", "en": "Cultural Buildings", "nl": "Culturele gebouwen",
@@ -176,12 +188,10 @@ def _selector(categories):
                    back_to_functional, previous, following, back_to_ornaments):
         _labelset(labels)
     main = _Cell(SELECTOR_ID, title, (menu.ADDON_ORNAMENTS, 3), "CULT")
-    back = _Cell(SELECTOR_ID, return_to_selector, (menu.ADDON_ORNAMENTS, 3), "<")
-    previous_cell = _Cell(PREVIOUS_ID, previous, (menu.ADDON_ORNAMENTS, 3), "<")
-    next_cell = _Cell(NEXT_ID, following, (menu.ADDON_ORNAMENTS, 3), ">")
+    back = _Cell(SELECTOR_ID, return_to_selector, (menu.ADDON_ORNAMENTS, 3), "BACK")
     decorative = _Cell(DECORATIVE_ID, decorative_title, (menu.ADDON_ORNAMENTS, 14), "DEC")
     functional = _Cell(FUNCTIONAL_ID, functional_title, ("THUMBNAILDIVERSES", 0), "FUN")
-    return_to_ornaments = _Cell(ORNAMENTS_ID, back_to_ornaments, (menu.ADDON_ORNAMENTS, 3), "<")
+    return_to_ornaments = _Cell(ORNAMENTS_ID, back_to_ornaments, (menu.ADDON_ORNAMENTS, 3), "BACK")
     modes = _Grid("MODES", (decorative, functional, return_to_ornaments))
     routes = {(0, SELECTOR_ID): 1, (1, DECORATIVE_ID): 2, (1, FUNCTIONAL_ID): 3,
               (1, ORNAMENTS_ID): 0, (2, SELECTOR_ID): 1, (3, SELECTOR_ID): 1}
@@ -200,18 +210,17 @@ def _selector(categories):
         used_keys.add(category.key)
         markers.add(category.key[:3])
 
-    indexes = []
+    indexes, subpages = [], []
     for index_page, index_key, suffix, field, back_labels in (
         (2, "DECORATIVE", "D", "buildings", back_to_decorative),
         (3, "FUNCTIONAL", "F", "functional", back_to_functional),
     ):
         culture_links = []
-        index_back = _Cell(SELECTOR_ID, back_labels, (menu.ADDON_ORNAMENTS, 3), "<")
         for ordinal, category in enumerate(categories):
             link = CULTURE_IDS[ordinal]
             routes[(index_page, link)] = 4 + len(building_grids)
             culture_links.append(_Cell(link, category.labels, SELECTOR_ICONS[ordinal], category.key[:3]))
-            items = []
+            items, traders = [], []
             for building in getattr(category, field):
                 _labelset(building.labels, PANEL_TITLE_BYTES)
                 if building.tooltips is not None:
@@ -222,22 +231,61 @@ def _selector(categories):
                     names[ident] = building.labels
                 if building.icon not in ICONS:
                     raise ValueError(f"Unknown culture building icon {building.icon}")
-                items.append(_Cell(building.ident, building.tooltips or building.labels, ICONS[building.icon]))
+                labels = describe(building)
+                _labelset(labels)
+                cell = _Cell(building.ident, labels, ICONS[building.icon], badge=job_badge(building))
+                if field == "functional" and building.ident in SPECIALIST_JOBS:
+                    traders.append(cell)
+                else:
+                    items.append(cell)
+            children = {}
+            if field == "functional":
+                homes = choice_cells(category)
+                if homes:
+                    children[HOUSING_ID] = ("H", homes)
+                    items.append(_Cell(HOUSING_ID, CHOOSE, ICONS["residence"], "HOME"))
+                traders.extend(trade_cells(category))
+                if traders:
+                    children[TRADE_ID] = ("T", traders)
+                    items.append(_Cell(TRADE_ID, TRADE, ICONS["industry"], "SHOP"))
+            total = (len(items) + MAX_BUILDINGS_PER_GRID - 1) // MAX_BUILDINGS_PER_GRID
             for page, pos in enumerate(range(0, len(items), MAX_BUILDINGS_PER_GRID), 1):
                 page_number = 4 + len(building_grids)
                 cells = items[pos:pos + MAX_BUILDINGS_PER_GRID]
+                for cell in cells:
+                    if cell.ident in children:
+                        key, choices = children[cell.ident]
+                        subpages.append((page_number, cell.ident, category, key, choices))
+                counter = f"{page}/{total}" if total > 1 else ""
+
+                def navigation(ident, labels, marker):
+                    if counter:
+                        labels = {lang: f"{text} ({counter})" for lang, text in labels.items()}
+                    return _Cell(ident, labels, (menu.ADDON_ORNAMENTS, 3), marker,
+                                 counter if marker == "BACK" else "")
+
                 if pos:
-                    cells.append(previous_cell)
+                    cells.append(navigation(PREVIOUS_ID, previous, "PREV"))
                     routes[(page_number, PREVIOUS_ID)] = page_number - 1
                 if pos + MAX_BUILDINGS_PER_GRID < len(items):
-                    cells.append(next_cell)
+                    cells.append(navigation(NEXT_ID, following, "NEXT"))
                     routes[(page_number, NEXT_ID)] = page_number + 1
-                cells.append(index_back)
+                cells.append(navigation(SELECTOR_ID, back_labels, "BACK"))
                 routes[(page_number, SELECTOR_ID)] = index_page
                 building_grids.append(_Grid(f"{category.key}{suffix}{page}", tuple(cells)))
         culture_links.append(back)
         indexes.append(_Grid(index_key, tuple(culture_links)))
 
+    for parent, ident, category, suffix, choices in subpages:
+        page = 4 + len(building_grids)
+        routes[parent, ident] = page
+        routes[page, SELECTOR_ID] = parent
+        for choice in choices:
+            _labelset(choice.labels)
+            if choice.ident not in names:
+                raise ValueError(f"Unknown submenu definition {choice.ident}")
+        return_link = _Cell(SELECTOR_ID, category.labels, (menu.ADDON_ORNAMENTS, 3), "BACK")
+        building_grids.append(_Grid(category.key + suffix, (*choices, return_link)))
     grids = (modes, *indexes, *building_grids)
     if len(grids) > 60:
         raise ValueError("The prototype supports up to 59 construction pages plus the culture selector")
@@ -437,16 +485,17 @@ def _keep_cultural_well(code):
     """Keep the selected cultural model when larger wells have been researched.
 
     AnnoFrame's default setter substitutes 1342 for every BRUNNEN once
-    research 52 is active. Only restore these three specific clicks, and
+    research 52 is active. Only restore these specific clicks, and
     only for the reviewed default cursor thunk and an actual substitution.
     """
     from .full_cultures import WORK_IDS
+    from .functional import FUNCTIONAL
 
     code.emit(CURSOR[1])                         # mov rax, [rsi+818h]
     code.emit("66 83 7f 18 41")                 # cmp word [rdi+18h], BRUNNEN
     code.branch("85", "cursor_done")
     code.emit("0f b7 57 08")                    # movzx edx, word [rdi+8]
-    for source in (3007, 3962, 3971):
+    for source in sorted(src for src, recipe in FUNCTIONAL.items() if recipe == 1341):
         code.emit("81 fa " + struct.pack("<I", WORK_IDS[source]).hex())
         code.branch("84", "cursor_well")
     code.jump("cursor_done")
@@ -651,9 +700,9 @@ def _texture_selector(index, textures, selector, building_icons=None):
         source = access[group] + slot * 3 + state
         frame = frames[source]
         if building_icons is not None and cell.ident in building_icons.sources:
-            frame = building_icons.paint(frame, cell.ident, state, indexed_colors)
+            frame = building_icons.paint(frame, cell.ident, state, indexed_colors, badge=cell.badge)
         if building_icons is not None and cell.marker and building_icons.supports_marker(cell.marker):
-            frame = building_icons.paint_marker(frame, cell.marker, state, indexed_colors)
+            frame = building_icons.paint_marker(frame, cell.marker, state, indexed_colors, badge=cell.badge)
         elif cell.marker:
             key = source, cell.marker
             if key not in painted:
@@ -708,6 +757,9 @@ def _selector_atlases(resolve, selector, building_icons=None, *, locales=("Nl",)
 
 
 def _building_icon_atlases(resolve, cultures, selector, *, locales=("Nl",)):
+    from .construction_labels import choice_sources
+    from .functional import TRADE_UPGRADES
+
     try:
         from .building_icons import BuildingIcons, StructureArt
     except ModuleNotFoundError as error:
@@ -717,6 +769,11 @@ def _building_icon_atlases(resolve, cultures, selector, *, locales=("Nl",)):
 
     sources = {building.ident: (building.art_source, building.icon == "aristocrat")
                for category in cultures for building in (*category.buildings, *category.functional)}
+    for category in cultures:
+        sources.update(choice_sources(category))
+        for building in category.functional:
+            for ident in TRADE_UPGRADES.get(building.art_source, ()):
+                sources[ident] = (building.art_source, False)
     if any(source is None for source, _ in sources.values()):
         raise ValueError("Every culture building needs an in-game art source")
     with StructureArt(resolve("Anlagen.addon")) as native:

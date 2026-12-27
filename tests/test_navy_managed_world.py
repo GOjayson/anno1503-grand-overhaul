@@ -1,5 +1,6 @@
 """Navy on the managed World Settings host, including the shared LAN menu."""
 from itertools import product
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -61,7 +62,7 @@ class ManagedNavyWorldTests(unittest.TestCase):
             prepare.assert_not_called()
 
     def test_real_singleplayer_rebind_preserves_the_stock_engine_plan(self):
-        stock = navy_world.navy.DEFAULT.with_name('Grand Overhaul')
+        stock = Path(os.environ.get('ANNO_TEST_NAVY_STOCK', navy_world.navy.DEFAULT.with_name('Grand Overhaul')))
         if not all((stock / name).is_file() for name in navy_world._host()):
             self.skipTest('Optional stock History Edition reference copy is unavailable.')
         original = navy_world._original_sources()

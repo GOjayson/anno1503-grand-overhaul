@@ -25,6 +25,7 @@ MARKER_ALIASES = {
     "DEC": "DECORATIVE", "DECORATIVE": "DECORATIVE",
     "FUN": "FUNCTIONAL", "FUNCTIONAL": "FUNCTIONAL",
     "CULT": "CULTURES", "CULTURES": "CULTURES",
+    **{key: key for key in ("BACK", "PREV", "NEXT", "HOME", "SHOP")},
 }
 
 # Draw the emblem at a common scale, then fit it inside any native frame.
@@ -133,10 +134,53 @@ def _functional(picture):
     draw.line((48, 23, 73, 41), fill=(89, 93, 88), width=2)
 
 
+def _direction(key):
+    """The hooked return arrow stays distinct from a page turn at 33px."""
+    picture = _shield((52, 94, 84) if key == "BACK" else (51, 74, 108))
+    draw = ImageDraw.Draw(picture)
+    if key == "BACK":
+        outline = [(17, 36), (43, 14), (43, 28), (61, 28), (73, 34), (79, 45),
+                   (79, 66), (64, 66), (64, 49), (59, 43), (43, 43), (43, 58)]
+        draw.polygon(outline, fill=HIGHLIGHT, outline=SHADOW, width=2)
+        draw.line(outline[:5], fill=(253, 232, 173), width=2)
+    else:
+        for x in (20, 42):
+            points = [(x, 23), (x + 14, 23), (x + 36, 47), (x + 14, 71),
+                      (x, 71), (x + 20, 47)]
+            if key == "PREV":
+                points = [(96 - a, b) for a, b in points]
+            draw.polygon(points, fill=HIGHLIGHT, outline=SHADOW, width=2)
+            draw.line(points[:3], fill=(253, 232, 173), width=2)
+    return picture
+
+
+def _shop():
+    picture = _shield((83, 69, 48))
+    draw = ImageDraw.Draw(picture)
+    for x in (22, 68):
+        draw.rectangle((x, 36, x + 5, 68), fill=RIM, outline=SHADOW)
+    draw.rectangle((20, 57, 75, 70), fill=(163, 106, 52), outline=SHADOW, width=2)
+    draw.rectangle((18, 54, 77, 59), fill=HIGHLIGHT, outline=SHADOW)
+    for i in range(6):
+        x = 18 + 10 * i
+        fill = (201, 72, 51) if not i % 2 else (246, 224, 172)
+        draw.polygon([(24 + i * 8, 21), (32 + i * 8, 21), (x + 10, 39),
+                      (x + 10, 45), (x + 5, 48), (x, 45), (x, 39)], fill=fill, outline=SHADOW)
+    return picture
+
+
 def selector_picture(native, marker, size):
     """Render a culture page, a mode, or the main culture index emblem."""
     key = MARKER_ALIASES[marker]
-    if key == "DECORATIVE":
+    if key in ("BACK", "PREV", "NEXT"):
+        picture = _direction(key)
+    elif key == "HOME":
+        picture = _shield((73, 94, 71))
+        _sprite(picture, native, 3953, (34, 11, 48, 57))
+        _sprite(picture, native, 3952, (12, 27, 44, 49))
+    elif key == "SHOP":
+        picture = _shop()
+    elif key == "DECORATIVE":
         picture = _shield((60, 110, 57))
         _decorative(picture)
     elif key == "FUNCTIONAL":
@@ -158,3 +202,69 @@ def selector_picture(native, marker, size):
         if key == "PIRATE":
             _pirate_flag(picture)
     return picture.resize(size, Image.Resampling.LANCZOS).convert("RGB")
+
+
+# Nine-pixel silhouettes remain legible on a 39-pixel button. The profession
+# mark is independent of the localized name, and survives the disabled tint.
+_GLYPHS = {
+    "II": ("1111111", "0110110", "0110110", "0110110", "0110110", "0110110", "1111111"),
+    "III": ("111111111", "110011011", "110011011", "110011011", "110011011", "110011011", "111111111"),
+    "A": ("0011100", "0110110", "1100011", "1100011", "1111111", "1100011", "1100011"),
+    "B": ("1111110", "1100011", "1100011", "1111110", "1100011", "1100011", "1111110"),
+    "basket": ("000111000", "001000100", "010000010", "111111111", "011111110", "010101010",
+               "011111110", "001111100"),
+    "cloth":  ("011111110", "110000011", "110111111", "110000011", "110111111", "110000011",
+               "011111110", "001010100"),
+    "gem":    ("001111100", "010010010", "100101001", "111111111", "010101010", "001010100",
+               "000111000", "000010000"),
+    "spice":  ("000011000", "000001000", "000111110", "001111110", "001111110", "001111100",
+               "011110000", "111000000"),
+    "oil":    ("000010000", "000111000", "000111000", "001111100", "011111110", "010111110",
+               "010011110", "011111110", "001111100"),
+    "coat":   ("001000100", "011101110", "111111111", "111111111", "101111101", "001111100",
+               "001111100", "001111100"),
+    "shoe":   ("000001110", "000001110", "000001110", "000011110", "001111110", "111111110",
+               "111111110", "111100110"),
+    "sword":  ("000000011", "000000111", "000001110", "000011100", "010111000", "001110000",
+               "001100000", "010010000", "100000000"),
+    "bow":    ("001100000", "010111000", "010001100", "010000110", "010000010", "010000110",
+               "010001100", "010111000", "001100000"),
+    "brick":  ("111101111", "111101111", "000000000", "101111101", "101111101", "000000000",
+               "111101111", "111101111"),
+    "iron":   ("000111110", "001111101", "011111011", "100000111", "111110111", "111110110",
+               "111110100", "111111000"),
+}
+
+
+def badged(picture, badge):
+    """Paint a job, fixed appearance or page number inside the native border."""
+    if not badge:
+        return picture
+    width, height = picture.size
+    if "/" in badge:
+        from .culture_menu import MARKER_FONT
+        length = len(badge) * 4 + 3
+        left, top = (width - length) // 2, height - 10
+        draw = ImageDraw.Draw(picture)
+        draw.rounded_rectangle((left, top, left + length - 1, top + 8), 2, SHADOW, RIM)
+        for i, char in enumerate(badge):
+            for y, row in enumerate(MARKER_FONT[char]):
+                for x in range(3):
+                    if row & (4 >> x):
+                        draw.point((left + 2 + i * 4 + x, top + y + 2), fill=(255, 242, 195))
+        return picture
+    glyph = _GLYPHS[badge]
+    stamp = Image.new("RGB", (13, 13), SHADOW)
+    draw = ImageDraw.Draw(stamp)
+    draw.rounded_rectangle((0, 0, 12, 12), 2, fill=(49, 39, 28), outline=RIM)
+    color = {"gem": (118, 228, 250), "spice": (255, 128, 88), "oil": (251, 195, 79),
+             "coat": (169, 214, 254), "brick": (247, 137, 83)}.get(badge, (255, 239, 184))
+    x0, y0 = (13 - len(glyph[0])) // 2, (13 - len(glyph)) // 2
+    for y, row in enumerate(glyph):
+        for x, bit in enumerate(row):
+            if bit == "1":
+                draw.point((x0 + x, y0 + y), fill=color)
+    if width >= 40:
+        stamp = stamp.resize((16, 16), Image.Resampling.NEAREST)
+    picture.paste(stamp, (width - stamp.width, height - stamp.height))
+    return picture

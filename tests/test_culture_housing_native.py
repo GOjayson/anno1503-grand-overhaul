@@ -9,6 +9,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from anno1503_overhaul.culture_buildings import compose, full_cultures, menu
 from anno1503_overhaul.culture_buildings.fountain import _entry_id, entry_fields
+from anno1503_overhaul.culture_buildings.home_choice import FIXED_IDS
 from anno1503_overhaul.food_supply import FOOD06_WELT_SHA256
 from anno1503_overhaul.food_world_policy import FOOD_FILES
 from anno1503_overhaul.world_runtime_build import PE
@@ -21,6 +22,11 @@ TABLE = GAME + 0x20300
 
 def definition(ident):
     return 0x28010000 + ident * 0x100
+
+
+def appearance_ids(base):
+    pair = base, base + 1
+    return (*pair, FIXED_IDS[base]) if base in FIXED_IDS else pair
 
 
 def hosts():
@@ -75,7 +81,7 @@ class NativeHousingTests(unittest.TestCase):
     def check_style(self, added, tiers):
         vm, X = self.vm, self.X
         for base in tiers:
-            for ident in (base, base + 1):
+            for ident in appearance_ids(base):
                 # Decode the real HEAD into the native property 0x32 fields.
                 vm.mem_write(CATALOGUE + 0x218 + ident * 8, pack("<Q", definition(ident)))
                 vm.mem_write(definition(ident), pack("<QH", GAME + 0x1F888, ident))
@@ -95,11 +101,12 @@ class NativeHousingTests(unittest.TestCase):
         # Pioneers through Merchants upgrade in place. The Aristocrat button
         # is independent. Replay both promotion paths and the resource lookup.
         for lower, upper in zip(tiers[:3], tiers[1:4], strict=True):
-            for offset in (0, 1):
-                self.transition(lower + offset, upper, 0xB55BE, 0xB55E6)
-                self.transition(lower + offset, upper, 0xB311D, 0xB3140, 0xB329B, 0xB332A)
-                self.transition(lower + offset, upper, 0xB3D70, 0xB3D93, 0xB3ED0, 0xB3F5F)
-                self.transition(upper + offset, lower, 0xB3497, 0xB34C2, 0xB34E5, 0xB3577)
+            for ident in appearance_ids(lower):
+                self.transition(ident, upper, 0xB55BE, 0xB55E6)
+                self.transition(ident, upper, 0xB311D, 0xB3140, 0xB329B, 0xB332A)
+                self.transition(ident, upper, 0xB3D70, 0xB3D93, 0xB3ED0, 0xB3F5F)
+            for ident in appearance_ids(upper):
+                self.transition(ident, lower, 0xB3497, 0xB34C2, 0xB34E5, 0xB3577)
 
     def transition(self, ident, target, start, stop, select=None, end=None):
         vm, X = self.vm, self.X

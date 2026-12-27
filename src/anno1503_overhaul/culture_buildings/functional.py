@@ -3,7 +3,10 @@
 from hashlib import sha256
 from struct import iter_unpack, pack, pack_into, unpack_from
 
+from .cultural_jobs import CULTURAL_JOBS, PIRATE_BARRIERS, job_entry
 from .fountain import _chunk, _chunks, _entry_id, entry_fields, make_entry
+from .specialists import SPECIALIST_JOBS, stall_footprint
+from .plots import LARGER_PLOTS, larger_plot
 
 
 # The target is the player's real production or service definition, including
@@ -40,16 +43,17 @@ FUNCTIONAL = {
     # Keep the entire footprint inside a player fort, including the exit.
     3005: 2223, 3106: 2220, 3209: 2220, 3301: 2220, 3402: 2221,
     3509: 2220, 3710: 2220, 3863: 2220, 3957: 2221,
+    **CULTURAL_JOBS,
 }
 
-# Additional buttons for models with more than one job. Leave the existing
-# swordsmith, stonemason and tailor untouched, including their saved stocks.
-EXTRA_JOBS = {1472: (3214, 1006), 1473: (3206, 1017), 1474: (3979, 1027)}
+# Additional jobs have separate IDs and stock from the original workshops
+# and food stalls that use the same artwork.
+EXTRA_JOBS = {1472: (3214, 1006), 1473: (3206, 1017), 1474: (3979, 1027), **SPECIALIST_JOBS}
 
 ICE_FISHING = frozenset({3505, 3506, 3515})
-EXTRA_LIVESTOCK = frozenset({3013, 3104, 3610})
+EXTRA_LIVESTOCK = frozenset({3013, 3104, 3607, 3610})
 
-# Permanent save IDs for levels II and III. Only level I is a menu choice.
+# Permanent save IDs for the level II and III buttons in Trade and upgrades.
 # Each level clones its own player template, including carriers and storage.
 TRADE_UPGRADES = {
     3000: (1440, 1441), 3100: (1442, 1443), 3200: (1444, 1445),
@@ -78,6 +82,8 @@ def recipe_ids():
         recipes.update((1303, 1304, 1305, 1306))
     if 1320 in recipes:
         recipes.add(1321)
+    if 2558 in recipes:
+        recipes.add(2240)
     return recipes
 
 # The source (width, height) is the transpose of the player template. Shift
@@ -85,20 +91,20 @@ def recipe_ids():
 # matches the original player fishery's dock orientation at rotation 0.
 ROTATION_SHIFT = {3404: 3, 3405: 3, 3510: 3, 3973: 3}
 
-# These are the only animated base façades in the reviewed set. They contain
-# sixteen frames per angle; select the first image in each rotation group.
-ANIMATED_BASES = {3516, 3603}
+# Animated base façades contain twelve or sixteen frames per angle.
+# Select the first image in each rotation group.
+ANIMATED_BASES = {3516: 64, 3603: 64, 3507: 48, 3708: 48}
 
 # Whole-entry fingerprints cover every source and stock recipe, sorted by ID.
 # Food 0.6 alters a subset of the stock recipes. Both profiles keep their own
 # fingerprints, including separate Classic/Add-On archive texture references.
 INPUT_DIGESTS = {
-    "f9aed089faefaa1d95655508194e351bd5d9c0cbe8439f9d7cea9455aa60c54f",
-    "c549cec86e3c73b3be3e85f2ad4f41c5955b77c236790a7642b713594978c9bc",
-    "9af49d57f8813f0734b785b50e73c35ccadea9d06b53c106c5ad1a721f2ad0a9",
-    "2abfd054778efff8a612ea9907dffc78c1dd3aa162155c47788ea7d1f37ea8ef",
-    "5c1c1714e56a25d2ca082c6440c14b7f3a90600cc8414ae58c389a686f0bd02b",
-    "68f94b00c9ffe083e9c85a161b3ffc30861450f742daceaf555222442c3235f3",
+    "2110f6e9e1f51a6b74ef5555efdb82a575a9ea65de378d6da12bf4528aed924b",
+    "25a9985078f7abb9f136bb0ba4b0c98219d70e45a97d3dd109f8a0905668d83b",
+    "3adfd4415eaaee465aa3e277ddce72a798d42a12383704eb18bb77d7169a4ea0",
+    "395b09c0a0dbcf9e6627ee0b4347173280e8ee22e5d33ffb1cfa4f3263a4ccd9",
+    "6853cf3a261aeae40712e1025407eb567c90808d02a7eba52a4f733895237b51",
+    "b15215b9a620f051dfc10dcf10623a551fdd20cdc27240448877f42c1419b49c",
 }
 
 
@@ -159,7 +165,7 @@ def _player_facade(stock: dict[bytes, bytes], art: dict[bytes, bytes], source: i
 
     parts = []
     zooms = set()
-    expected_count = 64 if source in ANIMATED_BASES else 4
+    expected_count = ANIMATED_BASES.get(source, 4)
     for tag, start, end in _chunks(donor_model, 32, len(donor_model)):
         body = donor_model[start + 16:end]
         if tag in (b"ANIM", b"SOUND2"):
@@ -240,6 +246,8 @@ def functional_entry(entries: dict[int, bytes], source: int, ident: int, *, leve
     levels = HIDDEN_LEVELS.get(source, ())
     if not 0 <= level <= len(levels) or (level and levels[level - 1] != ident):
         raise ValueError(f"Unknown cultural upgrade for {source}")
+    if source == 3703 or source in PIRATE_BARRIERS:
+        return job_entry(entries, source, ident)
     upgrades = TRADE_UPGRADES.get(source, ())
     if source in ICE_FISHING:
         from .ice_fishing import ice_entry
@@ -287,9 +295,11 @@ def functional_entry(entries: dict[int, bytes], source: int, ident: int, *, leve
         graphics, palettes = art[b"HAEUSER"], art[b"COLORS"]
     else:
         graphics, palettes = _player_facade(stock, art, source)
-    geometry = {}
+    geometry = larger_plot(head, stock, art, source) if source in LARGER_PLOTS else {}
     if recipe in (1310, 1341) and art[b"HEAD"][:2] != head[:2]:
         geometry = _service_footprint(head, stock, art, recipe)
+    if ident in SPECIALIST_JOBS and art[b"HEAD"][:2] != head[:2]:
+        geometry = stall_footprint(head, stock, art)
     if ident == 1474:
         # Two-input clothing workshop with the native Venetian materials.
         if art[b"ROHSTOFF"] != b"LEDER\0STOFFE\0" or art[b"WARE"] != stock[b"WARE"]:

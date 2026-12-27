@@ -6,7 +6,7 @@ from struct import unpack_from
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 from . import menu
-from .selector_art import MARKER_ALIASES, selector_picture
+from .selector_art import MARKER_ALIASES, badged, selector_picture
 from .structure_art import StructureArt
 
 
@@ -61,25 +61,25 @@ class BuildingIcons:
         self.render = lru_cache(maxsize=None)(self._render)
         self.render_marker = lru_cache(maxsize=None)(self._render_marker)
 
-    def _render(self, source, width, height, aristocrat):
-        return _compose(self.native.sprite(source), (width, height), aristocrat)
+    def _render(self, source, width, height, aristocrat, badge=""):
+        return badged(_compose(self.native.sprite(source), (width, height), aristocrat), badge)
 
-    def _render_marker(self, marker, width, height):
-        return selector_picture(self.native, marker, (width, height))
+    def _render_marker(self, marker, width, height, badge=""):
+        return badged(selector_picture(self.native, marker, (width, height)), badge)
 
     @staticmethod
     def supports_marker(marker):
         return marker in MARKER_ALIASES
 
-    def paint_marker(self, frame, marker, state, palettes):
+    def paint_marker(self, frame, marker, state, palettes, *, badge=""):
         key = MARKER_ALIASES[marker]
         return self._paint(frame, key, state, palettes,
-                           lambda width, height: self.render_marker(key, width, height))
+                           lambda width, height: self.render_marker(key, width, height, badge))
 
-    def paint(self, frame, ident, state, palettes):
+    def paint(self, frame, ident, state, palettes, *, badge=""):
         source, aristocrat = self.sources[ident]
         return self._paint(frame, ident, state, palettes,
-                           lambda width, height: self.render(source, width, height, aristocrat))
+                           lambda width, height: self.render(source, width, height, aristocrat, badge))
 
     @staticmethod
     def _paint(frame, ident, state, palettes, render):

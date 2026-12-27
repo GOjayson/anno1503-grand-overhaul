@@ -37,27 +37,27 @@ OBSERVER = source_directory() / 'native/navy_world/observer.inc'
 _MANAGED_RUNTIME = {
     (False, False, False): (
         RUNTIME_SHA256,
-        '5bd62a3227541ce1a804f85b04f32615876bf778606bc6165bf4440810661bc3',
+        '89266bf81c87dc307925b585c3bc2648cca1211491ed7c30eab1a7859c9c8871',
     ),
     (False, True, False): (
         'f305cd6db11650ec7e06176198606f135b3924779e09e4a9954422f4868c047d',
-        '2ea4670f73e4562f430017ef056c27a8c2d85cff4a58288cff00d16f4f4db494',
+        '77cb7d7a80a4fcb5cb53fd83e8465157abe32cb5975a13246e6a791bd434185c',
     ),
     (False, True, True): (
         '4bc28143988d92eeeac6fa0717f0f3bb77a89475fc3cfe653a5f8d5b95a12078',
-        '8ef185494c95ab71022a621ae24a6eb21441e5f921ced95abf0a5136d10fe400',
+        '1e17ddb049bf99d9ab206051d3d08ab46b895b0190af2284d34ea4166ef75146',
     ),
     (True, False, False): (
         '91d14e3b79107a600d100d3b6683183d9f1af5c0ee222e6b0c8885962353a684',
-        '4e0c65684fb680591a7f555e0690ab55260b2b980d0a795596f4edd077e10419',
+        '1e3c6306306747645660334cd798be20f8e832a98bdc165eb18e662371dd2621',
     ),
     (True, True, False): (
         '2578a8ecfd6ebd3bbd93fa05ed11a44007861137f2287ad869d4dfa54c4de39d',
-        '5a9f902ef4abdd996b4c7c11ee790c569b02e691a70681090fd0f196b479508d',
+        '9138e0a54db9925702fad2be2af6e88b8ef8b4b33ce9da02d833ad57eaf7c494',
     ),
     (True, True, True): (
         '486b7819796a23dc4ee9c7b3efe1614eb1431eda74d80e2ff7a0d5eeebf7a5a0',
-        '324bbf66b1f8e3d7487178343df2fcd64395005fa5ce16e445b34ea0abc4ebdb',
+        '92b21c25b84d6e44fee6feac5562a76d3ea900e748ba8fdd025054de1e74e8f3',
     ),
 }
 

@@ -116,6 +116,8 @@ class NativeTradeUpgradeTests(unittest.TestCase):
                     check(existing, selected, target)
                     check(existing, selected, target, flags=0x8000000)
                     check(existing, selected, target, caller=DISPATCH, flags=0x1000000)
+                    check(existing, target, target)
+                    check(existing, target, target, flags=0x8000000)
                     check(existing, target, target, caller=DISPATCH, flags=0x1000000)
                 # Deny another paid overlay, even if a stale remapped order
                 # is replayed. Keep the underlying definition and order intact.
@@ -132,6 +134,10 @@ class NativeTradeUpgradeTests(unittest.TestCase):
                 check(public + 4, public + 2, public + 2)
                 check(public, public + 2, public + 2)
                 check(public + 2, public + 4, public + 4)
+                for chosen in tiers:
+                    check(public, chosen, chosen, blocked=True)
+                    check(public + 2, chosen, chosen, flags=0x8000000, blocked=True)
+                    check(public, chosen, chosen, caller=DISPATCH, flags=0x1000000, blocked=True)
                 # Exercise signatures independently of each return address's low word.
                 for invalid in (dict(current_kind=0x41), dict(clicked_kind=0x41),
                                 dict(current_kind=0x41, clicked_kind=0x41),

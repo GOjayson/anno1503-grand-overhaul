@@ -106,12 +106,17 @@ confirms the save. Each player needs their own local save file. See the
 
 ## Building and feeding a town
 
-[Culture Buildings](docs/CULTURE_BUILDINGS.md) offers
-two construction modes across ten styles. **Decorative** has 196 models
-for five coins each. **Functional** has 20 residence choices and 86 other
-buildings, including trading posts, forts and ice fishing huts. You can mix
-both modes in one town. In v0.13, place several working homes in a row
-to see [two designs per tier](docs/CULTURE_BUILDINGS.md#house-variations).
+[Culture Buildings](docs/CULTURE_BUILDINGS.md) offers ten styles. Mix
+**Decorative** scenery and **Functional** buildings in the same town.
+In the development build, there are 196 decorative models for five coins
+each and 246 functional choices. Place working homes for a random mix or
+use **Choose house design** to [pick a starting appearance](docs/CULTURE_BUILDINGS.md#house-variations).
+Open **Trade and upgrades** for specialist stalls and higher market and
+warehouse tiers.
+
+Start a new game in a fresh copy for this development build. Some markets
+and workshops need more space, and the new choices use additional building
+IDs. Keep older towns with their original installation.
 
 With Food 0.6, each unlocked food contributes its share of a household's diet
 toward population growth, loss and promotion. For example, a Pioneer house

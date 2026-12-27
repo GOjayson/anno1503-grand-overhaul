@@ -115,9 +115,9 @@ installation and a backup of the save. Existing Taverns retain their stock
 and use the new selling prices immediately. Large Taverns gain extra empty
 space. You do not need to rebuild them.
 
-If the town also uses [Culture Buildings](CULTURE_BUILDINGS.md#house-variations),
-keep it with its original copy. The new house sizes and building IDs have
-separate compatibility requirements.
+If the town also uses [Culture Buildings](CULTURE_BUILDINGS.md), keep it
+with its original copy. The development build changes plot sizes and adds
+building IDs. Start a new game in a fresh copy to use those changes.
 
 | Drink | Production chain | Availability |
 | --- | --- | --- |

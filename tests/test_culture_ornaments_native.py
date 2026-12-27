@@ -241,7 +241,7 @@ class NativeOrnamentsTests(unittest.TestCase):
                     self.assertEqual(frame.read(rva, len(expected) // 2).hex(), expected)
 
     def test_only_substituted_cultural_well_clicks_restore_their_model(self):
-        wells = tuple(full_cultures.WORK_IDS[i] for i in (3007, 3962, 3971))
+        wells = tuple(full_cultures.WORK_IDS[i] for i in (3007, 3507, 3708, 3962, 3971))
         for food, root, source in hosts():
             vm, X = mapped_view(PE(compose.derive_view(source, food_overhaul=food)))
             definition, cursor, table, thunk = (VIEW + i for i in (0x2000, 0x6000, 0x7000, 0x8000))
@@ -269,7 +269,7 @@ class NativeOrnamentsTests(unittest.TestCase):
 
             for ident in wells:
                 check(ident, ident)
-            for ident in (1341, 1342, 3007, 3962, 3971):
+            for ident in (1341, 1342, 3007, 3507, 3708, 3962, 3971):
                 check(ident, 1342)
             check(wells[0], 1341, selected=1341)
             check(wells[0], 1342, kind=0x40)
@@ -355,6 +355,12 @@ class NativeOrnamentsTests(unittest.TestCase):
                             for cell in grid.cells:
                                 if (page, cell.ident) not in selector.routes:
                                     click(cell.ident)
+                                elif cell.ident in (cm.HOUSING_ID, cm.TRADE_ID):
+                                    subpage = selector.routes[page, cell.ident]
+                                    click(cell.ident, subpage)
+                                    for choice in selector.grids[subpage - 1].cells[:-1]:
+                                        click(choice.ident)
+                                    click(cm.SELECTOR_ID, page)
                             if (page, cm.NEXT_ID) not in selector.routes:
                                 break
                             next_page = selector.routes[(page, cm.NEXT_ID)]
