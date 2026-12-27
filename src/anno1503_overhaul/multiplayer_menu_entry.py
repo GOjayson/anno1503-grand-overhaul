@@ -7,7 +7,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
-from struct import Struct
+from struct import Struct, error as StructError
 import sys
 
 from .filesystem import checked_path, file_sha, read_copy_marker, relative_name, safe_child
@@ -18,7 +18,10 @@ from .multiplayer_menu_worker import LAN_PLAYER_LIMIT, NATIVE_PLAN_SIZE, MenuAct
 from .multiplayer_menu_world import (
     WORLD_MARKER, WORLD_RUNTIME, make_world, receive_world, require_runtime, select_world, start_resolver,
 )
-from .world_options_snapshot import SNAPSHOT_SIZE, decode
+from .world_options_snapshot import (
+    ECON_FIELDS, ECON_SNAPSHOT_SIZE, GEO_FIELDS, GEO_SNAPSHOT_SIZE, ROWS_OFFSET, SNAPSHOT_SIZE, decode,
+    LIVING_FIELDS, LIVING_SNAPSHOT_SIZE,
+)
 from .world_settings_multiplayer_scene import multiplayer_disaster_guid
 from .world_settings_multiplayer_faction_activity import MULTIPLAYER_FREQUENCY_AI_SHA256
 from .world_settings_multiplayer_native import (
@@ -31,6 +34,18 @@ from .vanilla import LOCALES
 
 _REQUEST = Struct(f"<IIQQQ32s16s16sIIII{SNAPSHOT_SIZE}s")
 _REPLY = Struct(f"<II{NATIVE_PLAN_SIZE}sQ32sII256s{SNAPSHOT_SIZE}s32s")
+# The installed menu adapter echoes a fixed, opaque 6016-byte field between
+# preview and host. Keep both seed words and the original settings verbatim.
+# Geography values fit in signed shorts. Keep economy words full width,
+# including custom gold up to 100000. Peers receive the native bytes.
+_PREVIEW_HEADER = Struct("<8s32s")
+_PREVIEW_FORMATS = {
+    size: (tag, Struct(f"<{ROWS_OFFSET}s{len(GEO_FIELDS)}i{tail}" + "11I" * 128),
+           Struct(f"<{ROWS_OFFSET}s{len(GEO_FIELDS)}h{tail}" + "6H3I2H" * 128))
+    for size, tag, tail in ((GEO_SNAPSHOT_SIZE, b"WSGEO2\0\0", ""),
+                            (ECON_SNAPSHOT_SIZE, b"WSECO3\0\0", f"{len(ECON_FIELDS)}i"),
+                            (LIVING_SNAPSHOT_SIZE, b"WSLIV4\0\0", f"{len(ECON_FIELDS)+len(LIVING_FIELDS)}i"))
+}
 _DISASTER_SETTINGS = Struct("<4I16s")
 _STOCK_DISPLAY = "3cfc150fde93b572dd06ff375454792b844f1d7aab62a65c034230df64356eb2"
 MANAGED_CONFIG = "AnnoGrandMenuRuntime/profile.json"
@@ -43,6 +58,40 @@ _LOCALIZED_DISPLAY = {
     for locale in LOCALES
     for asset in ("texte.dat", "toolgfx/fenster.inc", "toolgfx/fenster.tex")
 }
+
+
+def _menu_preview(snapshot: bytes) -> bytes:
+    """Keep the original adapter ABI, including legacy previews as-is."""
+    if len(snapshot) == SNAPSHOT_SIZE:
+        return snapshot
+    if len(snapshot) not in _PREVIEW_FORMATS:
+        raise ValueError("Unsupported multiplayer preview size.")
+    tag, full, short = _PREVIEW_FORMATS[len(snapshot)]
+    if _PREVIEW_HEADER.size + short.size > SNAPSHOT_SIZE:
+        raise ValueError("World Settings preview exceeds the menu field limits.")
+    try:
+        body = short.pack(*full.unpack(snapshot))
+    except StructError as exc:
+        raise ValueError("World Settings preview exceeds the menu field limits.") from exc
+    header = _PREVIEW_HEADER.pack(tag, sha256(snapshot).digest())
+    return (header + body).ljust(SNAPSHOT_SIZE, b"\0")
+
+
+def _full_preview(field: bytes) -> bytes:
+    if len(field) != SNAPSHOT_SIZE:
+        raise ValueError("Invalid multiplayer menu preview length.")
+    tag, digest = _PREVIEW_HEADER.unpack_from(field)
+    layout = next((entry for entry in _PREVIEW_FORMATS.values() if entry[0] == tag), None)
+    if layout is None:
+        return field
+    _, full, short = layout
+    end = _PREVIEW_HEADER.size + short.size
+    if end > SNAPSHOT_SIZE or any(field[end:]):
+        raise ValueError("Invalid multiplayer menu preview padding.")
+    snapshot = full.pack(*short.unpack_from(field, _PREVIEW_HEADER.size))
+    if sha256(snapshot).digest() != digest:
+        raise ValueError("The chosen World Settings preview changed. Please select it again.")
+    return snapshot
 
 
 def _text(raw: bytes) -> str:
@@ -281,11 +330,25 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
         verify_frequency_runtime()
         selection = select_world(game, world_pin, dialog, **({"installed": True} if managed else {}))
         verify()
-        return _REPLY.pack(0 if selection else 2, len(selection or b""), b"", 0, b"", 0, 0, b"", selection or b"", b"")
+        field = _menu_preview(selection) if selection else b""
+        return _REPLY.pack(0 if selection else 2, len(field), b"", 0, b"", 0, 0, b"", field, b"")
 
     generated = None
     pair_options = {}
     if use_world:
+        from .world_match_review import review_map
+
+        def consent(selected):
+            if len(selected) != LIVING_SNAPSHOT_SIZE:
+                return
+            if not disasters or not visibility:
+                raise ValueError("The chosen rules require the matching World Settings adapter.")
+            if co_op and any(decode(selected)["settings"][k] for k in ("sharedCharts", "sharedSight", "groupStarts")):
+                raise ValueError("A shared flag has one chart. Turn off separate group rules for co-op.")
+            verify()
+            review_map(dialog, selected, count)
+            verify()
+
         verified_game()
         verify_frequency_runtime()
         world_options = dict(allow_unexplored=visibility, resolve_starts=start_resolver(game, world_pin, allow_huge=huge))
@@ -314,20 +377,22 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
         if count > 4:
             world_options["human_slots"] = 8
         if hosting:
-            generated = make_world(game, snapshot, **world_options)
+            generated = make_world(game, _full_preview(snapshot), **world_options)
+            consent(generated.offer["payload"])
             pair_options["addon_offer"] = generated.offer
         else:
             def prepare(received):
                 nonlocal generated
                 verify()
                 generated = receive_world(game, received, **world_options)
+                consent(generated.offer["payload"])
                 verify()
                 return generated.offer["artifact_sha256"]
 
             pair_options.update(addon_id=FEATURE, prepare_addon=prepare)
     verify()
     player = set_player_name(name) if name else load_player() or set_player_name("LAN Player")
-    timeout = 180 if count > 2 else 75 if hosting else 20
+    timeout = 180 if count > 2 else 60 if use_world else 75 if hosting else 20
     paired = pair_menu_request(request, player, verify_request=verify, game_fingerprint=fingerprint,
                                timeout=timeout, **pair_options)
     plan = paired.native_plan(verify_request=verify, game_fingerprint=fingerprint)
@@ -336,7 +401,9 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
             raise LanRoomError("The agreed World Settings map is missing.")
         return _REPLY.pack(0, 0, plan, 0, b"", 0, 0, b"", b"", b"")
     disaster_policy = b""
+    agreed_rules = b""
     if disasters:
+        from .world_match4 import match_record
         selected = generated.offer["payload"]
         settings = decode(selected)["settings"]
         peaceful_ai = bool(settings["aiCount"] and settings["aiDifficulty"] == 0)
@@ -344,8 +411,9 @@ def _handle(raw: bytes, game: Path, pins: Mapping[str, str], world_pin: str | No
             settings["disasters"], settings["disasterMask"], settings["disasterFrequency"],
             settings["disasterSeverity"], multiplayer_disaster_guid(selected, peaceful_ai=peaceful_ai),
         )
+        agreed_rules = match_record(selected, disaster_policy[16:])
     return _REPLY.pack(0, 0, plan, generated.scene_size, generated.digest,
-                       generated.map_visibility, generated.enemy_visibility, b"", b"", disaster_policy)
+                       generated.map_visibility, generated.enemy_visibility, b"", agreed_rules, disaster_policy)
 
 
 def _respond(game: Path, handle) -> None:

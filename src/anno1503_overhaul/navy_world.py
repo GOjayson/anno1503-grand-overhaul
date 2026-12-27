@@ -28,7 +28,7 @@ DEFAULT = navy.DEFAULT.with_name('Navy + World Settings ' + navy.VERSION)
 RUNTIME = 'native/AnnoWorldSettings.dll'
 PLAN = base.ENGINE_PLAN
 SPEC = 'world_patch.json'
-RUNTIME_SHA256 = 'c81c5de09aa2becf5e5412fcbbc600aabc759acd0bb81a0782f900518390a099'
+RUNTIME_SHA256 = 'e8be7b4d4e43df5ad83e0a7db32ef2c43ab0a7e536e5a6a3eb5ccc2be081a5e9'
 PINS = 'developer/source/engine_resume/ai_loader/visibility_native_pins.h'
 OBSERVER = source_directory() / 'native/navy_world/observer.inc'
 
@@ -37,27 +37,27 @@ OBSERVER = source_directory() / 'native/navy_world/observer.inc'
 _MANAGED_RUNTIME = {
     (False, False, False): (
         RUNTIME_SHA256,
-        '5bd62a3227541ce1a804f85b04f32615876bf778606bc6165bf4440810661bc3',
+        'f6b293a65510d9d55228acdc6e0305098766e86e9a9ee3eb46265f81b4c23227',
     ),
     (False, True, False): (
-        'f305cd6db11650ec7e06176198606f135b3924779e09e4a9954422f4868c047d',
-        '2ea4670f73e4562f430017ef056c27a8c2d85cff4a58288cff00d16f4f4db494',
+        '3317e175804c0a006f4b67c1e63d27fabe373afbf7e5c9eada61be7f8245b78e',
+        'ab955f6d258d0da99e56f923ae9e149950a973485ff7243adf865a8c8673a9f4',
     ),
     (False, True, True): (
-        '4bc28143988d92eeeac6fa0717f0f3bb77a89475fc3cfe653a5f8d5b95a12078',
-        '8ef185494c95ab71022a621ae24a6eb21441e5f921ced95abf0a5136d10fe400',
+        '5f8a447a98e6c481c6f1cb04e80b3f1d419dfbe24dffe6362d8f08002b083e21',
+        '7b5ab809d61b1697ed19042f2b4c4c336e734cd3ae2ac71cedb5852323500c6c',
     ),
     (True, False, False): (
-        '91d14e3b79107a600d100d3b6683183d9f1af5c0ee222e6b0c8885962353a684',
-        '4e0c65684fb680591a7f555e0690ab55260b2b980d0a795596f4edd077e10419',
+        '2a0fbba569fc3b934a8628428503e55b5027941457c49616403017bff522568b',
+        '6e8a00447f06fc395dab1d1a70fa440e1fe11bd0cd045d578a4f7fd7c0c9dac0',
     ),
     (True, True, False): (
-        '2578a8ecfd6ebd3bbd93fa05ed11a44007861137f2287ad869d4dfa54c4de39d',
-        '5a9f902ef4abdd996b4c7c11ee790c569b02e691a70681090fd0f196b479508d',
+        'e73cd181268e4c2e29b4354778f7d7e5164d5eb592a06dd37c417b5ec156160a',
+        'f7bd67292d88d59bc4f762012d705f416b6cf98b7102b701d5fc8884b45d812d',
     ),
     (True, True, True): (
-        '486b7819796a23dc4ee9c7b3efe1614eb1431eda74d80e2ff7a0d5eeebf7a5a0',
-        '324bbf66b1f8e3d7487178343df2fcd64395005fa5ce16e445b34ea0abc4ebdb',
+        'bd4e9d2feaefe6a93e4055d39f5ae6dee5676adcefdca0d2aa0d835c380ea125',
+        '65a2725a860594e3104dd3deadca449a25ae8665eeaf333e8a10a52922d8e53a',
     ),
 }
 
@@ -312,6 +312,8 @@ def _candidate(stock, compiler=navy.COMPILER):
         _verify_host(stock, work / 'host', original, files, proof)
         stage_terra_minerals(files)
         _chart_sources(files)
+        from .world_atlas import apply_singleplayer_atlas
+        apply_singleplayer_atlas(files)
         # Keep command-line unit order and normalization identical to the
         # reviewed World builder, while staging only compilation inputs.
         sources = {n: v for n, v in files.items() if n.startswith('developer/source/')

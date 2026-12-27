@@ -378,6 +378,22 @@ class NavySaveTests(unittest.TestCase):
     def test_virtual_round_trip(self):
         self.round_trip(False)
 
+    def test_world_settings_starting_careers_survive_ship_reload(self):
+        from anno1503_overhaul.world_captain import captain_record as starting_captain
+
+        for direct in (False, True):
+            self.machine(direct)
+            self.assign()
+            original = self.save()
+            for level in range(1, 11):
+                with self.subTest(direct=direct, level=level):
+                    child = starting_captain(level)
+                    scene = original.replace(NAVY, child, 1)
+                    self.machine(direct)
+                    self.load(scene)
+                    self.assertEqual(self.captain(), child[8:])
+                    self.assertEqual(self.save(), scene)
+
     def test_deleting_destructor(self):
         self.machine()
         self.assign()

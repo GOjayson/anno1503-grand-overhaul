@@ -183,7 +183,20 @@ static bool menu_arm_world(const MenuResponse *reply)
     const bool visible = reply->map_mode == 1 && reply->enemy_mode == 0;
 #endif
 #if defined(ANNO_MENU_WORLD_DISASTERS)
-    const bool disasters = visible && menu_apply_disasters(reply->disaster_policy);
+    bool disasters = visible && menu_apply_disasters(reply->disaster_policy);
+#ifdef WS_UNIFIED_WORLD
+    /* Only the final worker response carries a rules record. It is not a
+       second preview and is bound to the same agreed scene GUID. */
+    if (disasters && !memcmp(reply->preview, "WSRULES4", 8)) {
+        typedef BOOL (WINAPI *LivingMatch)(const unsigned char *, uint32_t);
+        LivingMatch bind = (LivingMatch)GetProcAddress(menu_world_library, "WorldSettingsLivingMatch");
+        uint32_t length;
+        memcpy(&length, reply->preview + 8, 4);
+        disasters = bind && length <= sizeof reply->preview - 12 && bind(reply->preview + 12, length);
+    } else if (disasters && reply->preview[0]) {
+        disasters = false;
+    }
+#endif
 #else
     const bool disasters = visible;
 #endif

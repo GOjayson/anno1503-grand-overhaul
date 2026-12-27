@@ -17,7 +17,8 @@ from . import beta_inputs, beta_package
 from . import world_only_package as stock
 from .food_world_policy import PROFILE
 from .food_diet import VERSION
-from .world_options import VERSION as WORLD_VERSION, generator_id, SETTINGS_SIZE, PREVIEW_SIZE
+from .world_options import VERSION as WORLD_VERSION, generator_id
+from .world_preview_package import current_food_preview, stage_preview_reader
 
 KIND = 'anno1503-public-food-world06-package'
 
@@ -107,7 +108,7 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
     files['world/support/food_world_policy.py'] = policy_source
     files['world/support/stock_baseline.py'] = stock._source('vanilla.py')
     files['world/activation/preflight.py'] = stock._preflight_source()
-    files['world/activation/preview_snapshot.py'] = stock._source('world_options_snapshot.py')
+    sizes = stage_preview_reader(files, geography=current_food_preview(alcohol, drink_version))
     introduced, hashes, validators = beta_package._asset_policy(files)
     assets, unused = beta_inputs.derive_beta_assets(source)
     if set(assets) != set(hashes):
@@ -135,8 +136,7 @@ def _recipe(source, copy, runtime, view, welt, *, bug_fixes_enabled=False, city_
                 introduced_files=introduced, payloads={name:common._sha(value) for name,value in sorted(payloads.items())},
                 expanded_engine_patch_count=173, expanded_engine_plan_sha256=engine_pin,
                 public_beta_source=True, historical_private_inputs_used=False, **source_proof,
-                world_options=dict(version=WORLD_VERSION, generator_id=generator_id(),
-                                   settings_size=SETTINGS_SIZE, preview_size=PREVIEW_SIZE, food_enabled=True),
+                world_options=dict(version=WORLD_VERSION, generator_id=generator_id(), **sizes, food_enabled=True),
                 actual_game_run=False, packaged_runtime_gameplay_verified=False, complete_feature_verified=False)
     bug_fixes = stock._bug_fix_recipe(files, source, bug_fixes_enabled)
     if bug_fixes is not None:

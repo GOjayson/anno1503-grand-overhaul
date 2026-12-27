@@ -2,6 +2,47 @@
 
 <a name="unreleased"></a>
 
+## Unreleased World Settings
+
+### Update 4
+
+- [Living World](WORLD_SETTINGS_EDITOR.md#living-world) adds pirate patrols, appearance and fleet rules, Venetian fleet and trade adjustments, port placement preferences and additional native towns.
+- Tune disaster timing and active incidents. Optionally receive warnings and vary outbreak risk by climate.
+- Choose initial charts, sight ranges and fog colours. Open the in-game chart log with **Ctrl + Shift + L** to see progress and name discovered islands.
+- Remembered buildings now use the grey fog alone. Removed the gold diamonds and their setting. Earlier Update 4 saves, presets and world codes remain readable.
+- Configure scenario seats, group exploration and map approval in the multiplayer host editor. Multiplayer builds have compile coverage only.
+- Update 4 reads previous world codes and presets. New single-player saves can carry Living World rules, disaster timers, pirate equipment and local island names.
+
+### Update 3
+
+- New worlds spread crops and minerals across uninhabited islands, including when custom limits are off. Existing saves keep their resources.
+- Opt in to [resource limits](WORLD_SETTINGS_EDITOR.md#resources-and-farming) for ten crop bonuses and five minerals. Specify island counts, availability and caps per island.
+- The bottom bar shows grain, potatoes and hemp beside the island crops with steady green gauges. Hold **Ctrl + Shift** for the local soil reading and island bonuses.
+- Geography revealed now shades terrain outside strict sight. Newly generated Geography worlds keep mineral symbols hidden until discovery.
+- With Food enabled, request starting farmland, a potential fishing coast and nearby crops. Apply the choices to the first player or all players.
+- Choose [up to three ships](WORLD_SETTINGS_EDITOR.md#fleet-and-cargo) across six classes, set cannons and starting gold, and give each ship its own cargo. With Navy enabled, assign captains separately.
+- Save the new options in presets and world codes. Import earlier codes with the new choices turned off.
+
+### Update 2
+
+- Choose where climates appear, from north–south bands to a preferred region for each of the six climates.
+- Try ten additional layouts, including New World, Inland sea, Trade crossroads and Ring of fire.
+- Adjust group count, islands per group, distance between groups, open sea, borders and shipping lanes.
+- Set independent ranges for uninhabited islands by size and climate. Favour particular mountains, rivers and coasts, and set a volcanic island range.
+- Lock, replace, rotate or drag islands on a revealed chart. The editor checks each change before accepting it. Use Previous to undo an edit.
+- With Navy enabled, start the lead ship with an optional level 1–10 captain.
+- Save edits in presets and world codes, and import existing Update 1 settings.
+- Build the updated editor and tile discovery in the current combined Local-host multiplayer installation too. Multiplayer gameplay remains untested for these changes.
+
+### Update 1
+
+- Choose Terra Incognita before the chart opens. Explored areas outside strict sight turn grey and regain colour on approach.
+- Discover land and sea one tile at a time. Older saves keep their charted areas. Save under a new name to preserve a copy for older builds.
+- Keep about 60% of the original colour on remembered terrain at normal brightness and hide moving wildlife outside strict sight.
+- Switch between Simple and Advanced views, edit all climate and size ranges in one table, and see which limits conflict.
+- Zoom, pan and filter the chart, revisit the last ten rolls and copy a full world code from Presets.
+- The [editor guide](WORLD_SETTINGS_EDITOR.md) covers the controls, compatible installations, older presets and exploration saves.
+
 ## 0.13.0-beta.1
 
 Changes in the release candidate since [v0.12.0-beta.1](https://github.com/GOjayson/anno1503-grand-overhaul/releases/tag/v0.12.0-beta.1).

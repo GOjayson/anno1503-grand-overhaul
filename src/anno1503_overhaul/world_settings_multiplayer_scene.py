@@ -10,8 +10,8 @@ from .filesystem import checked_path, file_sha, safe_child
 from .vanilla import VANILLA_ARCHIVE_HASHES
 from .world_island_catalogue import _chunks, catalogue_rows, coastal_shape
 from .world_island_rotation import definition_dimensions
-from .world_options_snapshot import decode
-from .world_settings_multiplayer_ai import computer_player_records, read_donor
+from .world_options_snapshot import ECON_SNAPSHOT_SIZE, GEO_SNAPSHOT_SIZE, LIVING_SNAPSHOT_SIZE, decode
+from .world_settings_multiplayer_ai import NEW_WORLD_LAYOUT, computer_player_records, read_donor
 from .world_settings_multiplayer_catalogue import GENERATED_SCENARIO_ALIAS
 from .world_settings_multiplayer_cultures import culture_players, donor_names, linked_culture_island
 from .world_settings_multiplayer_factions import faction_for_template, faction_players, linked_faction_island
@@ -29,6 +29,9 @@ _STANDARD_CARGO = pack("<HHIHHIHHIHHI", 42, 50, 0, 26, 10, 0, 41, 50, 0, 41, 30,
 _EASY_CARGO = _STANDARD_CARGO[:-8] + pack("<HHI", 41, 50, 0)
 _SECOND_SEAT_CARGO = pack("<HHIHHIHHIHHI", 42, 50, 0, 26, 50, 0, 41, 50, 0, 41, 50, 0)
 _MERCHANT_CARGO = pack("<HHIHHI", 41, 40, 0, 42, 40, 0)
+# Hold counts and cannon caps from the pinned HE Add-On figure records.
+_HUMAN_FLEET = {1501: (4, 12), 1502: (4, 0), 1503: (8, 6), 1504: (2, 6), 1505: (6, 4), 1506: (3, 8)}
+_TRADERS = (1502, 1503, 1505)
 _HUMAN_SHIP_TILES = {0: (494, 357), 7: (394, 461), 8: (357, 521), 9: (419, 679)}
 _HUMAN_SEATS = set(_HUMAN_SHIP_TILES)
 # Use the native single-player anchor layout outside stock New Earth. Each row is
@@ -91,8 +94,8 @@ def _source_chunks(source: bytes) -> list[tuple[bytes, bytes]]:
 
 
 def _uses_resolved_starts(settings: dict) -> bool:
-    return bool(settings["fairStarts"] or settings["startIsland"] >= 0 or settings["startClimate"] >= 0
-                or settings["startSeparation"] != 1)
+    return bool(settings["fairStarts"] or settings["layoutStyle"] == NEW_WORLD_LAYOUT
+                or settings["startIsland"] >= 0 or settings["startClimate"] >= 0 or settings["startSeparation"] != 1)
 
 
 def _supported_preview(snapshot: bytes, allow_unexplored: bool, allow_start_layout: bool, *,
@@ -137,6 +140,13 @@ def _resolved_starts(plan: dict, snapshot: bytes,
     world = settings["worldSize"]
     stock = WORLD_SHIP_TILES[world]
     if not _uses_resolved_starts(settings):
+        # Replay new editor choices on both machines even when the ships
+        # stay put. Native generation verifies the pinned rotations, terrain
+        # constraints and shipping lanes that a bounds check cannot certify.
+        if len(snapshot) in (GEO_SNAPSHOT_SIZE, ECON_SNAPSHOT_SIZE, LIVING_SNAPSHOT_SIZE) and resolve is not None:
+            rebuilt, starts = resolve(settings)
+            if rebuilt != snapshot or tuple((x, y) for x, y, _ in starts) != stock[:-1]:
+                raise ValueError("The rebuilt geography or starting fleets differ from the chosen preview.")
         return tuple((x, y, NO_START_ISLAND) for x, y in stock[:-1])
     if resolve is None:
         raise ValueError("Starting fleets require the verified multiplayer World Settings planner.")
@@ -147,10 +157,12 @@ def _resolved_starts(plan: dict, snapshot: bytes,
     boxes = list(stock)
     side = 2 * SHIP_RESERVE + 1
     assigned = set()
+    western = settings["layoutStyle"] == NEW_WORLD_LAYOUT
+    move_all = western or settings["fairStarts"]
     for owner, ((x, y, island), origin) in enumerate(zip(starts, stock[:-1], strict=True)):
         moved = (x, y) != origin
-        if ((not settings["fairStarts"] and owner > 0 and moved)
-                or (settings["fairStarts"] and not moved)
+        if ((not move_all and owner > 0 and moved)
+                or (move_all and not moved)
                 or (owner == 0 and (settings["startIsland"] >= 0 or settings["startClimate"] >= 0) and not moved)):
             raise ValueError(failure)
         if not moved:
@@ -162,6 +174,9 @@ def _resolved_starts(plan: dict, snapshot: bytes,
                 or any(abs(x - px) < side and abs(y - py) < side for px, py in boxes)):
             raise ValueError(failure)
         row = plan["islands"][island]
+        if western and (row["x"] + row["width"] > world // 2 or x + SHIP_RESERVE >= world // 2
+                        or row["cultures"] or not row["climate"]):
+            raise ValueError("New World starting fleets need separate western coasts.")
         if owner == 0 and (settings["startIsland"] not in (-1, island)
                            or settings["startClimate"] not in (-1, row["climate"])):
             raise ValueError(failure)
@@ -194,12 +209,11 @@ def _verified_island(entry: dict, read_template: Callable[[str], bytes]) -> tupl
     return template, geometry
 
 
-def _islands(plan: dict, catalogue: bytes, read_template: Callable[[str], bytes], ware_types: bytes,
+def _islands(plan: dict, entries: list[dict], read_template: Callable[[str], bytes], ware_types: bytes,
              read_dimensions: Callable[[], dict[int, tuple[int, int]]] | None,
              starts: tuple[tuple[int, int, int], ...], *,
              populate_factions: Callable[[str], bytes] | None, allow_cultures: bool,
              populated_assets: dict[str, bytes] | None) -> list[bytes]:
-    entries = catalogue_rows(catalogue)
     dimensions = {}
     if any(row["rotation"] for row in plan["islands"]):
         if read_dimensions is None:
@@ -240,18 +254,23 @@ def _islands(plan: dict, catalogue: bytes, read_template: Callable[[str], bytes]
         islands.append(island)
     if remaining_factions:
         raise ValueError("The preview is missing a selected special faction island.")
-    if settings["guaranteeBasics"]:
+    if settings["guaranteeBasics"] or settings.get("foodGuarantees") or settings.get("resourceOverride"):
         world = settings["worldSize"]
-        verify_starting_resources(plan["islands"], entries, starts, world)
+        verify_starting_resources(plan["islands"], entries, starts, world, settings=settings)
     return islands
 
 
-def _starting_cargo(settings: dict, definition: int) -> bytes:
-    capacity = {1502: 32, 1503: 64, 1504: 16}[definition]
-    if definition == 1504:
+def _starting_cargo(settings: dict, definition: int, index: int = 0) -> bytes:
+    capacity = _HUMAN_FLEET[definition][0] * 8
+    if settings.get("individualCargo"):
+        goods = ((41, f"shipTools{index}"), (42, f"shipWood{index}"),
+                 (26, f"shipFood{index}"), (43, f"shipBricks{index}"))
+    elif definition not in _TRADERS:
         return bytes(capacity)
-    if not settings["cargoMode"]:
-        if settings["startingFleet"] == 2:
+    elif settings["cargoMode"]:
+        goods = ((41, "cargoTools"), (42, "cargoWood"), (26, "cargoFood"))
+    else:
+        if index or (not settings.get("customFleet") and settings["startingFleet"] == 2):
             cargo = _MERCHANT_CARGO
         else:
             cargo = _EASY_CARGO if settings["difficulty"] == 0 else _STANDARD_CARGO
@@ -259,14 +278,16 @@ def _starting_cargo(settings: dict, definition: int) -> bytes:
     # Apply the same goods order and independent 50-ton slots as the native
     # World Settings writer. Remainders of different goods cannot share a hold.
     holds = bytearray()
-    for good, key in ((41, "cargoTools"), (42, "cargoWood"), (26, "cargoFood")):
+    for good, key in goods:
         amount = settings[key]
+        if type(amount) is not int or not 0 <= amount <= 400:
+            raise ValueError("Choose 0 to 400 whole tons per cargo type.")
         while amount:
             tons = min(amount, 50)
             holds.extend(pack("<HHI", good, tons, 0))
             amount -= tons
     if len(holds) > capacity:
-        raise ValueError("Custom cargo exceeds the starting trade ship holds.")
+        raise ValueError("Custom cargo exceeds the starting ship holds.")
     return bytes(holds).ljust(capacity, b"\0")
 
 
@@ -292,7 +313,8 @@ def _starting_ships(player: bytes, seat: int, settings: dict) -> tuple[bytes, by
             or player[_CARGO_OFFSET:cargo_end] != expected):
         raise ValueError("The New Earth human ship or starting cargo differs.")
     fleet = settings["startingFleet"]
-    if fleet == 0:
+    custom = settings.get("customFleet")
+    if fleet == 0 and not custom:
         cargo = _starting_cargo(settings, 1502)
         return player[:_CARGO_OFFSET] + cargo + player[cargo_end:], b""
 
@@ -308,19 +330,38 @@ def _starting_ships(player: bytes, seat: int, settings: dict) -> tuple[bytes, by
     ship_id, _, _, x, y = unpack_from("<HHIff", player, ship_start)
 
     # Match World Settings' native starting fleet fields. Keep the original
-    # lead ship ID and private data. The two SCHI64 escorts get native IDs.
-    head = _field(b"HEAD", pack("<BBHIBB6x", 3, 255, 0, 0x00FFFF00, 6 if fleet == 1 else 0, 128))
-    lead = pack("<HHIff", ship_id, 1503, seat, x, y)
-    lead += head + _field(b"WAREN", _starting_cargo(settings, 1503)) + player[cargo_end:]
+    # lead ship ID and private data. SCHI64 escorts get native IDs.
+    types = ([settings[f"shipType{i}"] for i in range(3)] if custom
+             else [1503] + [1504 if fleet == 1 else 1502] * 2)
+    if (types[0] not in _TRADERS or (not types[1] and types[2])
+            or any(t and t not in _HUMAN_FLEET for t in types)):
+        raise ValueError("Invalid starting fleet for this world.")
+
+    def contents(index):
+        definition = types[index]
+        guns = settings[f"shipCannons{index}"] if custom else (6 if fleet == 1 else 0)
+        if type(guns) is not int or not 0 <= guns <= _HUMAN_FLEET[definition][1]:
+            raise ValueError("Starting cannon count exceeds the chosen ship's capacity.")
+        head = _field(b"HEAD", pack("<BBHIBB6x", 3, 255, 0, 0x00FFFF00, guns, 128))
+        return head + _field(b"WAREN", _starting_cargo(settings, definition, index))
+
+    lead = pack("<HHIff", ship_id, types[0], seat, x, y)
+    lead += contents(0) + player[cargo_end:]
     escorts = [pack("<II", 0, seat)]
-    definition = 1504 if fleet == 1 else 1502
-    cargo = _field(b"WAREN", _starting_cargo(settings, definition))
     for index, delta in enumerate((-6, 6), 1):
+        definition = types[index]
+        if not definition:
+            continue
         prefix = pack("<IHB5xff", 0xFFFFFFFF, definition, seat, x + delta, y + 6)
         name = f"World Escort {index}".encode("ascii").ljust(15, b"\0")
         private = _field(b"NAME", name) + _field(b"VERK", b"\xff\xff")
-        escorts.append(_field(b"SCHI64", prefix + head + cargo + _field(b"PRIVAT", private)))
-    return player[:_SHIP_OFFSET] + _field(b"SCHIFF", lead), _chunk(b"SPIELER", b"".join(escorts))
+        if custom and settings[f"shipLevel{index}"]:
+            from .world_captain import captain_record
+
+            private = captain_record(settings[f"shipLevel{index}"], seat, escort=index) + private
+        escorts.append(_field(b"SCHI64", prefix + contents(index) + _field(b"PRIVAT", private)))
+    extra = _chunk(b"SPIELER", b"".join(escorts)) if len(escorts) > 1 else b""
+    return player[:_SHIP_OFFSET] + _field(b"SCHIFF", lead), extra
 
 
 def export_multiplayer_scene(
@@ -334,6 +375,7 @@ def export_multiplayer_scene(
     populated_assets: dict[str, bytes] | None = None,
     read_culture_names: Callable[[set[int]], dict[int, bytes]] | None = None,
     resolve_starts: StartResolver | None = None,
+    verify_navy: Callable[[], bool] | None = None,
 ) -> bytes:
     """Export a reviewed preview. Eight slots require the separate multiplayer pairing flow."""
     if type(human_slots) is not int or human_slots not in (4, 8):
@@ -352,23 +394,38 @@ def export_multiplayer_scene(
                               allow_reveal_activity=allow_reveal_activity, allow_peaceful_ai=allow_peaceful_ai,
                               allow_faction_activity=allow_faction_activity)
     settings = plan["settings"]
+    levels = ([settings[f"shipLevel{i}"] if settings[f"shipType{i}"] else 0 for i in range(3)]
+              if settings.get("customFleet") else [settings.get("captainLevel", 0)])
+    captain_level = levels[0]
+    if any(type(rank) is not int or not 0 <= rank <= 10 for rank in levels):
+        raise ValueError("Choose no starting captain or level 1 to 10.")
+    if any(levels) and (verify_navy is None or verify_navy() is not True):
+        raise ValueError("The chosen starting captain requires the matching Navy Overhaul installation.")
     peaceful_ai = bool(settings["aiCount"] and settings["aiDifficulty"] == 0)
     if human_slots == 8 and (settings["aiCount"] or _uses_resolved_starts(settings) or
                              settings["mapVisibility"] != 1 or settings["enemyVisibility"] != 0):
         raise ValueError("Eight human slots require standard visibility and no computer players or custom starts.")
+    from .world_match4 import assign_starts, seat_rules, verify_match
+    verify_match(plan, human_slots)
     starts = _resolved_starts(plan, snapshot, resolve_starts)
     ware_types = [payload for tag, payload in base if tag == b"WARETYPE"]
     if len(ware_types) != 1:
         raise ValueError("The licensed multiplayer object definitions are missing or duplicated.")
     world_size = settings["worldSize"]
-    tiles = {seat: (x, y) for seat, (x, y, _) in zip(_HUMAN_SHIP_TILES, starts, strict=True)}
-    tiles[5] = WORLD_SHIP_TILES[world_size][-1]
+    entries = catalogue_rows(catalogue)
+    tiles = {5: WORLD_SHIP_TILES[world_size][-1]}
+    seats = tuple(_HUMAN_SHIP_TILES)
     supported_humans = _HUMAN_SEATS
     if human_slots == 8:
         additional_starts = extra_human_starts(plan, starts, tiles[5], SHIP_RESERVE)
-        base = eight_human_records(base, additional_starts)
         supported_humans = _HUMAN_SEATS.union(EXTRA_HUMAN_SEATS)
         starts = (*starts, *additional_starts)
+        seats += EXTRA_HUMAN_SEATS
+    starts = assign_starts(plan, starts, (r for r in plan["islands"]
+                                         if faction_for_template(entries[r["templateIndex"]]) == 1))
+    tiles.update({seat: (x, y) for seat, (x, y, _) in zip(seats, starts, strict=True)})
+    if human_slots == 8:
+        base = eight_human_records(base, starts[4:])
     if allow_factions:
         base = faction_players(base, settings["factions"], pirate_frequency=settings["pirateFrequency"],
                                merchant_frequency=settings["merchantFrequency"])
@@ -379,9 +436,9 @@ def export_multiplayer_scene(
         if read_ai_donor is None:
             raise ValueError("Stock computer players require the reviewed native scenario donor.")
         cpu_profiles, cpu_heads, cpu_spawns, cpu_starts = computer_player_records(
-            read_ai_donor, base, plan, starts, tiles[5], SHIP_RESERVE,
+            read_ai_donor, base, plan, starts, tiles[5], SHIP_RESERVE, catalogue=entries,
         )
-    islands = _islands(plan, catalogue, read_template, ware_types[0], read_dimensions, (*starts, *cpu_starts),
+    islands = _islands(plan, entries, read_template, ware_types[0], read_dimensions, (*starts, *cpu_starts),
                        populate_factions=populate_factions, allow_cultures=allow_cultures, populated_assets=populated_assets)
     human_seats = set()
     human_ships = set()
@@ -435,7 +492,9 @@ def export_multiplayer_scene(
                 if version or seat not in supported_humans or seat in human_seats or gold != 30_000:
                     raise ValueError("The New Earth human seat records differ.")
                 human_seats.add(seat)
-                payload = payload[:20] + pack("<I", settings["startingMoney"]) + payload[24:]
+                money = (settings.get(f"seatGold{seats.index(seat)}") or
+                         settings.get("customMoney", 0) or settings["startingMoney"])
+                payload = payload[:20] + pack("<I", money) + payload[24:]
         if tag == b"SPIELER" and payload[_SHIP_OFFSET:_SHIP_OFFSET + 6] == b"SCHIFF":
             version, seat = unpack_from("<II", payload)
             if seat in supported_humans:
@@ -444,7 +503,11 @@ def export_multiplayer_scene(
                 human_ships.add(seat)
                 if seat in _HUMAN_SEATS:
                     payload = _move_starting_ship(payload, seat, tiles)
-                payload, escort_chunk = _starting_ships(payload, seat, settings)
+                payload, escort_chunk = _starting_ships(payload, seat, seat_rules(settings, seats.index(seat)))
+                if captain_level:
+                    from .world_captain import commission_lead_ship
+
+                    payload = commission_lead_ship(payload, _SHIP_OFFSET, seat, captain_level)
                 if escort_chunk:
                     escorts.append(escort_chunk)
             elif seat == 5:
@@ -481,6 +544,12 @@ def export_multiplayer_scene_from_game(
     root = checked_path(game)
     source = safe_child(root, SCENARIO, exists=True).read_bytes()
 
+    def verify_navy() -> bool:
+        from . import navy
+
+        library = safe_child(root, navy.LIBRARY)
+        return library.is_file() and file_sha(library) == navy.managed_pin(True)
+
     def read_template(relative: str) -> bytes:
         path = safe_child(root, relative, exists=True)
         with path.open("rb") as stream:
@@ -509,7 +578,7 @@ def export_multiplayer_scene_from_game(
         allow_disasters=allow_disasters, allow_reveal_activity=allow_reveal_activity, allow_peaceful_ai=allow_peaceful_ai,
         allow_faction_activity=allow_faction_activity,
         human_slots=human_slots, read_ai_donor=lambda difficulty: read_donor(root, difficulty),
-        read_dimensions=read_dimensions, resolve_starts=resolve_starts,
+        read_dimensions=read_dimensions, resolve_starts=resolve_starts, verify_navy=verify_navy,
         populate_factions=populate_factions if allow_factions else None, populated_assets=populated_assets,
         read_culture_names=(lambda requested: donor_names(root, requested)) if allow_cultures else None,
     )
