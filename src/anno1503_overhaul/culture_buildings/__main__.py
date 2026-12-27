@@ -292,12 +292,15 @@ def main(argv=None) -> int:
     builder.add_argument("--food-overhaul", choices=ARCHIVE_HASHES, required=True)
     builder.add_argument("--venetian-water", action="store_true",
                          help="Enable the experimental single-player quay and foundation survey.")
-    foundation = commands.add_parser("commission", help="Finish one paid 4x4 survey in a new Add-On save.")
+    foundation = commands.add_parser("commission", help="Finish paid surveys in a new Add-On save.")
     foundation.add_argument("--save", type=Path, required=True)
     foundation.add_argument("--output", type=Path, required=True)
     foundation.add_argument("--title", default="Venetian foundation")
-    foundation.add_argument("--mooring", action="store_true",
-                            help="Create a buildable stone deck with Venetian moorings and steps.")
+    design = foundation.add_mutually_exclusive_group()
+    design.add_argument("--mooring", action="store_true",
+                        help="Create a buildable stone deck with Venetian moorings and steps.")
+    design.add_argument("--district", action="store_true",
+                        help="Join adjacent 4x4 surveys. Leave 10 empty tiles between banks for a canal.")
     from .waterfront_preview import MAX_SAVE_BYTES, MODELS, preview
     waterfront = commands.add_parser("preview-waterfront", help="Stage a decorative waterfront in a new lab save.")
     waterfront.add_argument("--save", type=Path, required=True)
@@ -319,9 +322,13 @@ def main(argv=None) -> int:
             if not inputs.venetian_water:
                 raise ValueError("Select an experimental Venetian water copy.")
             site = commission(args.save, args.output, archive=safe_child(args.copy, "Anlagen.addon", exists=True),
-                              food_overhaul=inputs.profile == "on", title=args.title, mooring=args.mooring)
-            kind = "mooring quay" if args.mooring else "foundation"
-            print(f"Completed a 4x4 {kind} at {site} in {args.output}.")
+                              food_overhaul=inputs.profile == "on", title=args.title,
+                              mooring=args.mooring, district=args.district)
+            if args.district:
+                print(f"Commissioned {len(site)} surveys at {site} in {args.output}.")
+            else:
+                kind = "mooring quay" if args.mooring else "foundation"
+                print(f"Completed a 4x4 {kind} at {site} in {args.output}.")
         elif args.command == "preview-waterfront":
             from ..world_island_rotation import definition_dimensions
             inputs, _ = verify(args.copy)

@@ -15,9 +15,10 @@ mask. The prototype extends the native pier height and road checks for
 1477 on two reviewed world modules. This keeps the original pier IDs
 and reuses the existing stone bridge technology.
 
-Use the foot quay for crossings. To build houses or roads over shallows,
-place a survey and choose the **mooring quay** or ordinary shore when
-converting the save. Both choices use the same paid survey.
+Use the foot quay for pedestrian and cart crossings. For roads or houses,
+place a survey for a **mooring quay** or ordinary shore. For a larger
+deck or a canal, see [Join foundations](#join-foundations) before placing
+the first survey.
 
 1. **Save before paying for the survey.** The game charges at placement.
    The converter checks more conditions than the placement preview. Reload
@@ -54,9 +55,59 @@ to the full path of the saved survey. The in-game title can differ from
 the filename. For Food Overhaul on, use a different copy,
 `ANNO_CULTURE_FOOD` and `--food-overhaul on`. Use separate test saves.
 The converter expects a single-player Add-On game, one human city on
-the target island, matching goods, completed research, one survey in one
-building sector and room for the underwater banks. It refuses to overwrite
+the target island, matching goods, completed research, the appropriate
+surveys and room for the underwater banks. It refuses to overwrite
 a file. Keep prototype saves separate from ordinary campaigns and multiplayer.
+
+## Join foundations
+
+Place **all the surveys in one save** on the same island. Select
+`commission --district` instead of `--mooring` for that save. Each survey
+costs the normal amount and adds 16 construction tiles. The converter
+keeps the original player and inventory records, builds one wall around
+each bank and leaves all internal edges free for roads and buildings.
+Each bank needs one full edge against level, owned land. Survey a complete
+rectangle, without staggering rows or leaving holes. Its outer rows may
+extend beyond the shallows into owned water. Leave room for the submerged
+slopes. An existing finished quay cannot be joined to a new survey.
+
+| Layout | Survey placement |
+|---|---|
+| Larger deck | Place two or more 4×4 surveys edge to edge. Two give an 8×4 deck. Four in a square give an 8×8 deck. |
+| Through canal | Face two banks toward one another from opposite shores. Align both ends and keep both entrances clear. |
+| Harbor slip | Extend parallel banks from one straight shore. Each needs to project at least eight tiles. Align the seaward ends. Ships enter and leave at that end. |
+
+Leave **at least ten unmarked water tiles** between survey rectangles.
+Each wall occupies one, leaving at least eight tiles for water. The
+converter checks the lane and the approaches up to three tiles beyond
+the deck ends. It can lower submerged shoals along the middle. It refuses
+to cut through beaches or dry land. Choose a site with a clear route to
+open sea beyond the approaches. Keep ships at least six tiles outside
+the entire work area while saving. Leave the water clear of bridges,
+piers and other obstacles after construction.
+
+The through canal tested below used four surveys for a total of 12,800
+coins, 192 bricks, 128 wood and 64 tools. Each letter represents one 4×4
+survey. The ten-tile gap is measured between the survey edges.
+
+```text
+                  North shore
+                   [A][B]
+                 stone wall
+      West  <    open water    >  East
+                 stone wall
+                   [C][D]
+                  South shore
+```
+
+```powershell
+$newSave = Join-Path $saveFolder "$([guid]::NewGuid()).sav"
+python -B -m anno1503_overhaul.culture_buildings commission --district --copy "$copy" --save "$surveyFile" --output "$newSave" --title "Canal district"
+```
+
+Load the new save in the same test copy. If any bank or channel fails
+validation, no output is written. Return to the save from before payment
+to reposition the surveys without paying twice.
 
 ## Build on the mooring quay
 
@@ -182,10 +233,60 @@ cannot establish whether shoppers or carts cross those edges.
 The archive tests check the separate menu entries, prices, masks, technology
 and original NPC entries in all three archives for each Food profile.
 The native replays check placement on shallow, dry and deep tiles. The
-converter tests cover all four shore orientations, exactly 16 newly level
-tiles, unchanged surrounding buildings, and refusal of invalid surveys.
+converter tests cover all four shore orientations, 16 newly level tiles
+per survey, unchanged surrounding buildings, and refusal of invalid surveys.
+Synthetic districts cover both canal axes, four slip orientations, deep
+extensions, submerged shoals, occupied approaches and mismatched profiles.
 
 ## In-game results
+
+### Joined foundations and navigation
+
+The two History Edition test copies used separate single-player saves
+with a prepared coastline at Plantau and stone bridge research complete.
+I placed all four surveys through the Venetian menu in each game, saved,
+commissioned the district and loaded the result. The game deducted 192
+bricks, 128 wood and 64 tools in each run. Each 8×4 deck joined two
+surveys. The walls left eight open water tiles between them.
+
+| Observed in the test copies and verified from saves | Food off | Food on |
+|---|---|---|
+| In-game placement of eight paved tiles and three residences | Passed | Passed |
+| Residents per connected home after reload | 8 | 8 |
+| Stocked goods per connected home after reload | 4 | 6 |
+| West to east passage with a reload in the canal | Passed | Passed |
+| East to west passage on one ship order | Passed | Passed |
+| Island placements retained after reloading the occupied district | 138 of 138 | 138 of 138 |
+| Timber delivered and retained after reload in a separate cart test | 5 t | 5 t |
+| Enter, reload, turn and exit in a separate harbor slip | Passed | Passed |
+
+**Construction and shopping.** One north-bank home straddled the seam
+between surveys. Both homes on that bank collected leather, cloth and
+salt along with food (off) or fish, game and potatoes (on). A control
+home on the isolated south bank used its starting food and never
+stocked the other goods. The reload preserved the eight paved tiles,
+three residences, 36 wall pieces and island height and texture grids.
+
+**Ship orders.** Voyager started west of the district at local tile
+(98, 242). I sailed to (110, 242), saved and reloaded there, then
+continued to (123, 242). Voyager sailed back through the canal on one
+order. After construction I returned the ship to the middle of the
+channel and reloaded the occupied district. Its position and cargo
+were unchanged.
+
+**Controlled routes.** A separate scenario put 5 t of timber in each
+of two lumberyards with the warehouse empty. Only the north yard had
+a route across the deck to a market. The south yard kept its 5 t.
+The reload was made after delivery. A second scenario used six
+pre-positioned surveys to form two parallel 4×12 decks on one shore.
+Voyager approached from (106, 251), entered the slip at (105, 238),
+reloaded there and sailed back out to (106, 251). All 60 wall pieces
+remained in place.
+
+These runs cover one ship under manual orders in two prepared layouts.
+The converter cannot guarantee clearance elsewhere on the map. Automatic
+trade routes, passing traffic, other hull sizes and fleet orders remain
+untested. Underwater texture boundaries can still be visible at the ends.
 
 ### Mooring quay
 
@@ -274,7 +375,7 @@ grew from five to eight residents after reload. A second reload preserved
 the house, roads and all stocked goods. The bank still has a visible
 texture seam. Only the north-facing land connection was played in-game.
 
-Ship navigation, fires, multiplayer, new University research and long
+Fires, multiplayer, new University research and long
 campaigns need separate investigation.
 
 ## Reproduce the checks

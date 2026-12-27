@@ -29,32 +29,32 @@ def _corners(grid, stride, x, y):
     return grid[i], grid[i+1], grid[i+stride], grid[i+stride+1]
 
 
-def _approach(x, y, side):
+def _approach(x, y, side, w=_SIZE, h=_SIZE):
     if side == "N":
-        return [(x+i, y-1) for i in range(_SIZE)]
+        return [(x+i, y-1) for i in range(w)]
     if side == "S":
-        return [(x+i, y+_SIZE) for i in range(_SIZE)]
+        return [(x+i, y+h) for i in range(w)]
     if side == "W":
-        return [(x-1, y+i) for i in range(_SIZE)]
+        return [(x-1, y+i) for i in range(h)]
     if side == "E":
-        return [(x+_SIZE, y+i) for i in range(_SIZE)]
+        return [(x+w, y+i) for i in range(h)]
     raise ValueError("The land side must be N, E, S or W")
 
 
-def _raise_shore(grid, width, x, y, owned):
-    block = set(product(range(x, x+_SIZE), range(y, y+_SIZE)))
-    # Avoid mountains, submerged reefs, already level ground and open sea.
+def _raise_shore(grid, width, x, y, owned, w=_SIZE, h=_SIZE, *, district=False):
+    block = set(product(range(x, x+w), range(y, y+h)))
+    # Only a surveyed district can project beyond the shallow shelf.
     for u, v in block:
         z = _corners(grid, width, u, v)
-        if min(z) < 8 or max(z) > _LAND or min(z) == _LAND:
-            raise ValueError("The entire 4x4 site must lie on an unbuilt shallow shore")
+        if (not district and min(z) < 8) or max(z) > _LAND or min(z) == _LAND:
+            raise ValueError("The entire site must lie on an unbuilt shore")
     if all(max(_corners(grid, width, *p)) >= 32 for p in block):
         raise ValueError("No submerged cells at the seaward end")
 
     raised = bytearray(grid)
     changed = set()
-    for u, v in product(range(x-3, x+8), range(y-3, y+8)):
-        distance = max(x-u, u-x-_SIZE, y-v, v-y-_SIZE, 0)
+    for u, v in product(range(x-3, x+w+4), range(y-3, y+h+4)):
+        distance = max(x-u, u-x-w, y-v, v-y-h, 0)
         if grid[v*width+u] < _PROFILE[distance]:
             raised[v*width+u] = _PROFILE[distance]
             # Each changed vertex belongs to four tiles, including the apron.
@@ -110,9 +110,10 @@ def _check_features(tag, part, changed):
             pos += 8+size
 
 
-def _mooring_rim(x, y, side, grid, width, parts, dimensions):
-    """Orient the native Venetian PIER pieces around a free 4x4 interior."""
+def _mooring_rim(x, y, side, grid, width, parts, dimensions, w=_SIZE, h=_SIZE):
+    """Orient native Venetian PIER pieces around the outside of a deck."""
     turns = "NESW".index(side)
+    span, depth = (w, h) if turns % 2 == 0 else (h, w)
     rim = {}
     tips = set()
 
@@ -120,8 +121,8 @@ def _mooring_rim(x, y, side, grid, width, parts, dimensions):
         if dimensions.get(ident) != (1, 1):
             raise ValueError(f"Unexpected Venetian pier footprint for {ident}")
         tip = v == 0
-        for _ in range(turns):
-            u, v = _SIZE-1-v, u
+        for edge in (depth, span, depth)[:turns]:
+            u, v = edge-1-v, u
         point = x+u, y+v
         if tip:
             tips.add(point)
@@ -130,11 +131,14 @@ def _mooring_rim(x, y, side, grid, width, parts, dimensions):
         rim[point] = ident | ((direction-turns) % 4) << 14
 
     # Mercoli corners at the left and right ends face rotations 3 and 0.
-    for i, ident in enumerate((3981, 3982, 3977, 3977, 3983, 3981)):
-        pier(i-1, _SIZE, ident, 3 if i == 0 else 0)
-    for i, (left, right) in enumerate(((3974, 3974), (3988, 3975), (3974, 3974), (3975, 3988))):
+    pier(-1, depth, 3981, 3)
+    pier(span, depth, 3981, 0)
+    for i in range(span):
+        pier(i, depth, (3982, 3977, 3977, 3983)[i % 4], 0)
+    for i in range(depth):
+        left, right = ((3974, 3974), (3988, 3975), (3974, 3974), (3975, 3988))[i % 4]
         pier(-1, i, left, 3)
-        pier(_SIZE, i, right, 1)
+        pier(span, i, right, 1)
 
     # Natural shores can reach one tile farther on one side. Shorten only
     # the two landward ends to leave existing fishing grounds intact.
@@ -209,18 +213,26 @@ def reclaim(isle: bytes, x: int, y: int, side: str, *,
         raise ValueError("A 4x4 site and taper must fit inside the island")
     parts = list(_chunks(isle, 12, len(isle)))
     grid = _grid(parts, b"HEIGHT", width, height, 1)
+    for p in _approach(x, y, side):
+        if p not in owned or _corners(grid, width, *p) != (_LAND,)*4:
+            raise ValueError("The land side must touch four owned level tiles")
+    block, raised, changed = _raise_shore(grid, width, x, y, owned)
+    rim = _mooring_rim(x, y, side, grid, width, parts, dimensions) if mooring else {}
+    return _write_shore(isle, parts, x, y, dimensions, owned, production, mooring,
+                        block, raised, changed, rim)
+
+
+def _write_shore(isle, parts, x, y, dimensions, owned, production, mooring,
+                 block, raised, changed, rim, channel=frozenset()):
+    """Apply a complete plan once, checking the banks and shipping lane together."""
+    width, height = unpack_from("<HH", isle, 4)
     graphics = bytearray(_grid(parts, b"GFXID", width, height, 2))
     if sum(tag == b"FRUCHTBAR" for tag, _ in parts) != 1:
         raise ValueError("Missing or repeated fertility grid")
     fertility = bytearray(dict(parts)[b"FRUCHTBAR"])
     if len(fertility) != width*height:
         raise ValueError("Invalid fertility grid")
-    for p in _approach(x, y, side):
-        if p not in owned or _corners(grid, width, *p) != (_LAND,)*4:
-            raise ValueError("The land side must touch four owned level tiles")
-    block, raised, changed = _raise_shore(grid, width, x, y, owned)
-    rim = _mooring_rim(x, y, side, grid, width, parts, dimensions) if mooring else {}
-    affected = changed.union(rim)
+    affected = changed.union(rim, channel)
     if not production.isdisjoint(affected if mooring else block):
         raise ValueError("A production record still occupies the waterfront site")
     if not affected <= owned:

@@ -1,4 +1,4 @@
-"""Turn one paid survey in a single-player Add-On save into a new shore."""
+"""Commission paid surveys in a separate single-player Add-On save."""
 
 from hashlib import sha256
 from math import isfinite
@@ -73,7 +73,7 @@ def _coverage(data, width, height):
     return tiles
 
 
-def _site(rows):
+def _sites(rows):
     sites = []
     for index, (tag, isle) in enumerate(rows):
         if tag != b"INSEL5":
@@ -92,9 +92,7 @@ def _site(rows):
                 if flags or level != 48 or not (0 <= dx < w and 0 <= dy < h):
                     raise ValueError("Invalid survey marker")
                 sites.append((index, sector, 6 + i*6, ox + dx, oy + dy))
-    if len(sites) != 1:
-        raise ValueError("Place exactly one Venetian foundation survey before saving")
-    return sites[0]
+    return sites
 
 
 def _city_access(rows, isle, x, y, plot_width, plot_height):
@@ -112,10 +110,11 @@ def _city_access(rows, isle, x, y, plot_width, plot_height):
             elif kind == b"FORSCH" and seat == 0:
                 # STEIN_BRUECKE is technology 53 in both approved profiles.
                 research.extend(v for k, v in _fields(body, 0) if k == b"ENTRY" and v[:1] == bytes((53,)))
-            elif kind == b"SCHIFF":
-                if len(body) < 16:
+            elif kind in (b"SCHIFF", b"SCHI64"):
+                offset = 8 if kind == b"SCHIFF" else 12
+                if len(body) < offset+8:
                     raise ValueError("Invalid ship position")
-                sx, sy = unpack_from("<ff", body, 8)
+                sx, sy = unpack_from("<ff", body, offset)
                 if (not isfinite(sx) or not isfinite(sy)
                         or (x-6 <= sx-west < x+plot_width+6 and y-6 <= sy-north < y+plot_height+6)):
                     raise ValueError("Move ships away from the work site and save again")
@@ -145,8 +144,9 @@ def _access(rows, isle, x, y, *, plot_width=4, plot_height=4):
     return owned
 
 
-def complete_survey(raw, *, food_overhaul, dimensions, title, side=None, mooring=False):
-    """Consume only the marker. Payment has already taken place in the game."""
+def complete_survey(raw, *, food_overhaul, dimensions, title, side=None, mooring=False,
+                    district=False):
+    """Payment for each survey has already taken place in the game."""
     if not isinstance(raw, bytes) or len(raw) > 64 * 1024**2:
         raise ValueError("Unsupported survey save size")
     if type(food_overhaul) is not bool:
@@ -161,14 +161,41 @@ def complete_survey(raw, *, food_overhaul, dimensions, title, side=None, mooring
     if (len(_one(rows, b"ALIASNAME")) != 128 or not 1 <= len(alias) <= 31
             or any(c < 32 for c in alias)):
         raise ValueError("Use a short, printable game title (1 to 31 characters)")
-    index, sector, pos, x, y = _site(rows)
+    if type(district) is not bool or (district and (mooring or side is not None)):
+        raise ValueError("A district determines its own moorings and shore directions")
+    sites = _sites(rows)
+    if district:
+        if len(sites) < 2 or len({site[0] for site in sites}) != 1:
+            raise ValueError("Place two or more paid foundation surveys on one island")
+    elif len(sites) != 1:
+        raise ValueError("Place exactly one Venetian foundation survey or use --district")
+    index = sites[0][0]
     isle = rows[index][1]
-    owned, production = _city_access(rows, isle, x, y, 4, 4)
+    anchors = sorted((u, v) for _, _, _, u, v in sites)
+    xs, ys = zip(*anchors)
+    x, y = min(xs), min(ys)
+    owned, production = _city_access(rows, isle, x, y, max(xs)-x+4, max(ys)-y+4)
+    remove = {}
+    for _, sector, pos, _, _ in sites:
+        remove.setdefault(sector, set()).add(pos)
     cleared = bytearray(isle[:12])
     for key, value in _chunks(isle, 12, len(isle)):
-        if key == b"PROD2" and value == sector:
-            value = value[:pos] + value[pos+6:]
+        if key == b"PROD2" and value in remove:
+            offsets = remove[value]
+            value = value[:6] + b"".join(value[i:i+6] for i in range(6, len(value), 6)
+                                        if i not in offsets)
         cleared.extend(_chunk(key, value))
+    if district:
+        from .district import build_district
+        raised, site = build_district(bytes(cleared), anchors, dimensions, owned, production)
+    else:
+        raised, site = _single(bytes(cleared), x, y, side, dimensions, owned, production, mooring)
+    rows[index] = (b"INSEL5", raised)
+    payload = b"".join(_chunk(k, alias.ljust(128, b"\0") if k == b"ALIASNAME" else v) for k, v in rows)
+    return _chunk(b"ANNOADDON1", payload), site
+
+
+def _single(isle, x, y, side, dimensions, owned, production, mooring):
     if side is None:
         # A valid site needs one complete, level and owned landward edge.
         from ..world_island_rotation import _grid
@@ -184,15 +211,13 @@ def complete_survey(raw, *, food_overhaul, dimensions, title, side=None, mooring
         if not options:
             raise ValueError("The site needs four level owned land tiles along one side")
         side = options[0]
-    raised = reclaim(bytes(cleared), x, y, side, dimensions=dimensions, owned=owned,
+    raised = reclaim(isle, x, y, side, dimensions=dimensions, owned=owned,
                      mooring=mooring, production=production)
-    rows[index] = (b"INSEL5", raised)
-    payload = b"".join(_chunk(k, alias.ljust(128, b"\0") if k == b"ALIASNAME" else v) for k, v in rows)
-    return _chunk(b"ANNOADDON1", payload), (x, y, side)
+    return raised, (x, y, side)
 
 
 def commission(source: Path, output: Path, *, archive: Path, food_overhaul: bool, title: str,
-               mooring: bool = False):
+               mooring: bool = False, district: bool = False):
     """Never update a save in place or replace an existing destination."""
     source = checked_path(source)
     output = checked_path(output, exists=False)
@@ -202,7 +227,8 @@ def commission(source: Path, output: Path, *, archive: Path, food_overhaul: bool
         raise ValueError("Unsupported survey save size")
     before = source.read_bytes()
     result, site = complete_survey(before, food_overhaul=food_overhaul,
-                                   dimensions=definition_dimensions(archive), title=title, mooring=mooring)
+                                   dimensions=definition_dimensions(archive), title=title,
+                                   mooring=mooring, district=district)
     if source.read_bytes() != before:
         raise ValueError("The survey save changed. Wait for saving to finish")
     with output.open("xb") as stream:
