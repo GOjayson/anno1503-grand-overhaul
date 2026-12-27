@@ -37,7 +37,7 @@ def _identity(image: bytes) -> tuple[int, str]:
     return len(image), sha256(image).hexdigest()
 
 
-def _guard_code(rva: int) -> bytes:
+def _guard_code(rva: int, *, venetian_water=False) -> bytes:
     """Author a no-frame continuation in the native height validator's return path."""
     if len(WATERFRONT_IDS) != 24 or len(set(WATERFRONT_IDS)) != 24:
         raise ValueError("The reviewed waterfront identity list differs")
@@ -59,6 +59,14 @@ def _guard_code(rva: int) -> bytes:
     branch("0f83", "restore")
     # The original definition pointer (RCX) is saved at [rsp+0x80].
     emit("4c8b942480000000")
+    if venetian_water:
+        from .quay import IDS
+        # Only the two extra definitions in the pinned prototype archives.
+        # Keep the original sentinel and all failed placements unchanged.
+        for ident in IDS:
+            emit("6641817a08")
+            code.extend(pack("<H", ident))
+            branch("0f84", "prototype_surface")
     emit("6641817a18")                # CMP WORD [R10+18h],ZIERDE
     code.extend(pack("<H", ORNAMENT_TYPE))
     branch("0f85", "restore")
@@ -70,6 +78,11 @@ def _guard_code(rva: int) -> bytes:
         code.extend(pack("<H", ident))
         branch("0f84", "clamp")
     branch("e9", "restore")
+    if venetian_water:
+        labels["prototype_surface"] = rva + len(code)
+        emit("6641817a1a")
+        code.extend(pack("<H", MIXED_SURFACE))
+        branch("0f85", "restore")
     labels["clamp"] = rva + len(code)
     emit("b8")                        # MOV EAX,minimum height
     code.extend(pack("<I", MINIMUM_HEIGHT))
@@ -86,7 +99,7 @@ def _guard_code(rva: int) -> bytes:
     return bytes(code)
 
 
-def _construct(image: bytes, *, food_overhaul: bool) -> bytes:
+def _construct(image: bytes, *, food_overhaul: bool, venetian_water=False) -> bytes:
     if (type(food_overhaul) is not bool or not isinstance(image, bytes)
             or _identity(image) != GAME_INPUTS[food_overhaul]):
         raise ValueError("Unexpected reviewed Culture AnnoGame input")
@@ -102,7 +115,7 @@ def _construct(image: bytes, *, food_overhaul: bool) -> bytes:
         raise ValueError("Unexpected building type getter")
     section_align, file_align = pe.unpack("<II", pe.optional + 32)
     rva = _align(pe.image_size, section_align)
-    code = _guard_code(rva)
+    code = _guard_code(rva, venetian_water=venetian_water)
     payload = bytearray(code)
     payload.extend(bytes(_align(len(payload), 4) - len(payload)))
     unwind = rva + len(payload)

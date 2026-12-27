@@ -53,19 +53,29 @@ def derive_view(image: bytes, *, food_overhaul: bool) -> bytes:
 
 def _build_overlay(
     paths: dict[str, Path], catalog: tuple[CultureCategory, ...],
-    locales=("Nl",), expected_texts=None, *, food_overhaul: bool,
+    locales=("Nl",), expected_texts=None, *, food_overhaul: bool, venetian_water=False,
 ) -> Iterator[tuple[str, bytes]]:
     require_endpoint_rules(paths[RESIDENTS])
-    yield "AnnoGame.dll", derive_game(paths["AnnoGame.dll"].read_bytes(), food_overhaul=food_overhaul)
+    game = paths["AnnoGame.dll"].read_bytes()
+    if venetian_water:
+        from .quay import IDS, water_entries
+        from .waterfront import _construct
+        yield "AnnoGame.dll", _construct(game, food_overhaul=food_overhaul, venetian_water=True)
+    else:
+        yield "AnnoGame.dll", derive_game(game, food_overhaul=food_overhaul)
     menu = _plan_selector(paths.__getitem__, catalog, render_buildings=True,
                           locales=locales, expected_texts=expected_texts)
     for path, content in menu.items():
         yield path.as_posix(), content
 
     declared_ids = set(save_targets())
+    if venetian_water:
+        declared_ids.update(IDS)
     for name in ARCHIVES:
         path = paths[name]
         additions = archive_entries(path)
+        if venetian_water:
+            additions += water_entries(path)
         if {_entry_id(entry) for entry in additions} != declared_ids:
             raise ValueError(f"The building IDs in {name} differ from the menu.")
         yield name, append_entries(path, additions)

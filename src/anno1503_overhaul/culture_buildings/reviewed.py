@@ -59,9 +59,13 @@ def locale_texts(source: Path, locales: tuple[str, ...], food_overhaul: bool):
         yield path, original, effective
 
 
-def file_policy(food_overhaul: bool, *, source: Path | None = None) -> dict[str, dict]:
+def file_policy(food_overhaul: bool, *, source: Path | None = None, venetian_water=False) -> dict[str, dict]:
     """Expected journal from unmodified source bytes, never the staged results."""
     outputs = _OUTPUTS[food_overhaul]
+    if venetian_water:
+        from .quay import water_categories
+        from .quay_pins import WATER_OUTPUTS
+        outputs = WATER_OUTPUTS[food_overhaul]
 
     def pinned(name):
         size, digest = outputs[name]
@@ -83,7 +87,7 @@ def file_policy(food_overhaul: bool, *, source: Path | None = None) -> dict[str,
         if path != template:
             for suffix in (".inc", ".tex"):
                 policy[path.with_suffix(suffix).as_posix()] = pinned(template.with_suffix(suffix).as_posix())
-    selector = _selector(categories())
+    selector = _selector(water_categories() if venetian_water else categories())
     for path, original, effective in locale_texts(source, locales, food_overhaul):
         after = _insert_labels(effective, path, selector)
         policy[path.as_posix()] = dict(before_size=len(original), before_sha256=sha256(original).hexdigest(),

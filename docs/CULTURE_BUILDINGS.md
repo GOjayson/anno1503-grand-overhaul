@@ -243,8 +243,10 @@ on land. In the modded copy, a height adjustment keeps these 24 ornaments
 visible over deeper water. It leaves rejected placements, other ornaments
 and functional buildings unchanged.
 
-See [Venetian water cities](VENETIAN_WATER_CITIES.md) for what the
-original Venetian town builds on land and what a usable quay would need.
+The [Venetian water cities prototype](VENETIAN_WATER_CITIES.md) adds two
+separate choices under **Functional → Venetian** in an opt-in test copy.
+The foot quay and the 4×4 foundation survey require stone bridge research.
+Completing the foundation requires converting a separate single-player save.
 
 ### Population requirements
 

@@ -44,6 +44,20 @@ class Inputs:
     source_modules: dict[str, str]
     donor_modules: dict[str, str]
     residents: str
+    venetian_water: bool = False
+
+    def catalog(self):
+        if self.venetian_water:
+            from .quay import water_categories
+            return water_categories()
+        return categories()
+
+    def building_ids(self):
+        targets = set(save_targets())
+        if self.venetian_water:
+            from .quay import IDS
+            targets.update(IDS)
+        return sorted(targets)
 
     @property
     def city_guard_hash(self) -> str | None:
@@ -52,7 +66,7 @@ class Inputs:
     @property
     def output_files(self) -> set[str]:
         result = set(overlay_files(installed_locales(self.original)))
-        if self.city_guard_hash is not None:
+        if self.city_guard_hash is not None or self.venetian_water:
             result.add(WORLD)
         return result
 
@@ -62,7 +76,7 @@ def _check_file(root: Path, name: str, expected: str) -> None:
         raise ValueError(f"{root.name} has an unrecognized {name}.")
 
 
-def _inputs(original: Path, donor: Path, profile: str) -> Inputs:
+def _inputs(original: Path, donor: Path, profile: str, *, venetian_water=False) -> Inputs:
     original = checked_path(original)
     donor = checked_path(donor)
     if profile not in ARCHIVE_HASHES:
@@ -106,7 +120,11 @@ def _inputs(original: Path, donor: Path, profile: str) -> Inputs:
     require_endpoint_rules(safe_child(donor, RESIDENTS, exists=True))
     if not installed_locales(original) or installed_locales(original) != installed_locales(donor):
         raise ValueError("Select an original game and a donor with matching language packs.")
-    return Inputs(original, donor, profile, executable, source_modules, donor_modules, residents)
+    if venetian_water:
+        from .quay_world import GAME_INPUTS
+        if FOOD_CITY_GUARD_HASHES.get(donor_modules[WORLD], donor_modules[WORLD]) != GAME_INPUTS[profile == "on"][1]:
+            raise ValueError("This world module is outside the Venetian water prototype.")
+    return Inputs(original, donor, profile, executable, source_modules, donor_modules, residents, venetian_water)
 
 
 def _icon_count(catalog) -> int:
@@ -126,18 +144,27 @@ def _stage(inputs: Inputs, staged: Path) -> dict:
         target.write_bytes(content)
         edits[name] = {"before": before[name], "after": sha256(content).hexdigest()}
 
-    catalog = categories()
+    catalog = inputs.catalog()
     paths[RESIDENTS] = safe_child(inputs.donor, RESIDENTS, exists=True)
     locales = installed_locales(inputs.original)
     expected = {path: effective for path, _, effective in locale_texts(inputs.original, locales, inputs.profile == "on")}
-    for name, content in _build_overlay(paths, catalog, locales, expected, food_overhaul=inputs.profile == "on"):
+    policy = file_policy(inputs.profile == "on", source=inputs.original, venetian_water=inputs.venetian_water)
+    for name, content in _build_overlay(paths, catalog, locales, expected, food_overhaul=inputs.profile == "on",
+                                        venetian_water=inputs.venetian_water):
+        if sha256(content).hexdigest() != policy[name]["after_sha256"]:
+            raise ValueError(f"{name} differs from the reviewed build.")
         stage_file(name, content)
     city_guard_hash = inputs.city_guard_hash
-    if city_guard_hash is not None:
-        guarded = city_statistics.bound_supply_statistics(paths[WORLD].read_bytes())
-        if sha256(guarded).hexdigest() != city_guard_hash:
-            raise ValueError("The city supply statistics fix differs from the reviewed Food Overhaul module.")
-        stage_file(WORLD, guarded)
+    if WORLD in paths:
+        world = paths[WORLD].read_bytes()
+        if city_guard_hash is not None:
+            world = city_statistics.bound_supply_statistics(world)
+            if sha256(world).hexdigest() != city_guard_hash:
+                raise ValueError("The city supply statistics fix differs from the reviewed Food Overhaul module.")
+        if inputs.venetian_water:
+            from .quay_world import derive_world
+            world = derive_world(world, food_overhaul=inputs.profile == "on")
+        stage_file(WORLD, world)
     if edits.keys() != inputs.output_files:
         raise ValueError("The staged Culture Buildings file list differs from the expected profile.")
     for name, preimage in before.items():
@@ -145,15 +172,16 @@ def _stage(inputs: Inputs, staged: Path) -> dict:
     return {
         "schema": 1,
         "food_overhaul": inputs.profile,
-        "building_ids": sorted(save_targets()),
+        "building_ids": inputs.building_ids(),
+        "venetian_water": inputs.venetian_water,
         "building_icons": _icon_count(catalog),
         "files": edits,
     }
 
 
-def build(original: Path, donor: Path, output: Path, profile: str) -> Path:
+def build(original: Path, donor: Path, output: Path, profile: str, *, venetian_water=False) -> Path:
     """Create and patch a new managed copy. The donor and original are read-only inputs."""
-    inputs = _inputs(original, donor, profile)
+    inputs = _inputs(original, donor, profile, venetian_water=venetian_water)
     _, output = validate_roots(inputs.original, output, repo=packages.ROOT)
     validate_roots(inputs.donor, output, repo=packages.ROOT)
     if os.path.lexists(output):
@@ -194,24 +222,30 @@ def verify(output: Path) -> tuple[Inputs, dict[str, str]]:
     donor = marker.get("donor_root")
     if report.get("schema") != 1 or not isinstance(profile, str) or not isinstance(donor, str):
         raise ValueError("The Culture Buildings manifest is incomplete.")
-    inputs = _inputs(Path(marker["source_root"]), Path(donor), profile)
+    water = report.get("venetian_water", False)
+    if type(water) is not bool:
+        raise ValueError("Invalid Venetian water prototype selection.")
+    inputs = _inputs(Path(marker["source_root"]), Path(donor), profile, venetian_water=water)
     if marker["source_exe_sha256"] != inputs.executable:
         raise ValueError("The copy and original executable fingerprints differ.")
     edits = report.get("files")
     if (not isinstance(edits, dict) or edits.keys() != inputs.output_files
-            or report.get("building_ids") != sorted(save_targets())
-            or report.get("building_icons") != _icon_count(categories())):
+            or report.get("building_ids") != inputs.building_ids()
+            or report.get("building_icons") != _icon_count(inputs.catalog())):
         raise ValueError("The copy does not have the complete Culture Buildings catalogue.")
     # Manifest counts alone cannot distinguish prior builds with the same
     # icons/IDs but different producer registration or native menu data.
-    for name, policy in file_policy(profile == "on", source=inputs.original).items():
+    for name, policy in file_policy(profile == "on", source=inputs.original, venetian_water=water).items():
         if not isinstance(edits.get(name), dict) or edits[name].get("after") != policy["after_sha256"]:
             raise ValueError(f"{name} differs from the reviewed catalogue. Build a fresh Culture Buildings copy.")
-    city_guard_hash = inputs.city_guard_hash
-    if city_guard_hash is not None and edits[WORLD] != {
-        "before": inputs.donor_modules[WORLD], "after": city_guard_hash,
+    world_hash = inputs.city_guard_hash
+    if water:
+        from .quay_world import GAME_OUTPUTS
+        world_hash = GAME_OUTPUTS[profile == "on"][1]
+    if world_hash is not None and edits[WORLD] != {
+        "before": inputs.donor_modules[WORLD], "after": world_hash,
     }:
-        raise ValueError("The copy has an unexpected Food Overhaul city statistics fix.")
+        raise ValueError("The copy has an unexpected AnnoWelt build.")
     modules = dict(inputs.donor_modules)
     for name, edit in edits.items():
         if not isinstance(edit, dict) or edit.keys() != {"before", "after"}:
@@ -238,8 +272,11 @@ def launch(output: Path, progress) -> int:
         "copy_inputs": food_launch.menu_observer_inputs(output, inputs.executable, modules),
     })
     try:
+        # A first launch of the water test copy can play the full introduction
+        # twice. Give each menu its own deadline without relaxing either probe.
+        timing = {"timeout": 300, "copy_timeout": 300} if inputs.venetian_water else {"timeout": 150}
         process = client_context.start_game(uri, inputs.original, output, source_probe,
-                                            copy_probe=copy_probe, progress=progress, timeout=150)
+                                            copy_probe=copy_probe, progress=progress, **timing)
         return process.pid
     finally:
         source_probe.close()
@@ -253,12 +290,27 @@ def main(argv=None) -> int:
     builder.add_argument("--original-game", type=Path, required=True)
     builder.add_argument("--donor", type=Path, required=True)
     builder.add_argument("--food-overhaul", choices=ARCHIVE_HASHES, required=True)
-    for command in (builder, commands.add_parser("verify"), commands.add_parser("launch")):
+    builder.add_argument("--venetian-water", action="store_true",
+                         help="Enable the experimental single-player quay and foundation survey.")
+    foundation = commands.add_parser("commission", help="Finish one paid 4x4 survey in a new Add-On save.")
+    foundation.add_argument("--save", type=Path, required=True)
+    foundation.add_argument("--output", type=Path, required=True)
+    foundation.add_argument("--title", default="Venetian foundation")
+    for command in (builder, foundation, commands.add_parser("verify"), commands.add_parser("launch")):
         command.add_argument("--copy", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "build":
-            print(build(args.original_game, args.donor, args.copy, args.food_overhaul))
+            print(build(args.original_game, args.donor, args.copy, args.food_overhaul,
+                        venetian_water=args.venetian_water))
+        elif args.command == "commission":
+            from .foundation import commission
+            inputs, _ = verify(args.copy)
+            if not inputs.venetian_water:
+                raise ValueError("Select an experimental Venetian water copy.")
+            site = commission(args.save, args.output, archive=safe_child(args.copy, "Anlagen.addon", exists=True),
+                              food_overhaul=inputs.profile == "on", title=args.title)
+            print(f"Completed a 4x4 foundation at {site} in {args.output}.")
         elif args.command == "verify":
             verify(args.copy)
             print(f"Verified Culture Buildings copy at {args.copy}.")

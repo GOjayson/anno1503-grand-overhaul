@@ -95,6 +95,8 @@ def _recipe(building):
 
 
 def job_badge(building):
+    if building.ident in (1477, 1478):
+        return "brick"
     if building.ident == 1474:
         return "shoe"
     return _BADGES.get(_recipe(building), "")

@@ -1,8 +1,47 @@
 # Venetian water cities
 
-**Research only.** Existing Culture Buildings piers and bridge sections
-remain decorative. The first proposed prototype is a pedestrian quay
-connected to an owned shore. A buildable platform needs a separate test.
+**Opt-in single-player prototype.** The regular catalogue and installer
+keep their existing decorative piers and bridges. In a separate test copy,
+research the stone bridge and open **Cultures → Functional → Venetian**.
+The last two buttons use distinct IDs reserved for this experiment.
+
+| Choice | Size | Coins | Bricks | Wood | Tools |
+|---|---:|---:|---:|---:|---:|
+| Venetian foot quay (1477) | 1×1 | 200 | 3 | 2 | 1 |
+| Foundation survey (1478) | 4×4 | 3,200 | 48 | 32 | 16 |
+
+The quay uses the Venetian stone model and the player pier's walking
+mask. The prototype extends the native pier height and road checks for
+1477 on two reviewed world modules. This keeps the original pier IDs
+and reuses the existing stone bridge technology.
+
+The survey uses a temporary Venetian warehouse façade. It has no storage
+or workers. Place one survey in clear shallows with an entire side next
+to level, owned land. Keep ships away and save under a separate name.
+Run `commission` on the finished save. It removes the survey and raises
+the shore in a **new save**. Reload that save before placing roads or
+buildings. The resulting block is permanent terrain with no additional
+fertility. Keep the pre-conversion save to undo it. There is no live
+terrain editor or second building layer here.
+
+Use the matching clean donor for each Food setting. Run these commands
+from the repository root with the original and donor paths set.
+
+```powershell
+$env:PYTHONPATH = "$PWD/src"
+$copy = "$PWD/.local/game-copies/Venice off"
+python -B -m anno1503_overhaul.culture_buildings build --venetian-water --original-game "$env:ANNO_ORIGINAL" --donor "$env:ANNO_CULTURE_STOCK" --food-overhaul off --copy "$copy"
+python -B -m anno1503_overhaul.culture_buildings launch --copy "$copy"
+python -B -m anno1503_overhaul.culture_buildings commission --copy "$copy" --save "$saveFolder/survey.sav" --output "$saveFolder/new-shore.sav" --title "New shore"
+```
+
+Set `$saveFolder` to the dedicated test profile directory and substitute
+the actual survey filename. For Food Overhaul on, use a different copy,
+`ANNO_CULTURE_FOOD` and `--food-overhaul on`. Use separate test saves.
+The converter expects a single-player Add-On game, one human city on
+the target island, matching goods, completed research, one survey in one
+building sector and room for the underwater banks. It refuses to overwrite
+a file. Keep prototype saves separate from ordinary campaigns and multiplayer.
 
 ## What the original town does
 
@@ -46,24 +85,22 @@ cannot establish whether shoppers or carts cross those edges.
   3964 uses type 2. A new road needs tests of its corners, slopes and
   automatic joins.
 
-## Proposed test order
+## Prototype checks
 
-1. Compare stock piers against a separate Venetian stone quay using 3996
-   artwork. Check the deck height at all rotations, pedestrian travel,
-   cart routes, removal and reload. Keep decorative and paid tiles separate.
-2. Try a shore-connected 4×4 block in owned shallows. Reserve a 3×3 home,
-   a 1×1 stall and connected roads. First determine whether the engine can
-   store a foundation independently of a building. If it cannot, evaluate
-   flat reclaimed ground with quay edges or a combined structure that
-   restores paid tiles when demolished. Reject removal under occupied plots.
-3. Before expanding, verify shopping, upgrades, fires, island ownership,
-   ship navigation, save and restart on both Food profiles. Test synchronized
-   placement and demolition separately in multiplayer.
-4. For an economic prototype, the existing stone bridge requires
-   `STEIN_BRUECKE` research and the grand bridge uses the 250-Merchant
-   threshold. New University research still needs a feasibility check.
-   At a proposed 200 coins, 3 bricks, 2 wood and 1 tool per tile, the pilot
-   costs 3,200 coins, 48 bricks, 32 wood and 16 tools before roads and buildings.
+The archive tests check the separate menu entries, prices, masks, technology
+and original NPC entries in all three archives for each Food profile.
+The native replays check placement on shallow, dry and deep tiles. The
+converter tests cover all four shore orientations, exactly 16 newly level
+tiles, unchanged surrounding buildings, and refusal of invalid surveys.
+Both managed test copies converted a prepared survey save with a synthetic
+marker. These checks do not measure traffic.
+
+For the in-game check, compare isolated households and lumberyards with
+stone, wood, Venetian and dry road connections. Leave an unbridged plot
+as a control. Check supplies and timber transfers before and after reload.
+At a second site, place a survey, reload it, convert the save and try a
+Venetian house and street on the new ground. Ship routes, fires, multiplayer,
+new University research and long campaigns need separate investigation.
 
 ## Reproduce the checks
 
@@ -74,5 +111,5 @@ require Unicorn. These commands do not start Anno or write game files.
 
 ```powershell
 python -B tools/check_venetian_water.py --world-root "$env:ANNO_CULTURE_STOCK" --food-root "$env:ANNO_CULTURE_FOOD"
-python -B -m unittest discover -s tests -p test_culture_water_research.py -v
+python -B -m unittest discover -s tests -p "test_culture*.py" -v
 ```
