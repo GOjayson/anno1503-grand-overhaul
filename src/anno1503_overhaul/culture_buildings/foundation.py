@@ -1,4 +1,4 @@
-"""Commission paid surveys in a separate single-player Add-On save."""
+"""Validate foundation plans and pay only in the completed Add-On save."""
 
 from hashlib import sha256
 from math import isfinite
@@ -9,7 +9,7 @@ from ..filesystem import checked_path
 from ..world_island_catalogue import _chunks
 from ..world_island_rotation import definition_dimensions
 from .fountain import _chunk
-from .quay import SURVEY
+from .quay import PAID_SURVEY, SURVEY
 from .reclamation import reclaim
 
 GOODS = {
@@ -87,7 +87,7 @@ def _sites(rows):
                 raise ValueError("Invalid building sector")
             ox, oy, w, h = unpack_from("<HHBB", sector)
             for i, (word, flags, level, dx, dy) in enumerate(iter_unpack("<HBBbb", sector[6:])):
-                if word & 0x3fff != SURVEY:
+                if word & 0x3fff not in (PAID_SURVEY, SURVEY):
                     continue
                 if flags or level != 48 or not (0 <= dx < w and 0 <= dy < h):
                     raise ValueError("Invalid survey marker")
@@ -95,7 +95,7 @@ def _sites(rows):
     return sites
 
 
-def _city_access(rows, isle, x, y, plot_width, plot_height):
+def _city_access(rows, isle, x, y, plot_width, plot_height, *, historical=False):
     west, north, width, height = unpack_from("<4H", isle)
     humans, owners, research = [], [], []
     for tag, player in rows:
@@ -116,8 +116,9 @@ def _city_access(rows, isle, x, y, plot_width, plot_height):
                     raise ValueError("Invalid ship position")
                 sx, sy = unpack_from("<ff", body, offset)
                 if (not isfinite(sx) or not isfinite(sy)
-                        or (x-6 <= sx-west < x+plot_width+6 and y-6 <= sy-north < y+plot_height+6)):
-                    raise ValueError("Move ships away from the work site and save again")
+                        or (not historical and x-6 <= sx-west < x+plot_width+6
+                            and y-6 <= sy-north < y+plot_height+6)):
+                    raise ValueError("Move ships at least six tiles away from the entire work site and save again.")
             elif kind == b"STADT2":
                 if len(body) < 6:
                     raise ValueError("Invalid city header")
@@ -146,7 +147,7 @@ def _access(rows, isle, x, y, *, plot_width=4, plot_height=4):
 
 def complete_survey(raw, *, food_overhaul, dimensions, title, side=None, mooring=False,
                     district=False):
-    """Payment for each survey has already taken place in the game."""
+    """Only earlier survey ID 1478 has already been paid for at placement."""
     if not isinstance(raw, bytes) or len(raw) > 64 * 1024**2:
         raise ValueError("Unsupported survey save size")
     if type(food_overhaul) is not bool:
@@ -166,7 +167,7 @@ def complete_survey(raw, *, food_overhaul, dimensions, title, side=None, mooring
     sites = _sites(rows)
     if district:
         if len(sites) < 2 or len({site[0] for site in sites}) != 1:
-            raise ValueError("Place two or more paid foundation surveys on one island")
+            raise ValueError("Place two or more foundation plans on one island")
     elif len(sites) != 1:
         raise ValueError("Place exactly one Venetian foundation survey or use --district")
     index = sites[0][0]
@@ -174,7 +175,8 @@ def complete_survey(raw, *, food_overhaul, dimensions, title, side=None, mooring
     anchors = sorted((u, v) for _, _, _, u, v in sites)
     xs, ys = zip(*anchors)
     x, y = min(xs), min(ys)
-    owned, production = _city_access(rows, isle, x, y, max(xs)-x+4, max(ys)-y+4)
+    if len(set(anchors)) != len(anchors):
+        raise ValueError("Overlapping foundation plans cannot be built.")
     remove = {}
     for _, sector, pos, _, _ in sites:
         remove.setdefault(sector, set()).add(pos)
@@ -185,11 +187,29 @@ def complete_survey(raw, *, food_overhaul, dimensions, title, side=None, mooring
             value = value[:6] + b"".join(value[i:i+6] for i in range(6, len(value), 6)
                                         if i not in offsets)
         cleared.extend(_chunk(key, value))
-    if district:
+    cleared = bytes(cleared)
+    # Check both the marker positions and the extension's shifted footprint.
+    # Ships must clear the former wall and the new outer edge.
+    owned, production = _city_access(rows, isle, x, y, max(xs)-x+4, max(ys)-y+4)
+    extension = None
+    if district or (mooring and side is None):
+        from .quay_extension import extend
+        extension = extend(cleared, anchors, dimensions, owned, production)
+    if extension is not None:
+        raised, shifted = extension
+        xx, yy, _ = zip(*shifted)
+        _city_access(rows, isle, min(xx), min(yy), max(xx)-min(xx)+4, max(yy)-min(yy)+4)
+        site = shifted if district else shifted[0]
+    elif district:
         from .district import build_district
-        raised, site = build_district(bytes(cleared), anchors, dimensions, owned, production)
+        raised, site = build_district(cleared, anchors, dimensions, owned, production)
     else:
-        raised, site = _single(bytes(cleared), x, y, side, dimensions, owned, production, mooring)
+        raised, site = _single(cleared, x, y, side, dimensions, owned, production, mooring)
+    unpaid = sum(unpack_from("<H", sector, pos)[0] & 0x3fff == SURVEY
+                 for _, sector, pos, _, _ in sites)
+    if unpaid:
+        from .quay_payment import charge
+        rows = charge(rows, isle, unpaid)
     rows[index] = (b"INSEL5", raised)
     payload = b"".join(_chunk(k, alias.ljust(128, b"\0") if k == b"ALIASNAME" else v) for k, v in rows)
     return _chunk(b"ANNOADDON1", payload), site
@@ -209,7 +229,9 @@ def _single(isle, x, y, side, dimensions, owned, production, mooring):
             and all(heights[v*width+u+d] == 48 for d in (0, 1, width, width+1))
             for u, v in _approach(x, y, s))]
         if not options:
-            raise ValueError("The site needs four level owned land tiles along one side")
+            raise ValueError("Place one full side against four level, owned land tiles. "
+                             "For an extension, check that the original wall is intact. "
+                             "Roads can replace wall pieces with ordinary piers.")
         side = options[0]
     raised = reclaim(isle, x, y, side, dimensions=dimensions, owned=owned,
                      mooring=mooring, production=production)

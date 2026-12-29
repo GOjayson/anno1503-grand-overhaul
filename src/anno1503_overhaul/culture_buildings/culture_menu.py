@@ -52,6 +52,7 @@ class CultureCategory:
     labels: dict[str, str]
     buildings: tuple[CultureBuilding, ...]
     functional: tuple[CultureBuilding, ...] = ()
+    city: bool = False
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,7 @@ CULTURE_IDS = (521, 522, 540, 541, 542, 543, 503, 505, 507, 509)
 DECORATIVE_ID, FUNCTIONAL_ID = CULTURE_IDS[:2]
 # Reuse the same always-available, page-local routing definitions.
 HOUSING_ID, TRADE_ID = CULTURE_IDS[:2]
+WATER_ID = CULTURE_IDS[2]
 PREVIOUS_ID, NEXT_ID = 545, 501
 GRID_SLOTS = max(grid.cells for grid in menu.ORNAMENT_GRIDS)
 MAX_BUILDINGS_PER_GRID = GRID_SLOTS - 3  # Previous, Next and Back
@@ -116,6 +118,8 @@ MARKER_ADDITIONAL_SIZES = ((39, 40),)
 
 ICONS = {
     "residence": ("THUMBNAILDIVERSES", 0),
+    "compact": ("THUMBNAILDIVERSES", 0),
+    "canal_house": ("THUMBNAILDIVERSES", 0),
     "aristocrat": ("THUMBNAILDIVERSES", 1),
     "ornament": (menu.ADDON_ORNAMENTS, 14),
     "industry": ("THUMBNAILHANDWERK", 0),
@@ -157,6 +161,7 @@ def _labelset(labels, max_bytes=72):
 
 
 def _selector(categories):
+    from .quay import CORNER_TOOLS, DISTRICT_IDS, DISTRICT_TOOLS, SET_IDS, IDS, WATER_MENU, SMALL
     from .construction_labels import CHOOSE, TRADE, choice_cells, describe, job_badge, trade_cells
     from .specialists import SPECIALIST_JOBS
 
@@ -220,7 +225,9 @@ def _selector(categories):
             link = CULTURE_IDS[ordinal]
             routes[(index_page, link)] = 4 + len(building_grids)
             culture_links.append(_Cell(link, category.labels, SELECTOR_ICONS[ordinal], category.key[:3]))
-            items, traders = [], []
+            items, traders, waterfront = [], [], []
+            water_set = (field == "functional" and category.key == "VENETIAN"
+                         and any(item.ident == SMALL for item in category.functional))
             for building in getattr(category, field):
                 _labelset(building.labels, PANEL_TITLE_BYTES)
                 if building.tooltips is not None:
@@ -233,13 +240,35 @@ def _selector(categories):
                     raise ValueError(f"Unknown culture building icon {building.icon}")
                 labels = describe(building)
                 _labelset(labels)
-                cell = _Cell(building.ident, labels, ICONS[building.icon], badge=job_badge(building))
-                if field == "functional" and building.ident in SPECIALIST_JOBS:
+                badge = "4X4" if water_set and building.ident == 1479 else job_badge(building)
+                cell = _Cell(building.ident, labels, ICONS[building.icon], badge=badge)
+                if field == "functional" and category.city:
+                    items.append(cell)
+                elif water_set and building.ident in (*SET_IDS, *IDS, *CORNER_TOOLS, *DISTRICT_TOOLS):
+                    waterfront.append(cell)
+                elif water_set and building.ident in DISTRICT_IDS:
+                    # The building is named once and available on a child
+                    # page of the water menu, alongside earlier definitions.
+                    continue
+                elif field == "functional" and building.ident in SPECIALIST_JOBS:
                     traders.append(cell)
                 else:
                     items.append(cell)
             children = {}
-            if field == "functional":
+            if field == "functional" and category.city:
+                from .compact_houses import labels
+                from .venetian_city import pages
+                items, children = pages(category, items)
+                for ident, titles in labels().items():
+                    if ident not in names:
+                        raise ValueError(f"Missing compact house title {ident}")
+                    _labelset(titles, PANEL_TITLE_BYTES)
+                    names[ident] = titles
+            elif field == "functional":
+                if waterfront:
+                    _labelset(WATER_MENU)
+                    children[WATER_ID] = ("W", waterfront)
+                    items.append(_Cell(WATER_ID, WATER_MENU, ICONS["industry"], "QUAY"))
                 homes = choice_cells(category)
                 if homes:
                     children[HOUSING_ID] = ("H", homes)
@@ -276,6 +305,7 @@ def _selector(categories):
         culture_links.append(back)
         indexes.append(_Grid(index_key, tuple(culture_links)))
 
+    district_pages = []
     for parent, ident, category, suffix, choices in subpages:
         page = 4 + len(building_grids)
         routes[parent, ident] = page
@@ -284,9 +314,30 @@ def _selector(categories):
             _labelset(choice.labels)
             if choice.ident not in names:
                 raise ValueError(f"Unknown submenu definition {choice.ident}")
+        links = []
+        if not category.city and suffix == "W" and any(c.ident in DISTRICT_TOOLS for c in choices):
+            from .district_catalog import pages
+            for nav, (key, labels, marker, entries) in zip((HOUSING_ID, TRADE_ID), pages(category), strict=True):
+                _labelset(labels)
+                links.append(_Cell(nav, labels, ICONS["industry"], marker))
+                district_pages.append((page, nav, category.key + key, entries))
         return_link = _Cell(SELECTOR_ID, category.labels, (menu.ADDON_ORNAMENTS, 3), "BACK")
-        building_grids.append(_Grid(category.key + suffix, (*choices, return_link)))
+        building_grids.append(_Grid(category.key + suffix, (*choices, *links, return_link)))
+    for parent, ident, key, choices in district_pages:
+        page = 4 + len(building_grids)
+        routes[parent, ident] = page
+        routes[page, SELECTOR_ID] = parent
+        for choice in choices:
+            _labelset(choice.labels)
+            if choice.ident not in names:
+                raise ValueError(f"Unknown waterfront building {choice.ident}")
+        return_link = _Cell(SELECTOR_ID, WATER_MENU, (menu.ADDON_ORNAMENTS, 3), "BACK")
+        building_grids.append(_Grid(key, (*choices, return_link)))
     grids = (modes, *indexes, *building_grids)
+    if any(category.city for category in categories):
+        shown = [cell.ident for grid in grids for cell in grid.cells if cell.ident in names]
+        if len(shown) != len(set(shown)):
+            raise ValueError("A building appears more than once in the construction menu.")
     if len(grids) > 60:
         raise ValueError("The prototype supports up to 59 construction pages plus the culture selector")
     return _Selector(main, grids, routes, names)
@@ -517,7 +568,7 @@ def _keep_cultural_well(code):
     code.jump(CURSOR[0] + len(bytes.fromhex(CURSOR[1])))
 
 
-def _build_view(view, pages, *, selector):
+def _build_view(view, pages, *, selector, venetian_water=False):
     image = PE(view)
     section_align, file_align = image.unpack("<II", image.optional + 32)
     code_rva = _align(image.image_size, section_align)
@@ -532,6 +583,10 @@ def _build_view(view, pages, *, selector):
         (FLUSH, _stub_flush, (state,)),
         (CURSOR, _keep_cultural_well, ()),
     )
+    if venetian_water:
+        from . import quay_quickload
+        quay_quickload.verify(image)
+        stubs += ((quay_quickload.SITE, quay_quickload.emit, ()),)
     result = bytearray(view)
     originals = image.function_table()
     unwind = []
@@ -788,11 +843,11 @@ def plan_building_icons(game_root, cultures):
 
 
 def _plan_selector(resolve, cultures, *, render_buildings=False, locales=("Nl",),
-                   expected_texts=None) -> dict[Path, bytes]:
+                   expected_texts=None, venetian_water=False) -> dict[Path, bytes]:
     selector = _selector(cultures)
     path = Path("View.dll")
     view = menu._verified_source(resolve(path.as_posix()), menu.VIEW_HASHES)
-    outputs = {path: _build_view(view, selector.grids, selector=selector)}
+    outputs = {path: _build_view(view, selector.grids, selector=selector, venetian_water=venetian_water)}
     outputs.update(_building_icon_atlases(resolve, cultures, selector, locales=locales) if render_buildings
                    else _selector_atlases(resolve, selector, locales=locales))
     for path in menu.text_paths(locales):

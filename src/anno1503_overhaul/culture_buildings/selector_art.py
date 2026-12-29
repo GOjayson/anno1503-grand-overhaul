@@ -25,7 +25,7 @@ MARKER_ALIASES = {
     "DEC": "DECORATIVE", "DECORATIVE": "DECORATIVE",
     "FUN": "FUNCTIONAL", "FUNCTIONAL": "FUNCTIONAL",
     "CULT": "CULTURES", "CULTURES": "CULTURES",
-    **{key: key for key in ("BACK", "PREV", "NEXT", "HOME", "SHOP")},
+    **{key: key for key in ("BACK", "PREV", "NEXT", "HOME", "SHOP", "AREA", "PORT", "CIVIC", "ROADS")},
 }
 
 # Draw the emblem at a common scale, then fit it inside any native frame.
@@ -180,6 +180,20 @@ def selector_picture(native, marker, size):
         _sprite(picture, native, 3952, (12, 27, 44, 49))
     elif key == "SHOP":
         picture = _shop()
+    elif key == "CIVIC":
+        picture = _shield((125, 68, 46))
+        _sprite(picture, native, 3973, (20, 10, 58, 65))
+    elif key == "ROADS":
+        picture = _shield((42, 87, 100))
+        _sprite(picture, native, 3991, (10, 10, 75, 66))
+    elif key == "AREA":
+        picture = _shield((125, 68, 46))
+        _sprite(picture, native, 3969, (26, 10, 59, 63))
+        _sprite(picture, native, 3971, (12, 41, 38, 36))
+    elif key == "PORT":
+        picture = _shield((28, 87, 116))
+        _sprite(picture, native, 3989, (11, 12, 74, 65))
+        _sprite(picture, native, 3982, (10, 43, 26, 33))
     elif key == "DECORATIVE":
         picture = _shield((60, 110, 57))
         _decorative(picture)
@@ -207,6 +221,26 @@ def selector_picture(native, marker, size):
 # Nine-pixel silhouettes remain legible on a 39-pixel button. The profession
 # mark is independent of the localized name, and survives the disabled tint.
 _GLYPHS = {
+    "random": ("111111111", "100000001", "101000101", "100000001", "100010001",
+               "100000001", "101000101", "100000001", "111111111"),
+    "elbow_x": ("111111111", "111111111", "111111111", "000000111", "000000111",
+                "000000111", "000000111", "000000111", "000000111"),
+    "elbow_y": ("111000000", "111000000", "111000000", "111000000", "111000000",
+                "111000000", "111111111", "111111111", "111111111"),
+    "raised": ("001111100", "011111110", "110000011", "110000011", "100010001",
+               "100111001", "101111101", "000000000", "110011011"),
+    "low": ("000000000", "100010001", "111111111", "111111111", "110000011",
+            "110000011", "000000000", "011100011", "110011110"),
+    "anchor": ("000111000", "000101000", "000111000", "011111110", "000010000",
+               "110010011", "100010001", "011111110", "000111000"),
+    "cup": ("111111000", "111111110", "100001011", "100001011", "100001011",
+            "100001110", "100001000", "111111000"),
+    "add": ("000111000", "000111000", "000111000", "111111111", "111111111", "111111111",
+            "000111000", "000111000", "000111000"),
+    "waves": ("011100011", "111111111", "100011100", "000000000",
+              "011100011", "111111111", "100011100"),
+    "remove": ("110000011", "111000111", "011101110", "001111100", "000111000", "001111100",
+               "011101110", "111000111", "110000011"),
     "II": ("1111111", "0110110", "0110110", "0110110", "0110110", "0110110", "1111111"),
     "III": ("111111111", "110011011", "110011011", "110011011", "110011011", "110011011", "111111111"),
     "A": ("0011100", "0110110", "1100011", "1100011", "1111111", "1100011", "1100011"),
@@ -241,7 +275,7 @@ def badged(picture, badge):
     if not badge:
         return picture
     width, height = picture.size
-    if "/" in badge:
+    if "/" in badge or (len(badge) == 3 and badge[1] == "X"):
         from .culture_menu import MARKER_FONT
         length = len(badge) * 4 + 3
         left, top = (width - length) // 2, height - 10
@@ -256,7 +290,11 @@ def badged(picture, badge):
     glyph = _GLYPHS[badge]
     stamp = Image.new("RGB", (13, 13), SHADOW)
     draw = ImageDraw.Draw(stamp)
-    draw.rounded_rectangle((0, 0, 12, 12), 2, fill=(49, 39, 28), outline=RIM)
+    background = {"remove": (164, 34, 20), "add": (26, 105, 47), "anchor": (12, 73, 118),
+                  "elbow_x": (26, 105, 47), "elbow_y": (26, 105, 47),
+                  "raised": (38, 88, 125), "low": (126, 67, 33),
+                  "waves": (19, 84, 146)}.get(badge, (49, 39, 28))
+    draw.rounded_rectangle((0, 0, 12, 12), 2, fill=background, outline=RIM)
     color = {"gem": (118, 228, 250), "spice": (255, 128, 88), "oil": (251, 195, 79),
              "coat": (169, 214, 254), "brick": (247, 137, 83)}.get(badge, (255, 239, 184))
     x0, y0 = (13 - len(glyph[0])) // 2, (13 - len(glyph)) // 2

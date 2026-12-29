@@ -63,6 +63,16 @@ def mapped_host(root, food):
 
 
 class NativeHousingTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("ANNO_CULTURE_STOCK"), "Requires the stock host.")
+    def test_waterfront_choices_keep_venetian_promotions(self):
+        from anno1503_overhaul.culture_buildings.canal_houses import HOUSES, house_entries
+        root = Path(os.environ["ANNO_CULTURE_STOCK"])
+        self.vm, self.X = mapped_host(root, False)
+        path = root / "Anlagen.addon"
+        original = full_cultures.archive_entries(path)
+        added = {_entry_id(e): entry_fields(e) for e in (*original, *house_entries(path, original))}
+        self.check_style(added, full_cultures.STYLES[0].houses, extra=tuple(HOUSES))
+
     def test_select_and_reselect_within_the_same_culture(self):
         for food, root in hosts():
             self.vm, self.X = mapped_host(root, food)
@@ -78,10 +88,13 @@ class NativeHousingTests(unittest.TestCase):
         self.vm.emu_start(start, end, count=200)
         self.assertEqual(self.vm.reg_read(self.X.UC_X86_REG_RIP), end)
 
-    def check_style(self, added, tiers):
+    def check_style(self, added, tiers, *, extra=()):
         vm, X = self.vm, self.X
+        def choices(base):
+            return appearance_ids(base) + (extra if base == tiers[0] else ())
+
         for base in tiers:
-            for ident in appearance_ids(base):
+            for ident in choices(base):
                 # Decode the real HEAD into the native property 0x32 fields.
                 vm.mem_write(CATALOGUE + 0x218 + ident * 8, pack("<Q", definition(ident)))
                 vm.mem_write(definition(ident), pack("<QH", GAME + 0x1F888, ident))
@@ -101,7 +114,7 @@ class NativeHousingTests(unittest.TestCase):
         # Pioneers through Merchants upgrade in place. The Aristocrat button
         # is independent. Replay both promotion paths and the resource lookup.
         for lower, upper in zip(tiers[:3], tiers[1:4], strict=True):
-            for ident in appearance_ids(lower):
+            for ident in choices(lower):
                 self.transition(ident, upper, 0xB55BE, 0xB55E6)
                 self.transition(ident, upper, 0xB311D, 0xB3140, 0xB329B, 0xB332A)
                 self.transition(ident, upper, 0xB3D70, 0xB3D93, 0xB3ED0, 0xB3F5F)

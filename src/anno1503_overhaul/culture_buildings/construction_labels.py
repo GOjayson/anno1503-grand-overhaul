@@ -1,8 +1,10 @@
 """Compact construction descriptions, independent of the installed language packs."""
 
 from .full_cultures import STYLES, _labels, residence_footprint
+from .district_catalog import BADGES as DISTRICT_BADGES, PLOTS as DISTRICT_PLOTS
 from .functional import EXTRA_JOBS, FUNCTIONAL, TRADE_UPGRADES
 from .home_choice import FIXED_IDS
+from .quay import CANAL, CORNER_TOOLS, DISTRICT_TOOLS, DRAW, PLAN_SIZES, QUAY, STREET_IDS, SURVEY, TRIM
 from .roles import ROLES
 from .specialists import STALL_RECIPES
 
@@ -83,6 +85,8 @@ _BADGES = {1310: "basket", 1314: "cloth", 1313: "gem", 1315: "spice", 1317: "oil
 
 
 def _recipe(building):
+    if building.icon in ("canal_house", "compact") or building.ident in STREET_IDS or building.ident in PLAN_SIZES:
+        return None
     if building.icon == "aristocrat":
         return 580
     if building.icon == "residence":
@@ -95,14 +99,34 @@ def _recipe(building):
 
 
 def job_badge(building):
-    if building.ident in (1477, 1478):
+    if building.ident in DISTRICT_BADGES:
+        return DISTRICT_BADGES[building.ident]
+    if building.ident == TRIM:
+        return "remove"
+    if building.ident == DRAW:
+        return "add"
+    if building.ident in (CANAL, 1355, 1356, 1357):
+        return "waves"
+    if building.ident in (QUAY, SURVEY):
         return "brick"
+    if building.ident in PLAN_SIZES:
+        return "X".join(map(str, PLAN_SIZES[building.ident]))
     if building.ident == 1474:
         return "shoe"
     return _BADGES.get(_recipe(building), "")
 
 
 def footprint(building):
+    if building.ident in DISTRICT_PLOTS:
+        return DISTRICT_PLOTS[building.ident]
+    if building.ident in PLAN_SIZES:
+        return PLAN_SIZES[building.ident]
+    if building.ident in STREET_IDS or building.ident in (*CORNER_TOOLS, *DISTRICT_TOOLS):
+        return (1, 1)
+    if building.icon == "compact":
+        return (2, 2)
+    if building.icon == "canal_house":
+        return (3, 3)
     recipe = _recipe(building)
     if recipe in (501, 580):
         return residence_footprint(building.ident)
@@ -125,7 +149,8 @@ def _requirement(recipe, lang):
 
 
 def describe(building):
-    if building.art_source is None:
+    if (building.icon == "compact" or building.art_source is None
+            or building.ident in (*CORNER_TOOLS, *DISTRICT_BADGES, 1355, 1356, 1357)):
         return building.tooltips or building.labels
     recipe = _recipe(building)
     width, height = footprint(building)

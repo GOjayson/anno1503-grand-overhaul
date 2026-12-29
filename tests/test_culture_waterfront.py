@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from anno1503_overhaul.culture_buildings.fountain import _entry_id, entry_fields
 from anno1503_overhaul.culture_buildings.full_cultures import OBJECT_IDS, WORK_IDS, archive_entries
-from anno1503_overhaul.culture_buildings.quay_pins import WATER_OUTPUTS
+from anno1503_overhaul.culture_buildings.quay_pins import PRODUCER_WATER, WATER_OUTPUTS
 from anno1503_overhaul.culture_buildings.waterfront import (GAME_INPUTS, GAME_OUTPUTS, HEIGHT_START, HEIGHT_END,
                                                           HOOK, RESUME, WATERFRONT_IDS, _identity, derive_game,
                                                           _construct)
@@ -119,9 +119,11 @@ class NativeWaterfrontTests(unittest.TestCase):
                 derive_game(raw, food_overhaul=not profile)
             original, patched = PE(raw), PE(derivative)
             prototype = _construct(raw, food_overhaul=profile, venetian_water=True)
-            self.assertEqual(_identity(prototype), WATER_OUTPUTS[profile]["AnnoGame.dll"])
+            self.assertEqual(_identity(prototype), PRODUCER_WATER[profile, False])
+            legacy = _construct(raw, food_overhaul=profile, venetian_water=True, restore_producers=False)
+            self.assertEqual(_identity(legacy), WATER_OUTPUTS[profile]["AnnoGame.dll"])
             experimental = PE(prototype)
-            for ident, size, kind in ((1477, (1, 1), 0xc5), (1478, (4, 4), 0x123)):
+            for ident, size, kind in ((1477, (1, 1), 0xc5), (1478, (4, 4), 0x123), (1479, (4, 4), 0x123)):
                 for angle in range(4):
                     for grid in (water, waterline, slope, land, high_land):
                         with self.subTest(food=profile, choice=ident, angle=angle, level=grid[0]):
@@ -131,7 +133,7 @@ class NativeWaterfrontTests(unittest.TestCase):
                             self.assertEqual(native_height(experimental, *args), max(initial, 48))
                 self.assertEqual(direct_return(experimental, ident, 0xffffffff, prodtype=kind), 0xffffffff)
                 self.assertEqual(direct_return(experimental, ident, 32, flags=0x2087, prodtype=kind), 32)
-            for ident in (1476, 1479, 2509, 2529, *WATERFRONT_IDS):
+            for ident in (1476, 1480, 2509, 2529, *WATERFRONT_IDS):
                 self.assertEqual(direct_return(experimental, ident, 32), direct_return(patched, ident, 32))
             for archive in ("Anlagen.dat", "Anlagen.classic", "Anlagen.addon"):
                 entries = {_entry_id(entry): entry_fields(entry) for entry in archive_entries(host / archive)}

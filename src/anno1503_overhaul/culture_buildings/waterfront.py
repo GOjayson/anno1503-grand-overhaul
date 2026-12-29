@@ -8,6 +8,7 @@ from struct import pack, pack_into
 from ..world_native import _align, _offset, _pe, checksum
 from ..world_options_factions import _parent
 from ..world_runtime_build import PE
+from . import producer_ownership
 from .full_cultures import OBJECT_IDS, PIERS, VENETIAN_BRIDGES, WATERFRONT_EXTRAS
 from .trade_upgrade import TYPE_BODY, TYPE_GETTER, trade_code
 
@@ -16,9 +17,13 @@ GAME_INPUTS = {
     False: (175032, "06af5111316276c73efe9dde355b06c479fa36d617478722a9700c36225b15bf"),
     True: (177664, "e6f01d19e8e16e6716c0a6c7d3ba00273c9df493e051b8ba62865ee4b53dfdea"),
 }
-GAME_OUTPUTS = {
+LEGACY_GAME_OUTPUTS = {
     False: (183296, "4240a177671fa76387b5efe4ff97e8bab439670d80db95da8ba83673fdb3b73a"),
     True: (185856, "122b47c8bc4310d00a2254dfa33b85a3f702e4f3de171e7d7e01fffd54cf6327"),
+}
+GAME_OUTPUTS = {
+    False: (183296, "90f2144e541f6d97d137bb7c1ede6912e19cdd8020f6a1c5d01d75c4eaa8c58c"),
+    True: (185856, "c507ce934411b105c4f77f2a2de86f8de8921f14b9e13688c1aaa5a426432471"),
 }
 WATERFRONT_IDS = tuple(sorted(OBJECT_IDS[source] for source in PIERS | VENETIAN_BRIDGES | WATERFRONT_EXTRAS))
 HEIGHT_START = 0x2530
@@ -37,7 +42,7 @@ def _identity(image: bytes) -> tuple[int, str]:
     return len(image), sha256(image).hexdigest()
 
 
-def _guard_code(rva: int, *, venetian_water=False) -> bytes:
+def _guard_code(rva: int, *, venetian_water=False, blocks=False) -> bytes:
     """Author a no-frame continuation in the native height validator's return path."""
     if len(WATERFRONT_IDS) != 24 or len(set(WATERFRONT_IDS)) != 24:
         raise ValueError("The reviewed waterfront identity list differs")
@@ -61,9 +66,10 @@ def _guard_code(rva: int, *, venetian_water=False) -> bytes:
     emit("4c8b942480000000")
     if venetian_water:
         from .quay import IDS
-        # Only the two extra definitions in the pinned prototype archives.
+        from .quay import SMALL, LARGE, NEW_PLANS
+        from .waterfront_set import PIERS as PLAYER_PIERS
         # Keep the original sentinel and all failed placements unchanged.
-        for ident in IDS:
+        for ident in IDS + ((SMALL, LARGE, *NEW_PLANS, *PLAYER_PIERS) if blocks else ()):
             emit("6641817a08")
             code.extend(pack("<H", ident))
             branch("0f84", "prototype_surface")
@@ -99,7 +105,10 @@ def _guard_code(rva: int, *, venetian_water=False) -> bytes:
     return bytes(code)
 
 
-def _construct(image: bytes, *, food_overhaul: bool, venetian_water=False) -> bytes:
+def _construct(image: bytes, *, food_overhaul: bool, venetian_water=False, blocks=False,
+               restore_producers=True) -> bytes:
+    if blocks and (not venetian_water or food_overhaul):
+        raise ValueError("The Venetian set requires the stock food water profile.")
     if (type(food_overhaul) is not bool or not isinstance(image, bytes)
             or _identity(image) != GAME_INPUTS[food_overhaul]):
         raise ValueError("Unexpected reviewed Culture AnnoGame input")
@@ -115,7 +124,7 @@ def _construct(image: bytes, *, food_overhaul: bool, venetian_water=False) -> by
         raise ValueError("Unexpected building type getter")
     section_align, file_align = pe.unpack("<II", pe.optional + 32)
     rva = _align(pe.image_size, section_align)
-    code = _guard_code(rva, venetian_water=venetian_water)
+    code = _guard_code(rva, venetian_water=venetian_water, blocks=blocks)
     payload = bytearray(code)
     payload.extend(bytes(_align(len(payload), 4) - len(payload)))
     unwind = rva + len(payload)
@@ -126,6 +135,9 @@ def _construct(image: bytes, *, food_overhaul: bool, venetian_water=False) -> by
     trade = trade_code(trade_rva)
     payload.extend(trade)
     entries.append((rva, rva + len(code), unwind))
+    if restore_producers:
+        producer_patch = producer_ownership.append_scan(
+            image, pe, info, entries, rva, payload, food_overhaul)
     entries.sort()
     if any(first[1] > second[0] for first, second in zip(entries, entries[1:])):
         raise ValueError("Waterfront native unwind ranges overlap")
@@ -146,6 +158,9 @@ def _construct(image: bytes, *, food_overhaul: bool, venetian_water=False) -> by
     trade_at = _offset(info, TYPE_GETTER, len(TYPE_BODY))
     redirect = b"\xe9" + pack("<i", trade_rva - TYPE_GETTER - len(TYPE_BODY))
     output[trade_at:trade_at + len(TYPE_BODY)] = redirect
+    if restore_producers:
+        producer_at = _offset(info, producer_ownership.SITE, len(producer_patch))
+        output[producer_at:producer_at + len(producer_patch)] = producer_patch
     raw, raw_size = _align(len(output), file_align), _align(len(payload), file_align)
     output[table:table + 40] = pack("<8sIIIIIIHHI", b".cwater", len(payload), rva,
                                     raw_size, raw, 0, 0, 0, 0, 0x60000020)
@@ -170,6 +185,9 @@ def _construct(image: bytes, *, food_overhaul: bool, venetian_water=False) -> by
         if section["rva"] <= TYPE_GETTER < section["rva"] + section["virtual_size"]:
             relative = trade_at - start
             before[relative:relative + len(redirect)] = redirect
+        if restore_producers and section["rva"] <= producer_ownership.SITE < section["rva"] + section["virtual_size"]:
+            relative = producer_at - start
+            before[relative:relative + len(producer_patch)] = producer_patch
         if result[start:start + size] != before:
             raise ValueError("The waterfront hook changed an unrelated original section byte")
     return result

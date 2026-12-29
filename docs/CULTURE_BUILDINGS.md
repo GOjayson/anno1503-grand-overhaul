@@ -243,15 +243,56 @@ on land. In the modded copy, a height adjustment keeps these 24 ornaments
 visible over deeper water. It leaves rejected placements, other ornaments
 and functional buildings unchanged.
 
-The [Venetian water cities prototype](VENETIAN_WATER_CITIES.md) adds two
-separate choices under **Functional → Venetian** in an opt-in test copy.
-The foot quay and the 4×4 foundation survey require stone bridge research.
-In both Food settings, shoppers and carts crossed the quay. A converted
-plot supported four road tiles and an occupied 3×3 Venetian house through
-reload. Save before paying for a survey, then convert a separate
-single-player save to complete it. Let carts finish deliveries first.
-The [in-game results](VENETIAN_WATER_CITIES.md#in-game-results) cover
-the risk of losing cargo when reloading mid-delivery.
+The [Venetian water cities prototype](VENETIAN_WATER_CITIES.md) adds
+six [functional Venetian menus](VENETIAN_WATER_CITIES.md#phase-19--finding-a-building)
+in the Food Overhaul off live test copy. Use **Quays and canals** to build
+foundations and **Roads and bridges** for crossings.
+The [quay and canal controls](VENETIAN_WATER_CITIES.md#quay-and-canal-controls)
+support multiple berths, wall selection, short arches and low bridges up to
+four lanes wide. The [freight prototype](VENETIAN_WATER_TRANSPORT.md)
+uses an existing merchant route between two ports in a separate save.
+The launcher records the original seabed automatically. Keep the
+`.qshore` or older `.qbase` file with your profile. Use **Remove quay**
+to [trim a corner or a rectangle](VENETIAN_WATER_CITIES.md#trimming-a-quay)
+during play. [Custom quay and Dig canal](VENETIAN_WATER_CITIES.md#custom-quays-and-canals)
+let you connect two existing decks, split a quay or deepen shallow water.
+The [placement banner](VENETIAN_WATER_CITIES.md#reading-the-preview)
+shows the price in green, pending plans or removal instructions in
+amber and obstructions in red.
+There are six foundation sizes, a foot quay, stone promenade, steps,
+posts, bridge ends and eight fixed starting designs for working houses.
+Four use 2×2 plots and four use 3×3 plots.
+Rotate **Auto raised bridge** to choose a narrow span, a two- or three-lane
+stone bridge or a covered crossing. The [raised lanes](VENETIAN_WATER_CITIES.md#phase-25--walking-across-a-raised-bridge)
+guide pedestrians and carts from ramp to ramp. The railed footbridge
+also keeps walkers in its lane. Use [wall sections and recessed landings](VENETIAN_WATER_CITIES.md#phase-27--finishing-the-waterfront)
+to finish a quay. Three decorative balcony façades are on page 2 of
+**Decorative → Venetian**.
+Ships can sail beneath a raised canal bridge where the channel is deep
+and wide enough. A low footbridge or pier still closes the lane.
+Research the stone bridge for the engineering pieces. The foot quay (1477) costs
+200 coins, 3 bricks, 2 wood and 1 tool per tile at placement.
+For **4×4 Quay plan (1479)** look for the game's stone
+deck, striped poles and stairs. A coastal plan costs **3,200 coins,
+48 bricks, 32 wood and 16 tools**. Offshore decks and their extensions
+cost 50% more. With the [live launcher](VENETIAN_WATER_CITIES.md#immediate-construction)
+and Food Overhaul off, a valid click builds and charges immediately.
+Incomplete plans are free. Existing paid surveys
+(1478) can still be completed without a second charge.
+
+Build across a level shoreline or in open water within your territory
+and the [island boundary](VENETIAN_TERRAIN_LIMITS.md). Existing grass and
+paths stay in place. Connect offshore decks to a road by bridge to supply
+their residents and businesses. For Phase 1 or pending plans with
+`launch --quay-profile PLAYER`, wait for deliveries to finish, press
+**F10** and then **F9**. The launcher checks the whole layout, ownership,
+ship clearance and supplies before creating a separate single-player
+save. A rejected plan leaves the quicksave and its supplies intact.
+To [extend an existing deck](VENETIAN_WATER_CITIES.md#extend-a-finished-deck),
+place a plan in the water just outside the wall. It can cover part of the
+wall to form an L or a U.
+The [earlier in-game results](VENETIAN_WATER_CITIES.md#in-game-results)
+cover the risk of losing cargo when reloading mid-delivery.
 
 ### Population requirements
 
@@ -606,8 +647,10 @@ did not cover progression through every population milestone.
   skip duplicate registration. Food 0.6 splits the food outputs and keeps
   the player flag on these four buildings. The four additional cattle farm
   designs, including the paddock, skip duplicate meat registration in
-  both profiles. Territory transfers for the affected buildings still need
-  a live check.
+  both profiles. The [warehouse demolition fix](CULTURE_WAREHOUSE_REMOVAL.md)
+  preserves player ownership during territory checks. The four Venetian
+  fisheries survived both warehouse demolition and reload with Food Off.
+  Other affected producers still need an in-game territory check.
 - Automated tests check both menus, forward and back navigation, separate IDs,
   all construction records and their economic fields against stock and
   Food 0.6 inputs. The menu instruction tests use the stock and Food View

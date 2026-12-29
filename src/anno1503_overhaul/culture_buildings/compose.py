@@ -53,32 +53,88 @@ def derive_view(image: bytes, *, food_overhaul: bool) -> bytes:
 
 def _build_overlay(
     paths: dict[str, Path], catalog: tuple[CultureCategory, ...],
-    locales=("Nl",), expected_texts=None, *, food_overhaul: bool, venetian_water=False,
+    locales=("Nl",), expected_texts=None, *, food_overhaul: bool, venetian_water=False, blocks=False, arches=False,
 ) -> Iterator[tuple[str, bytes]]:
     require_endpoint_rules(paths[RESIDENTS])
     game = paths["AnnoGame.dll"].read_bytes()
     if venetian_water:
         from .quay import IDS, water_entries
         from .waterfront import _construct
-        yield "AnnoGame.dll", _construct(game, food_overhaul=food_overhaul, venetian_water=True)
+        yield "AnnoGame.dll", _construct(game, food_overhaul=food_overhaul, venetian_water=True, blocks=blocks)
     else:
         yield "AnnoGame.dll", derive_game(game, food_overhaul=food_overhaul)
+    trim = canals = districts = False
+    if blocks:
+        from .quay import CANAL_IDS, DISTRICT_IDS, TRIM
+        tools = {item.ident for item in catalog[0].functional}
+        trim = TRIM in tools
+        canals = bool(tools.intersection(CANAL_IDS))
+        if canals and (not trim or not tools.issuperset(CANAL_IDS)):
+            raise ValueError("Incomplete Venetian canal tool set.")
+        districts = bool(tools.intersection(DISTRICT_IDS))
+        if districts and (not canals or not tools.issuperset(DISTRICT_IDS)):
+            raise ValueError("Incomplete Venetian district tool set.")
+    city = catalog[0].city
+    if arches and not (city and blocks and venetian_water and not food_overhaul):
+        raise ValueError("The Venetian arches require a live Food Off city.")
+    if city and not districts:
+        raise ValueError("The Venetian city requires the district build.")
     menu = _plan_selector(paths.__getitem__, catalog, render_buildings=True,
-                          locales=locales, expected_texts=expected_texts)
+                          locales=locales, expected_texts=expected_texts, venetian_water=venetian_water)
     for path, content in menu.items():
+        if blocks and path.as_posix() == "View.dll":
+            from .quay_prices import derive_view as price_view
+            content = price_view(content, trim=trim, canals=canals, districts=districts, city=city)
         yield path.as_posix(), content
 
     declared_ids = set(save_targets())
     if venetian_water:
         declared_ids.update(IDS)
+    if blocks:
+        from .block_models import block_entries
+        from .canal_houses import house_entries
+        from .quay import SET_IDS
+        from .waterfront_set import waterfront_entries
+        declared_ids.update(SET_IDS)
+        if trim:
+            declared_ids.add(TRIM)
+        if canals:
+            declared_ids.update(CANAL_IDS)
+        if districts:
+            from .district_catalog import district_entries
+            declared_ids.update(DISTRICT_IDS)
+        if city:
+            from . import compact_houses
+            declared_ids.update(compact_houses.IDS)
+        if arches:
+            from .bridge_models import arch_entries
+            from .quay_crossing import ARCH_IDS
+            from . import waterfront_facades
+            declared_ids.update(ARCH_IDS)
+            declared_ids.update(waterfront_facades.IDS)
     for name in ARCHIVES:
         path = paths[name]
         additions = archive_entries(path)
         if venetian_water:
             additions += water_entries(path)
+        if blocks:
+            additions += (block_entries(path, trim=trim, canals=canals, districts=districts)
+                          + waterfront_entries(path, raised_lanes=arches)
+                          + tuple(house_entries(path, additions, districts=districts)))
+            if districts:
+                additions += tuple(district_entries(path))
+            if city:
+                additions += tuple(compact_houses.entries(path))
+            if arches:
+                additions += arch_entries(path, additions)
+                additions += waterfront_facades.entries(path)
         if {_entry_id(entry) for entry in additions} != declared_ids:
             raise ValueError(f"The building IDs in {name} differ from the menu.")
-        yield name, append_entries(path, additions)
+        catalogue = append_entries(path, additions)
+        if venetian_water:
+            from .survey_model import append_survey_textures
+            catalogue = append_survey_textures(path, catalogue)
+        yield name, catalogue
 
 
 def prepare_overlay(resolve: Callable[[str], Path], *, food_overhaul: bool,

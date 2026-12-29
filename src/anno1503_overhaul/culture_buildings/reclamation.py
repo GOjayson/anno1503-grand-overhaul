@@ -1,6 +1,6 @@
 """Shore-connected terrain for the experimental Venetian foundation.
 
-The caller supplies one INSEL5 payload with the paid survey marker removed,
+The caller supplies one INSEL5 payload with the plan markers removed,
 dimensions from the matching game copy and the city's local ID3 coverage.
 All work is on a private copy. Nothing here opens or writes a save.
 """
@@ -24,6 +24,20 @@ _EXTENT = "<HHBB"
 _PLACEMENT = "<HBBbb"
 
 
+class TileError(ValueError):
+    """Keep island-local coordinates available for the placement preview."""
+
+    def __init__(self, message, tile):
+        super().__init__(message)
+        self.tile = tile
+
+
+def _require_owned(points, owned, message):
+    for point in points:
+        if point not in owned:
+            raise TileError(message, point)
+
+
 def _corners(grid, stride, x, y):
     i = y * stride + x
     return grid[i], grid[i+1], grid[i+stride], grid[i+stride+1]
@@ -41,30 +55,75 @@ def _approach(x, y, side, w=_SIZE, h=_SIZE):
     raise ValueError("The land side must be N, E, S or W")
 
 
-def _raise_shore(grid, width, x, y, owned, w=_SIZE, h=_SIZE, *, district=False):
-    block = set(product(range(x, x+w), range(y, y+h)))
-    # Only a surveyed district can project beyond the shallow shelf.
-    for u, v in block:
-        z = _corners(grid, width, u, v)
-        if (not district and min(z) < 8) or max(z) > _LAND or min(z) == _LAND:
-            raise ValueError("The entire site must lie on an unbuilt shore")
-    if all(max(_corners(grid, width, *p)) >= 32 for p in block):
-        raise ValueError("No submerged cells at the seaward end")
+def _grade(block, grid, width):
+    """Raise the wet tiles and three vertex rings, preserving higher terrain.
 
+    Coastal footprints may contain existing roads or grass. Start at the
+    actual water tiles so removal can replay precisely the same operation.
+    """
+    height = len(grid) // width
+    vertices = set()
+    for u, v in block:
+        if not (3 <= u < width-4 and 3 <= v < height-4):
+            raise TileError("Leave three tiles for the underwater slope.", (u, v))
+        z = _corners(grid, width, u, v)
+        if max(z) > _LAND or min(z) == _LAND:
+            raise TileError("Land or a cliff blocks the plan. Choose open water.", (u, v))
+        vertices.update(product((u, u+1), (v, v+1)))
     raised = bytearray(grid)
-    changed = set()
-    for u, v in product(range(x-3, x+w+4), range(y-3, y+h+4)):
-        distance = max(x-u, u-x-w, y-v, v-y-h, 0)
-        if grid[v*width+u] < _PROFILE[distance]:
-            raised[v*width+u] = _PROFILE[distance]
-            # Each changed vertex belongs to four tiles, including the apron.
-            changed.update(product((u-1, u), (v-1, v)))
-    if not changed <= owned:
-        raise ValueError("The city must own the complete shore and underwater slope")
+    changed, covered = set(), set()
+    for level in _PROFILE:
+        for u, v in vertices:
+            # At the outermost legal custom placement, shorten just the
+            # final underwater step to 48, 32, 16, 0. Keep every boundary
+            # vertex untouched and stay inside the saved height plane.
+            if level == _PROFILE[-1] and (u in (0, width-1) or v in (0, height-1)):
+                continue
+            pos = v * width + u
+            if raised[pos] < level:
+                raised[pos] = level
+                changed.update(product((u-1, u), (v-1, v)))
+        if level != _PROFILE[-1]:
+            covered.update(vertices)
+            vertices = {(u+a, v+b) for u, v in vertices
+                        for a in (-1, 0, 1) for b in (-1, 0, 1)} - covered
+    return raised, changed
+
+
+def _safe_grade(block, grid, width, owned):
+    raised, changed = _grade(block, grid, width)
+    _require_owned(changed, owned, "The city must own the complete shore and underwater slope")
     for p in changed:
         z = _corners(raised, width, *p)
         if p not in block and (max(z) > _LAND or min(z) == _LAND):
-            raise ValueError("The new shore would join another plot or cliff")
+            raise TileError("The new shore would join another plot or cliff", p)
+    return raised, changed
+
+
+def _raise_shore(grid, width, x, y, owned, w=_SIZE, h=_SIZE, *, district=False):
+    block = set(product(range(x, x+w), range(y, y+h)))
+    # Districts and large live blocks can project beyond the shallow shelf.
+    for u, v in block:
+        z = _corners(grid, width, u, v)
+        if not district and min(z) < 8:
+            raise TileError("Water is too deep for a single foundation. Start on a shallower shore.", (u, v))
+        if max(z) > _LAND or min(z) == _LAND:
+            raise TileError(f"Land or a cliff at {(u, v)} blocks the plan. Keep all {w*h} tiles in water.", (u, v))
+    # The first two tiles of a regular beach descend from 48 to 40 to
+    # 32. A short plot can end at that outer vertex. A longer plot still
+    # needs a whole tile below 32 before the wall.
+    if min(w, h) == 1:
+        # A narrow strip can be just the first row of the beach or an
+        # existing sloping wall. Its new outer row must still remain wet.
+        shallow = False
+    elif min(w, h) == 2:
+        shallow = all(min(_corners(grid, width, *p)) > 32 for p in block)
+    else:
+        shallow = all(max(_corners(grid, width, *p)) >= 32 for p in block)
+    if shallow:
+        raise ValueError("The seaward edge needs deeper water. Choose a shore with room for a wall.")
+
+    raised, changed = _safe_grade(block, grid, width, owned)
     return block, raised, changed
 
 
@@ -134,12 +193,17 @@ def _mooring_rim(x, y, side, grid, width, parts, dimensions, w=_SIZE, h=_SIZE):
     pier(-1, depth, 3981, 3)
     pier(span, depth, 3981, 0)
     for i in range(span):
-        pier(i, depth, (3982, 3977, 3977, 3983)[i % 4], 0)
+        # Close even a two-tile run with the matching right-hand post.
+        pier(i, depth, 3983 if i == span-1 else (3982, 3977, 3977, 3983)[i % 4], 0)
     for i in range(depth):
         left, right = ((3974, 3974), (3988, 3975), (3974, 3974), (3975, 3988))[i % 4]
         pier(-1, i, left, 3)
         pier(span, i, right, 1)
 
+    return _trim_tips(rim, tips, parts)
+
+
+def _trim_tips(rim, tips, parts):
     # Natural shores can reach one tile farther on one side. Shorten only
     # the two landward ends to leave existing fishing grounds intact.
     for tag, part in parts:
@@ -155,7 +219,8 @@ def _mooring_rim(x, y, side, grid, width, parts, dimensions, w=_SIZE, h=_SIZE):
     return rim
 
 
-def _records(tag, chunk, width, height, dimensions, affected, block, raised, rim):
+def _records(tag, chunk, width, height, dimensions, affected, block, raised, rim,
+             *, original=None, channel=frozenset(), validate_only=False):
     if len(chunk) < 6 or (len(chunk)-6) % 6:
         raise ValueError("Incomplete shore object list")
     x, y, w, h = unpack_from(_EXTENT, chunk)
@@ -181,18 +246,36 @@ def _records(tag, chunk, width, height, dimensions, affected, block, raised, rim
         if (a == b == 1 and (u, v) in affected) or (
             (a, b) != (1, 1) and not affected.isdisjoint(product(range(u, u+a), range(v, v+b)))
         ):
+            # A foot quay can stand over the submerged taper. Preserve its
+            # record only when the shallowest and deepest corners stay
+            # exactly the same. Never occupy a wall, deck or shipping lane.
+            if (tag == b"PROD2" and original is not None and ident == 1477
+                    and a == b == 1 and not flags and level == _LAND
+                    and (u, v) not in block and (u, v) not in rim and (u, v) not in channel):
+                old = _corners(original, width, u, v)
+                new = _corners(raised, width, u, v)
+                if (16 <= max(new) < _LAND and max(new) - min(new) <= 16
+                        and min(old) == min(new) and max(old) == max(new)
+                        and all(p <= q for p, q in zip(old, new))):
+                    records.append((raw, flags, level, dx, dy))
+                    continue
             # A bare grass square is replaceable. A fish resource may stay
             # on a sloped bank but must never become dry or be deleted.
             if not ground or (a, b) != (1, 1) or ident not in (2, 11) or flags:
-                raise ValueError(f"Shore occupied by object {ident} at {(u, v)}")
+                point = (u, v) if a == b == 1 else next(
+                    p for p in product(range(u, u+a), range(v, v+b)) if p in affected)
+                raise TileError(f"Shore occupied by object {ident} at {(u, v)}", point)
             if (u, v) in block or (u, v) in rim:
                 if ident != 2:
-                    raise ValueError("Reclamation would cover a fish resource")
+                    raise TileError("Reclamation would cover a fish resource", (u, v))
                 continue
             touched = True
             level = sum(_corners(raised, width, u, v)) // 4
-        records.append((raw, flags, level, dx, dy))
-    if not touched:
+        # A live cut emits sparse actions, never a replacement sector.
+        # Still check every anchor and its rotated footprint above.
+        if not validate_only:
+            records.append((raw, flags, level, dx, dy))
+    if validate_only or not touched:
         return chunk
     records.extend((2, 0, _LAND, dx, dy) for dx, dy in new_grass)
     records.sort(key=lambda r: (r[4], r[3]))
@@ -210,7 +293,8 @@ def reclaim(isle: bytes, x: int, y: int, side: str, *,
     width, height = unpack_from("<HH", isle, 4)
     if not (type(x) is int and type(y) is int and 4 <= x <= width-9 and 4 <= y <= height-9
             and width <= 256 and height <= 256):
-        raise ValueError("A 4x4 site and taper must fit inside the island")
+        raise ValueError("Move the plan away from the island's terrain boundary. "
+                         "Leave four tiles for the underwater slope.")
     parts = list(_chunks(isle, 12, len(isle)))
     grid = _grid(parts, b"HEIGHT", width, height, 1)
     for p in _approach(x, y, side):
@@ -233,10 +317,10 @@ def _write_shore(isle, parts, x, y, dimensions, owned, production, mooring,
     if len(fertility) != width*height:
         raise ValueError("Invalid fertility grid")
     affected = changed.union(rim, channel)
+    original = _grid(parts, b"HEIGHT", width, height, 1) if mooring else None
     if not production.isdisjoint(affected if mooring else block):
         raise ValueError("A production record still occupies the waterfront site")
-    if not affected <= owned:
-        raise ValueError("The city must own the complete mooring quay")
+    _require_owned(affected, owned, "The city must own the complete mooring quay")
     for u, v in changed:
         z = _corners(raised, width, u, v)
         at = 2*(v*width+u)
@@ -261,7 +345,8 @@ def _write_shore(isle, parts, x, y, dimensions, owned, production, mooring,
         elif tag in (b"HIRSCH", b"BERGWERK2", b"OCCUR"):
             _check_features(tag, part, affected)
         elif tag in (b"GELAENDE", b"PROD2", b"FLUESSE"):
-            part = _records(tag, part, width, height, dimensions, affected, block, raised, rim)
+            part = _records(tag, part, width, height, dimensions, affected, block, raised, rim,
+                            original=original, channel=channel)
             if tag in layers:
                 tx, ty, tw, th = unpack_from(_EXTENT, part)
                 covered = {p for p in affected if tx <= p[0] < tx+tw and ty <= p[1] < ty+th}

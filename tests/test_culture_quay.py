@@ -50,11 +50,13 @@ class VenetianWaterTests(unittest.TestCase):
         self.assertEqual(normal[0].buildings, water[0].buildings)
         self.assertEqual(normal[0].functional, water[0].functional[:-2])
         extras = water[0].functional[-2:]
-        self.assertEqual([(b.ident, b.art_source) for b in extras], [(1477, 3996), (1478, 3989)])
+        self.assertEqual([(b.ident, b.art_source) for b in extras], [(1477, 3996), (1479, 3989)])
         self.assertFalse(set(quay.IDS) & full_cultures.save_targets().keys())
         selector = culture_menu._selector(water)
         base = culture_menu._selector(normal)
-        self.assertEqual(selector.names, {**base.names, 1477: quay.QUAY_NAMES, 1478: quay.SITE_NAMES})
+        self.assertEqual(selector.names, {**base.names, 1477: quay.QUAY_NAMES,
+                                          1478: quay.SITE_NAMES, 1479: quay.SITE_NAMES})
+        self.assertFalse(any(c.ident == 1478 for g in selector.grids for c in g.cells))
         self.assertTrue(set(quay.IDS).isdisjoint(selector.navigation_ids))
         for building, hint, size in zip(extras, (quay.BRIDGE, quay.COMMISSION), ("1x1", "4x4")):
             matches = [(g.key, c) for g in selector.grids for c in g.cells if c.ident == building.ident]
@@ -70,12 +72,14 @@ class VenetianWaterTests(unittest.TestCase):
                 tooltip.encode("cp1252")
 
     def check_entries(self, additions, original):
-        self.assertEqual(tuple(map(_entry_id, additions)), (1477, 1478))
-        pier, survey = map(entry_fields, additions)
-        for fields, side, art, template in ((pier, 1, 3996, 2509), (survey, 4, 3989, 2564)):
+        self.assertEqual(tuple(map(_entry_id, additions)), (1477, 1478, 1479))
+        pier, paid, survey = map(entry_fields, additions)
+        self.assertEqual(paid[b"HAEUSER"], survey[b"HAEUSER"])
+        for fields, side, art, template in ((pier, 1, 3996, 2509), (paid, 4, 3989, 2564),
+                                             (survey, 4, 3989, 2564)):
             head = fields[b"HEAD"]
             self.assertEqual(head[:2], bytes([side, side]))
-            tiles = side * side
+            tiles = 0 if fields is survey else side * side
             self.assertEqual(unpack_from("<6BHBB", head, 2),
                              (0, 3 * tiles, 2 * tiles, tiles, 0, 0, 200 * tiles, 0, 0))
             self.assertEqual(head[19], 0xFF)
@@ -83,8 +87,12 @@ class VenetianWaterTests(unittest.TestCase):
             self.assertEqual(fields[b"INFRAMIN"], b"INFRA_STUFE_FORSCH\0")
             self.assertEqual(fields[b"FORSCHTYPE"], b"STEIN_BRUECKE\0")
             self.assertEqual(fields[b"OWNMASK"], bytes(side * 12))
-            for key in (b"HAEUSER", b"COLORS"):
-                self.assertEqual(fields[key], entry_fields(original[art])[key])
+            donor = entry_fields(original[art])
+            self.assertEqual(fields[b"COLORS"], donor[b"COLORS"])
+            if side == 4:
+                self.assertNotEqual(fields[b"HAEUSER"], donor[b"HAEUSER"])
+            else:
+                self.assertEqual(fields[b"HAEUSER"], donor[b"HAEUSER"])
             self.assertEqual(fields[b"PROD3"], entry_fields(original[template])[b"PROD3"])
         self.assertEqual(pier[b"PRODTYPE"], b"PIER\0")
         self.assertEqual(survey[b"PRODTYPE"], b"ZIERDE\0")
@@ -94,16 +102,18 @@ class VenetianWaterTests(unittest.TestCase):
 
     def test_cost_research_masks_and_behavior(self):
         sources = fixtures()
-        with patch.object(quay, "read_entries", return_value=sources):
+        model = {b"HAEUSER": b"quay", b"COLORS": entry_fields(sources[3989])[b"COLORS"]}
+        with patch.object(quay, "read_entries", return_value=sources), patch(
+                "anno1503_overhaul.culture_buildings.survey_model.survey_model", return_value=model):
             self.check_entries(quay.water_entries(None), sources)
         self.assertEqual(sources, fixtures())
 
     def test_conflicting_ids_and_wrong_donors_rejected(self):
-        for ident in (1477, 1478):
+        for ident in quay.IDS:
             with patch.object(quay, "save_targets", return_value={ident: None}), self.assertRaises(ValueError):
                 quay.water_categories()
         for ident, replacement in (
-            (1477, b"occupied"), (1478, b"occupied"),
+            (1477, b"occupied"), (1478, b"occupied"), (1479, b"occupied"),
             (2516, source(2516, 1, b"BRUECKE", FORSCHTYPE=b"OTHER\0")),
             (2516, source(2516, 1, b"BRUECKE", FORSCHTYPE=b"STEIN_BRUECKE\0")),
             (2509, source(2509, 1, b"STRASSE")),
@@ -135,9 +145,9 @@ class VenetianWaterTests(unittest.TestCase):
                         before = read_entries(paths[name])
                         after = _catalogue_entries(content, *_archive_catalogue(content))
                         self.assertEqual(after.keys() - before.keys(),
-                                         set(full_cultures.save_targets()) | {1477, 1478})
+                                         set(full_cultures.save_targets()) | set(quay.IDS))
                         self.assertTrue(all(after[i] == data for i, data in before.items()))
-                        self.check_entries((after[1477], after[1478]), before)
+                        self.check_entries(tuple(after[i] for i in quay.IDS), before)
                         for donor in (3996, 3989):
                             decoration = entry_fields(after[full_cultures.OBJECT_IDS[donor]])
                             self.assertEqual(decoration[b"PRODTYPE"], b"ZIERDE\0")

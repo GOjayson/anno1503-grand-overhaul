@@ -59,13 +59,75 @@ def locale_texts(source: Path, locales: tuple[str, ...], food_overhaul: bool):
         yield path, original, effective
 
 
-def file_policy(food_overhaul: bool, *, source: Path | None = None, venetian_water=False) -> dict[str, dict]:
+def file_policy(food_overhaul: bool, *, source: Path | None = None, venetian_water=False,
+                live_quay=False, blocks=False, legacy_spans=False,
+                legacy_preview=False, legacy_outline=False, legacy_blocks=False, islands=False,
+                trim=None, legacy_producers=False, canals=False, districts=False, city=False, arches=False,
+                first_arches=False, legacy_detailed=False, legacy_elevated=False, frontages=False) -> dict[str, dict]:
     """Expected journal from unmodified source bytes, never the staged results."""
+    if islands and (not blocks or legacy_blocks or legacy_preview or legacy_spans or legacy_outline):
+        raise ValueError("Offshore quays require the current waterfront set.")
+    if trim is None:
+        trim = islands
+    if frontages and (not arches or first_arches or legacy_detailed or legacy_elevated):
+        raise ValueError("Venetian frontages require the current raised bridge set.")
+    if arches and not (blocks and city):
+        raise ValueError("The Venetian arches require a live city build.")
+    if city and not districts:
+        raise ValueError('The Venetian city requires the district build.')
+    if districts and not canals:
+        raise ValueError("Districts require live canals.")
+    if canals and not (trim and not legacy_producers):
+        raise ValueError("Custom quays require current live removal and producer ownership.")
+    if trim and not islands:
+        raise ValueError("Quay removal requires live offshore quays.")
     outputs = _OUTPUTS[food_overhaul]
     if venetian_water:
         from .quay import water_categories
         from .quay_pins import WATER_OUTPUTS
         outputs = WATER_OUTPUTS[food_overhaul]
+    if live_quay:
+        if food_overhaul or not venetian_water:
+            raise ValueError("The live quay requires the stock food water profile.")
+        outputs = {**outputs,
+                   "Texte.dat": (81085, "d71d94bb637dc7acbdedef46ff3cd55e1d6752595afed6bbabe2dc3cd677535a"),
+                   "Languages/Texte.dat": (80754, "eb9cc547d373eb35de4581b3d2a66fafe0e9f51e56ce38c181fd5e4ead5fa18f"),
+                   "Languages/Nl/Texte.dat": (81101, "1d5e375b06823c4e01ece25a6c9084b42b933f96398764f1b6ffaaac15af3571")}
+
+    if blocks:
+        from .quay_pins import (ALIGNED_SET, FLEXIBLE_SET, ISLAND_SET, OUTLINED_SET,
+                                CANAL_SET, PHASE3_SET, TRIM_SET, WATERFRONT_SET)
+        if not live_quay:
+            raise ValueError("The Venetian set requires immediate construction.")
+        legacy_blocks = legacy_blocks or legacy_spans or legacy_preview or legacy_outline
+        outputs = ISLAND_SET if islands else OUTLINED_SET if legacy_blocks else FLEXIBLE_SET
+        if trim:
+            outputs = CANAL_SET if canals else TRIM_SET
+        if districts:
+            from .quay_pins import CITY_SET, DISTRICT_SET
+            outputs = CITY_SET if city else DISTRICT_SET
+            if arches:
+                from .quay_pins import ARCH_SET, DETAILED_ARCH_SET, ELEVATED_SET, FIRST_ARCH_SET
+                outputs = (FIRST_ARCH_SET if first_arches else DETAILED_ARCH_SET if legacy_detailed
+                           else ELEVATED_SET if legacy_elevated else ARCH_SET)
+                if frontages:
+                    from .quay_pins import FRONTAGE_SET
+                    outputs = FRONTAGE_SET
+        if legacy_outline:
+            outputs = ALIGNED_SET
+        if legacy_preview:
+            outputs = WATERFRONT_SET
+        if legacy_spans:
+            outputs = PHASE3_SET
+
+    # Keep the existing fingerprints for pre-fix copies. New builds use
+    # the ownership repair for both diets and all current water profiles.
+    if legacy_producers and not venetian_water:
+        from .waterfront import LEGACY_GAME_OUTPUTS
+        outputs = {**outputs, "AnnoGame.dll": LEGACY_GAME_OUTPUTS[food_overhaul]}
+    elif venetian_water and not districts and not legacy_producers and (trim or not blocks):
+        from .quay_pins import PRODUCER_WATER
+        outputs = {**outputs, "AnnoGame.dll": PRODUCER_WATER[food_overhaul, blocks]}
 
     def pinned(name):
         size, digest = outputs[name]
@@ -87,7 +149,10 @@ def file_policy(food_overhaul: bool, *, source: Path | None = None, venetian_wat
         if path != template:
             for suffix in (".inc", ".tex"):
                 policy[path.with_suffix(suffix).as_posix()] = pinned(template.with_suffix(suffix).as_posix())
-    selector = _selector(water_categories() if venetian_water else categories())
+    selector = _selector(water_categories(live=live_quay, blocks=blocks, legacy_spans=legacy_spans,
+                                           legacy_blocks=legacy_blocks, islands=islands, trim=trim, canals=canals,
+                                           districts=districts, city=city, frontages=frontages)
+                         if venetian_water else categories())
     for path, original, effective in locale_texts(source, locales, food_overhaul):
         after = _insert_labels(effective, path, selector)
         policy[path.as_posix()] = dict(before_size=len(original), before_sha256=sha256(original).hexdigest(),

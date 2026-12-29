@@ -1,4 +1,4 @@
-"""Join paid Venetian surveys and keep shipping lanes clear between banks."""
+"""Join Venetian foundation plans and keep shipping lanes clear between banks."""
 
 from dataclasses import dataclass
 from itertools import product
@@ -23,8 +23,11 @@ def _banks(anchors, grid, width, height, owned):
     remaining = set(anchors)
     if len(remaining) != len(anchors):
         raise ValueError("Duplicate foundation survey")
-    if any(not (4 <= x <= width-9 and 4 <= y <= height-9) for x, y in remaining):
-        raise ValueError("Keep the full district and slopes inside the island")
+    for x, y in sorted(remaining):
+        if not (4 <= x <= width-9 and 4 <= y <= height-9):
+            raise ValueError(f"Survey at {(x, y)} is too close to the island's terrain boundary. "
+                             "Move the outer row of surveys toward the shore. "
+                             "Leave four tiles for the underwater slope.")
     directions = {}
     banks = []
     while remaining:
@@ -46,7 +49,10 @@ def _banks(anchors, grid, width, height, owned):
             p in owned and _corners(grid, width, *p) == (_LAND,)*4
             for p in _approach(x, y, s, w, h))]
         if len(options) != 1:
-            raise ValueError(f"Bank at {(x, y)} needs exactly one level, owned land edge")
+            raise ValueError(f"The {w}×{h} bank at {(x, y)} needs exactly one full side against "
+                             "level, owned land. Keep all plan tiles on the water side. "
+                             "For an extension, check that the original wall is intact. "
+                             "Roads can replace wall pieces with ordinary piers.")
         banks.append(_Bank(x, y, w, h, options[0]))
         directions.update({p: options[0] for p in group})
     return banks, tuple((x, y, directions[x, y]) for x, y in sorted(anchors))

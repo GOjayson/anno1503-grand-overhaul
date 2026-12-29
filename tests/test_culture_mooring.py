@@ -42,6 +42,27 @@ def north_rim():
 
 
 class MooringTests(unittest.TestCase):
+    def test_existing_foot_quay_on_submerged_slope_retains_its_water_depth_range(self):
+        from anno1503_overhaul.culture_buildings.reclamation import _records
+
+        # A far corner of an existing paid pier rises from 8 to 16.
+        original = bytes((8, 8, 16, 16))
+        after = bytes((16, 8, 16, 16))
+        tile = {(0, 0)}
+        sector = pack("<HHBBHBBbb", 0, 0, 2, 2, 1477, 0, 48, 0, 0)
+
+        def apply(*, heights=after, block=frozenset(), rim=None, channel=frozenset(), data=sector):
+            return _records(b"PROD2", data, 2, 2, SIZES, tile, block, heights, rim or {},
+                            original=original, channel=channel)
+
+        self.assertEqual(apply(), sector)
+        for change in (dict(heights=bytes((32, 8, 16, 16))), dict(heights=bytes([16])*4),
+                       dict(heights=bytes((48, 48, 48, 48))), dict(channel=tile),
+                       dict(block=tile), dict(rim={(0, 0): 3974}),
+                       dict(data=sector[:9] + bytes((40, 0, 0)))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                apply(**change)
+
     def setUp(self):
         profiles = {food: sha256(data).hexdigest() for food, data in lab.WARES.items()}
         override = patch.dict(foundation.GOODS, profiles)
