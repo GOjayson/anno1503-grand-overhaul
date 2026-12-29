@@ -1,8 +1,9 @@
 # Anno 1503 History Edition bugfix research
 
-The optional **Bug Fixes** module corrects the King of Ore quest and reduces
-the volume of 118 sound effects in each of the six languages shipped by
-Ubisoft Connect.
+The optional **Bug Fixes** module corrects the King of Ore quest, prevents
+large seagull gatherings and reduces the volume of 122 sound effects in each
+of the six languages shipped by Ubisoft Connect.
+
 The original international 1.04.02 release had more than 70 known or suspected
 issues according to a contemporary FAQ. That figure describes the original
 release. Surviving History Edition reports need to be checked against the
@@ -97,16 +98,35 @@ checkmark. The full text rendered across two lines.
 The completed objective has the same wording in the installed HTML. Live
 validation covered the active quest at scenario start.
 
+### Seagulls hovering in stacks
+
+The History Edition engine has two ways to gather gulls at the same spot.
+The scripted ship and building events each spawn 30–49 gulls around one
+target. Separately, a flying gull can pick a roof or ship as a resting
+point even when another bird has already chosen it.
+
+Bug Fixes 1.3 skips creation of the flock controller (figure `0x680`) and
+sends gulls (figure `0x201`) through the normal flight path instead of
+choosing a perch. Small coastal groups still spawn. Other bird species
+retain their roof behavior. The launcher checks the managed copy's module
+and original instructions at its verified main menu. The edits last for
+that process only. Saved flocks keep their existing cleanup behavior.
+
+These findings come from inspecting the AMD64 game code. The new flight
+behavior and sound levels have not been tested in play.
+
 ### Quieter sound effects
 
-The installer attenuates 114 clips by 10 dB and four by 20 dB in each
-installed language. The four are `Axt Hit Holz.wav` and the three
-`Pferd wiehert` clips. All six language packs contain the 118 target files
+The installer attenuates 114 clips by 10 dB and eight by 20 dB in each
+installed language. The larger reduction applies to `Axt Hit Holz.wav`, the
+three `Pferd wiehert` clips and four seagull calls (`Moewe1.wav` through
+`Moewe4.wav`). All six language packs contain the 122 target files
 according to the Ubisoft Connect manifest. The installer checks the original
 WAV fingerprints and derives each quieter clip from the player's own assets.
 Market voices and the localized musket recordings retain their original
 language, layout and duration. [Taludas's v1.0 release](https://github.com/Taludas/Anno-1503-HE-Sound-Fix/releases/tag/v1.0)
 
+The initial 118-clip check predates the addition of the four seagull calls.
 All 118 Dutch originals matched the manifest. An offline comparison of the
 generated WAVs verified that each reduction was within 0.001 dB of its target
 and that all WAV parameters and lengths matched. A Dutch managed copy passed

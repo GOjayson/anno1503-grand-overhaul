@@ -308,7 +308,7 @@ def launch(root: Path, record: dict, *, progress=None):
         copy_inputs=food_launch.menu_observer_inputs(root, exe, pins)))
     try:
         child = start_game(food_launch.find_registered_uri(source), source, root, original,
-                           copy_probe=copied, progress=progress)
+                           copy_probe=copied, progress=progress, bug_fixes_version=record.get('bug_fixes_version'))
         if activate is not None:
             if installer._read_install(root) != record:
                 raise RuntimeError('The Navy profile changed during launch. Close and restart Anno.')

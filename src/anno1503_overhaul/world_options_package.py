@@ -94,7 +94,7 @@ def _manifest(source, copy, food, files, engine, *, bug_fixes_enabled=False, ing
                 source_root=source, copy_root=copy, food_enabled=food,
                 runtime_sha256=runtime, engine_plan_sha256=engine, generator_id=generator_id(),
                 feature_versions={'world_settings': VERSION, **({'food_overhaul': '0.5.0'} if food else {}),
-                                  **({'bug_fixes': '1.2'} if bug_fixes_enabled else {})},
+                                  **({'bug_fixes': '1.3'} if bug_fixes_enabled else {})},
                 frozen_world_spec_sha256=common.FROZEN_WORLD_SPEC_SHA256,
                 files={name: common._sha(value) for name, value in sorted(files.items())},
                 actual_game_test_performed=False, **stock._bug_fix_manifest(bug_fixes_enabled),

@@ -243,7 +243,8 @@ def resolve_copy(spec, root, package=None):
                     with self.subTest(kwargs=kwargs):
                         start.reset_mock()
                         installer.launch_installed_game(self.copy, **kwargs)
-                        start.assert_called_once_with(self.copy, metadata, worker, progress=None)
+                        start.assert_called_once_with(self.copy, metadata, worker, progress=None,
+                                                      bug_fixes_version=record.get('bug_fixes_version'))
             standalone.assert_not_called()
             start.reset_mock()
             (self.copy / runtime).write_bytes(b'changed')

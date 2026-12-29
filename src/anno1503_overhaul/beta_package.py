@@ -137,7 +137,7 @@ def _manifest(source,copy,files, *, bug_fixes_enabled=False, culture_buildings=F
                 source_root=str(source),copy_root=str(copy),host_root=str(copy),input_source_root=str(source),
                 runtime_sha256=runtime,engine_plan_sha256=native.WORLD_ONLY_ENGINE_PLAN_SHA256,
                 generator_id=generator_id(),feature_versions={'world_settings':VERSION,
-                    **({'bug_fixes': '1.2'} if bug_fixes_enabled else {})},public_beta_source=True,
+                    **({'bug_fixes': '1.3'} if bug_fixes_enabled else {})},public_beta_source=True,
                 source_native_profile=source_proof['source_native_profile'],
                 source_native_sha256=source_proof['source_native_sha256'],
                 files={n:common._sha(v) for n,v in sorted(files.items())},actual_game_test_performed=False,

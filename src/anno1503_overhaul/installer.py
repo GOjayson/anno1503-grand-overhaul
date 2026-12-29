@@ -77,7 +77,7 @@ def _read_install(root: Path) -> dict | None:
     path = safe_child(root, INSTALL_RECORD)
     if not path.exists():
         return None
-    # Six installed language packs can contribute 714 exact Bug Fixes asset
+    # Six installed language packs can contribute 738 exact Bug Fixes asset
     # fingerprints. Keep that bounded record readable without dropping pins.
     if path.stat().st_size > _MAX_INSTALL_RECORD:
         raise InstallerError('The installation record is invalid.')
@@ -157,7 +157,8 @@ def _verify_food06_bug_fixes(root: Path, record: dict, journal: dict | None = No
         if any(entry['name'].casefold() in bug_fix_paths for entry in journal.get('edits', ())):
             raise InstallerError('The Food installation owns Bug Fixes assets while that feature is unchecked.')
         return
-    if record.get('bug_fixes_version') != '1.2':
+    version = record.get('bug_fixes_version')
+    if version not in ('1.2', '1.3'):
         raise InstallerError('The Food installation lacks its reviewed Bug Fixes version binding.')
     if not isinstance(record.get('source_root'), str):
         raise InstallerError('The Food Bug Fixes source binding is incomplete.')
@@ -165,17 +166,23 @@ def _verify_food06_bug_fixes(root: Path, record: dict, journal: dict | None = No
     marker = read_copy_marker(root)
     if Path(marker['source_root']).resolve() != source:
         raise InstallerError('The Food Bug Fixes and managed copy have different source bindings.')
-    from .ambient_sound import ambient_sound_assets
+    from .ambient_sound import GULL_CALLS, ambient_sound_assets
     from .bug_fixes import king_of_ore_assets
     from .packages import ambient_sound_fingerprints, king_of_ore_fingerprints
     quests = king_of_ore_assets(source)
-    sounds = ambient_sound_assets(source, (quest.locale for quest in quests))
+    sounds = ambient_sound_assets(source, (quest.locale for quest in quests), include_gulls=version == '1.3')
     if (record.get('bug_fix_quests') != king_of_ore_fingerprints(quests)
             or record.get('bug_fix_sounds') != ambient_sound_fingerprints(sounds)):
         raise InstallerError('The Food Bug Fixes assets differ from their reviewed source recipe.')
     if journal is None:
         journal = _verify_journal(root)
     entries = {entry['name']: entry for entry in journal['edits']}
+    if version == '1.2':
+        from .bug_fixes import KING_OF_ORE_LOCALES
+        gull_paths = {f'Languages/{locale}/Samples/{name}'.casefold()
+                      for locale in KING_OF_ORE_LOCALES for name in GULL_CALLS}
+        if any(name.casefold() in gull_paths for name in entries):
+            raise InstallerError('Bug Fixes 1.2 cannot own seagull sound effects.')
     for asset, name in [*((quest, quest.quest_path) for quest in quests),
                         *((sound, sound.path) for sound in sounds)]:
         entry = entries.get(name)
@@ -319,14 +326,17 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
         from .ambient_sound import ambient_sound_assets
 
         locales = tuple(quest['locale'] for quest in quests)
+        bug_fixes_version = metadata['feature_versions']['bug_fixes'] if bug_fixes_only else '1.3'
         if bug_fixes_only:
             if metadata['quests'] != quests:
                 raise InstallerError('The prepared package has different King of Ore language files. Prepare it again.')
             sounds = metadata['sounds']
         else:
             sounds = ambient_sound_fingerprints(ambient_sound_assets(source, locales))
-        if sounds and target.exists() and ambient_sound_fingerprints(ambient_sound_assets(target, locales)) != sounds:
-            raise InstallerError('The copy and source have different sound effects.')
+        if sounds and target.exists():
+            target_sounds = ambient_sound_assets(target, locales, include_gulls=bug_fixes_version == '1.3')
+            if ambient_sound_fingerprints(target_sounds) != sounds:
+                raise InstallerError('The copy and source have different sound effects.')
     is_combined06 = metadata['kind'] in FOOD_WORLD06_PACKAGE_KINDS
     is_food06 = metadata['kind'] == FOOD06_PACKAGE_KIND or is_combined06
     if metadata['kind'] == FOOD06_PACKAGE_KIND and (single_world or not features['food_overhaul']):
@@ -372,7 +382,7 @@ def check_install(source_game: Path, copy_game: Path, profile: dict,
         result.update(help_pages=len(help_files), help_files=help_files)
     if quests:
         result.update(bug_fix_quests=quests, bug_fix_sounds=sounds,
-                      bug_fixes_version=(metadata['feature_versions']['bug_fixes'] if bug_fixes_only else '1.2'),
+                      bug_fixes_version=bug_fixes_version,
                       localized_bug_fixes=localized_bug_fixes)
     if is_food06:
         result.update(alcohol_version=alcohol_version, new_world_required=metadata['new_world_required'],
@@ -435,7 +445,9 @@ def install(source_game: Path, copy_game: Path, profile: dict, *,
                 raise InstallerError('The copy and checked source have different King of Ore language files.')
             sounds = ()
             if plan['bug_fix_sounds']:
-                sounds = ambient_sound_assets(root, (quest.locale for quest in quests))
+                sounds = ambient_sound_assets(
+                    root, (quest.locale for quest in quests), include_gulls=plan['bug_fixes_version'] == '1.3',
+                )
                 if ambient_sound_fingerprints(sounds) != plan['bug_fix_sounds']:
                     raise InstallerError('The copy and checked source have different sound effects.')
             edit = adapter._transactions().Edit
@@ -759,7 +771,9 @@ def launch_installed_game(copy_game: Path, *, progress=None, multiplayer=False, 
         worker = _menu_worker(record)
         if _unified_shortcut and checked_path(Path(sys.executable)) != worker:
             raise InstallerError('This shortcut belongs to a different launcher version. Use Start Anno in Setup.')
-        return launch_multiplayer(root, record.get('multiplayer'), worker, progress=progress)
+        fixes = record.get('bug_fixes_version') if record['profile']['features'].get('bug_fixes') else None
+        return launch_multiplayer(root, record.get('multiplayer'), worker, progress=progress,
+                                  bug_fixes_version=fixes)
     if route == 'culture':
         return _launch_culture(root, record, journal, progress)
     if route == 'bug_fixes':
@@ -783,6 +797,7 @@ def _launch_culture(root, record, journal, progress):
     _, source_modules = food_launch.verified_ubisoft_native(source, food)
     entries = {entry['name']: entry for entry in journal['edits']}
     food_on = record['profile']['features']['food_overhaul']
+    fixes = record.get('bug_fixes_version') if record['profile']['features'].get('bug_fixes') else None
     for name, expected in file_policy(food_on, source=source).items():
         if name not in entries or any(entries[name].get(key) != value for key, value in expected.items()):
             raise InstallerError('The installed Culture Buildings recipe differs: ' + name)
@@ -799,7 +814,7 @@ def _launch_culture(root, record, journal, progress):
     ))
     try:
         return client_context.start_game(food_launch.find_registered_uri(source), source, root, source_probe,
-                                         copy_probe=copy_probe, progress=progress)
+                                         copy_probe=copy_probe, progress=progress, bug_fixes_version=fixes)
     finally:
         source_probe.close()
         copy_probe.close()

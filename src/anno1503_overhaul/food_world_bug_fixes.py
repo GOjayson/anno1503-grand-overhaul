@@ -13,7 +13,7 @@ from .ambient_sound import ambient_sound_assets
 from .bug_fixes import king_of_ore_assets
 
 
-VERSION = '1.2'
+VERSION = '1.3'
 
 
 def _sha(value):

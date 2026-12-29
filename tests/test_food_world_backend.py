@@ -133,7 +133,7 @@ class FoodWorldBackendTests(unittest.TestCase):
         names = list(self.bug_before)
         fingerprints = lambda name: dict(path=name, before_sha256=self.tx.sha(self.bug_before[name]),
                                          after_sha256=self.tx.sha(self.bug_after[name]))
-        self.bug_recipe = dict(version='1.2', quests=[dict(fingerprints(names[0]), locale='Nl',
+        self.bug_recipe = dict(version='1.3', quests=[dict(fingerprints(names[0]), locale='Nl',
             scene_path=self.scene_name, scene_sha256=self.tx.sha(b'unchanged scenario'))],
             sounds=[fingerprints(names[1])], files=[dict(fingerprints(name),
                 before_size=len(self.bug_before[name]), after_size=len(self.bug_after[name]), offset=None)
@@ -165,7 +165,7 @@ class FoodWorldBackendTests(unittest.TestCase):
         journal = self.tx.install(self.copy, edits, state)
         self.installation = dict(schema=1, status='installed', copy_root=str(self.copy),
             source_root=str(self.source), profile=dict(features=dict(food_overhaul=True,
-                world_settings=True, bug_fixes=True)), bug_fixes_version='1.2',
+                world_settings=True, bug_fixes=True)), bug_fixes_version='1.3',
             bug_fix_quests=deepcopy(self.bug_recipe['quests']),
             bug_fix_sounds=deepcopy(self.bug_recipe['sounds']))
         self.write_installation()
@@ -202,7 +202,7 @@ class FoodWorldBackendTests(unittest.TestCase):
         self.tx.install(self.copy, edits, state)
         self.installation = dict(schema=1, status='installed', copy_root=str(self.copy),
             source_root=str(self.source), profile=dict(features=dict(food_overhaul=True, culture_buildings=True,
-                world_settings=True, bug_fixes=True, lan_multiplayer=False)), bug_fixes_version='1.2',
+                world_settings=True, bug_fixes=True, lan_multiplayer=False)), bug_fixes_version='1.3',
             bug_fix_quests=self.bug_recipe['quests'], bug_fix_sounds=self.bug_recipe['sounds'],
             food_version=food_world_package.VERSION, alcohol_version=alcohol.VERSION, city_statistics_guard=True)
         self.write_installation()
@@ -428,7 +428,7 @@ class FoodWorldBackendTests(unittest.TestCase):
                 (folder / name).write_bytes(value)
         fingerprints = lambda name: dict(path=name, before_sha256=self.tx.sha(self.bug_before[name]),
                                          after_sha256=self.tx.sha(self.bug_after[name]))
-        self.bug_recipe = dict(version='1.2', quests=[dict(fingerprints(quest_name), locale='Nl',
+        self.bug_recipe = dict(version='1.3', quests=[dict(fingerprints(quest_name), locale='Nl',
             scene_path=self.scene_name, scene_sha256=self.tx.sha(b'unchanged scenario'))],
             sounds=[fingerprints(sound_name)], files=[dict(fingerprints(name), before_size=len(value),
                 after_size=len(self.bug_after[name]), offset=None) for name, value in self.bug_before.items()])

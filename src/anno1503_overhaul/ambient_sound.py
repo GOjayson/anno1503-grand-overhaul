@@ -19,8 +19,11 @@ class AmbientSoundEdit:
     after: bytes
 
 
-# Taludas's v1.0 reference reduces most clips by 10 dB and these by 20 dB.
+# Calls from several gulls can overlap. Use the same 20 dB reduction as
+# the axe impact and horse calls in Taludas's v1.0 sound fix.
+GULL_CALLS = frozenset({'Moewe1.wav', 'Moewe2.wav', 'Moewe3.wav', 'Moewe4.wav'})
 _QUIETER_EFFECTS = frozenset({
+    *GULL_CALLS,
     'Axt Hit Holz.wav', 'Pferd wiehert1.wav', 'Pferd wiehert2.wav', 'Pferd wiehert3.wav',
 })
 
@@ -60,11 +63,14 @@ def attenuate_wav(wav: bytes, decibels: int, *, name: str) -> bytes:
     return wav[:first] + struct.pack(f'<{len(scaled)}h', *scaled) + wav[last:]
 
 
-def ambient_sound_assets(root: Path, locales: Iterable[str]) -> tuple[AmbientSoundEdit, ...]:
-    """Build reversible edits from the selected language packs' own files."""
+def ambient_sound_assets(root: Path, locales: Iterable[str], *,
+                         include_gulls: bool = True) -> tuple[AmbientSoundEdit, ...]:
+    """Rebuild the original 118-effect selection when verifying older installations."""
     edits = []
     for locale in locales:
         for filename, (size, sha1) in sorted(localized_sample_baselines(locale).items()):
+            if not include_gulls and filename in GULL_CALLS:
+                continue
             name = f'Languages/{locale}/Samples/{filename}'
             path = safe_child(root, name)
             if not path.is_file():

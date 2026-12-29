@@ -2,6 +2,11 @@
 
 <a name="unreleased"></a>
 
+## Unreleased Bug Fixes 1.3
+
+- Prevent large seagull flocks from gathering on a single ship or building. Ordinary coastal gulls keep flying.
+- Reduce all four seagull calls by 20 dB in all six languages.
+
 ## Unreleased World Settings
 
 ### Update 4

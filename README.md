@@ -32,7 +32,7 @@ The **v0.12.0-beta.1** ZIP predates the Navy and Help checkboxes.
 | [Culture Buildings](docs/CULTURE_BUILDINGS.md) | Open **Ornaments → Cultural Buildings** in a classic or Add-On world. |
 | [Local-host multiplayer](docs/MULTIPLAYER.md) | Open **Multiplayer → Custom**. Choose **LAN Server** on one computer and **LAN Client** on the other. |
 | [Food overhaul](docs/FOOD_OVERHAUL.md) | Setup installs the latest supported Food version (currently 0.6). Start a new world. A house's Food bar shows how much of its diet has been delivered. |
-| [Bug Fixes](docs/BUGFIX_RESEARCH.md) | Enable the quest and sound corrections. With Food 0.6 this also corrects repeating population announcements. |
+| [Bug Fixes](docs/BUGFIX_RESEARCH.md) | Correct the King of Ore quest, quiet loud effects and keep seagulls from piling up on ships and buildings. With Food 0.6 this also corrects repeating population announcements. |
 | [Navy Overhaul](docs/NAVY_OVERHAUL.md#navy-in-setup) (v0.13) | Stop a ship at your shipyard and open **Captain → Shipyard**. Save in a new slot. |
 | [In-game help](docs/INSTALLER.md#in-game-help) (v0.13) | Press **F1** and open **Grand Overhaul** to browse the features installed on this copy. |
 

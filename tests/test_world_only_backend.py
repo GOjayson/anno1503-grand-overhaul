@@ -60,7 +60,7 @@ class WorldOnlyBackendTests(unittest.TestCase):
         if hasattr(self.fx, 'bug_recipe'):
             self.record = dict(schema=1, status='installed', copy_root=str(self.copy),
                 source_root=str(self.fx.source), profile=dict(features=dict(food_overhaul=False,
-                    world_settings=True, bug_fixes=True)), bug_fixes_version='1.2',
+                    world_settings=True, bug_fixes=True)), bug_fixes_version='1.3',
                 bug_fix_quests=deepcopy(self.fx.bug_recipe['quests']),
                 bug_fix_sounds=deepcopy(self.fx.bug_recipe['sounds']))
             self.write_record()

@@ -134,6 +134,7 @@ def verify_food06_installation(copy_game) -> dict:
         raise FoodLaunchError("The selected Food copy does not have its reviewed 0.6 tier diets.")
 
     return dict(source_root=source, copy_root=root, package_root=package,
+                bug_fixes_version=record.get('bug_fixes_version'),
                 source_profile=source_profile,
                 source_inputs=menu_observer_inputs(source, food["exe_sha256"], current),
                 copy_inputs=menu_observer_inputs(root, food["exe_sha256"], expected_copy), metadata=metadata)
@@ -282,7 +283,7 @@ def _require_source_host():
 
 
 def launch_food06(copy_game, *, progress=None, event=None, timeout=300):
-    """Launch only this checked Food copy; no runtime activation is performed."""
+    """Launch the verified Food copy with its selected Bug Fixes revision."""
     _require_source_host()
     require_game_closed()
     verified = verify_food06_installation(copy_game)
@@ -293,7 +294,8 @@ def launch_food06(copy_game, *, progress=None, event=None, timeout=300):
         if progress:
             progress("Food 0.6: start a NEW endless world; Food 0.5 saves are not migrated.")
         return start_game(uri, verified["source_root"], verified["copy_root"], source_probe,
-                          copy_probe=copy_probe, event=event, progress=progress, timeout=timeout)
+                          copy_probe=copy_probe, event=event, progress=progress, timeout=timeout,
+                          bug_fixes_version=verified.get('bug_fixes_version'))
     finally:
         source_probe.close()
         copy_probe.close()

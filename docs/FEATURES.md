@@ -16,7 +16,7 @@ six features together. Older profiles leave both new options unchecked.
 | --- | --- | --- | --- |
 | World Settings | Default | Generate custom worlds with independent climate and island size limits | Single-player and multiplayer use the same installation. Select Local-host multiplayer for LAN games. |
 | Food overhaul | Optional | Five foods plus Vodka, Beer and Rum. The candidate adds [Tavern prices and capacity](FOOD_OVERHAUL.md#tavern-drinks) by drink. | Start a new endless world when switching to Food or moving from one drink to three. |
-| Bug Fixes | Optional | Quest and sound corrections plus a city statistics correction with Food 0.6 | Setup checks quest and sound files in each installed pack. |
+| Bug Fixes | Optional | King of Ore quest text, quieter sounds, fewer seagulls on ships and buildings, plus a city statistics correction with Food 0.6 | Setup checks each installed language pack. Use the mod launcher for the seagull movement fix. |
 | Culture Buildings | Optional | Ten styles, 196 decorations and 106 functional options. The candidate adds [two appearances per housing tier](CULTURE_BUILDINGS.md#house-variations). | Use a fresh copy for the new house sizes and keep older towns with their original installation. |
 | Local-host multiplayer | Experimental | LAN and direct IPv4 play. The candidate adds two-player co-op reloads. | Match builds and gameplay features on all PCs. Generated maps require World Settings. |
 | [Navy Overhaul](NAVY_OVERHAUL.md#navy-in-setup) | Optional in v0.13 | Recruit captains, choose from 43 skills and transfer officers at a shipyard | Select Navy alone or with other gameplay features. Use a new manual save slot. |

@@ -39,6 +39,7 @@ class BetaBundle(unittest.TestCase):
                      'src/anno1503_overhaul/compiler_diagnostics.py',
                      'docs/CHANGELOG.md', 'docs/CULTURE_BUILDINGS.md', 'docs/MULTIPLAYER.md',
                      'src/anno1503_overhaul/ambient_sound_baselines.py',
+                     'src/anno1503_overhaul/seagulls.py',
                      'src/anno1503_overhaul/food_progression.py',
                      'src/anno1503_overhaul/food_world_package.py',
                      'src/anno1503_overhaul/food_world_public.py',

@@ -351,7 +351,7 @@ def _menu_identity(observation: dict, pid: int, not_before: int):
 
 def start_game(uri: str, source_game: Path, copy_game: Path, source_probe, *, copy_probe,
                event=None, progress=None, timeout: float = 300, copy_timeout: float | None = None,
-               menu_worker: Path | None = None):
+               menu_worker: Path | None = None, bug_fixes_version: str | None = None):
     """Normal Ubisoft authentication, then one identical-copy context relay.
 
     ``source_probe`` must be the existing read-only NativeReadiness observer
@@ -468,9 +468,20 @@ def start_game(uri: str, source_game: Path, copy_game: Path, source_probe, *, co
                 if single_since is None:
                     single_since = time.monotonic()
                 elif time.monotonic()-single_since >= 1.5:
+                    # The normal bootstrap has exited. All optional edits
+                    # below are confined to this exact, still-idle copy.
+                    completed = True
+                    if bug_fixes_version == '1.3':
+                        from .seagulls import apply_at_menu
+
+                        def confirm_menu():
+                            if (source_probe.processes() != [child.pid]
+                                    or _menu_identity(copy_probe.inspect(child.pid), child.pid, not_before) != copied_identity):
+                                raise ContextError('The copied game left its verified menu during Bug Fixes.')
+
+                        apply_at_menu(child, target, copy_probe, copied_identity, confirm_menu)
                     notify('feature_copy_start_requested', dict(pid=child.pid, unchanged_normal_client_context=True,
                                                                normal_source_closed=True))
-                    completed = True
                     return child
                 time.sleep(0.2)
                 continue

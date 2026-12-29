@@ -80,7 +80,7 @@ class BetaInstaller(unittest.TestCase):
         self.assertFalse(plan['profile']['features']['food_overhaul'])
         self.assertTrue(plan['profile']['features']['world_settings'])
         self.assertTrue(plan['profile']['features']['bug_fixes'])
-        self.assertEqual(plan['bug_fixes_version'], '1.2')
+        self.assertEqual(plan['bug_fixes_version'], '1.3')
         self.assertFalse(self.target.exists())
 
     def test_world_and_bug_fixes_forwards_the_flag_to_advanced_stock_options(self):

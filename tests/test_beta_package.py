@@ -64,7 +64,7 @@ class BetaPackageTests(unittest.TestCase):
     def bug_fix_recipe_fixture(self):
         # The supported-original transforms are exercised by their own tests;
         # this package fixture substitutes only their resulting exact policy.
-        recipe = dict(version='1.2', quests=[dict(locale='Nl', path='Languages/Nl/quest.htm',
+        recipe = dict(version='1.3', quests=[dict(locale='Nl', path='Languages/Nl/quest.htm',
             before_sha256='a'*64, after_sha256='b'*64, scene_path='Languages/Nl/scene.sze',
             scene_sha256='c'*64)], sounds=[dict(path='Languages/Nl/Samples/fixture.wav',
             before_sha256='d'*64, after_sha256='e'*64)], files=[])
@@ -101,7 +101,7 @@ class BetaPackageTests(unittest.TestCase):
         self.assertTrue(checked['bug_fixes_enabled'])
         self.assertFalse(checked['food_enabled'])
         self.assertNotIn('food_overhaul', checked['feature_versions'])
-        self.assertEqual(checked['feature_versions']['bug_fixes'], '1.2')
+        self.assertEqual(checked['feature_versions']['bug_fixes'], '1.3')
         spec = json.loads((self.output / 'world/world_patch.json').read_bytes())
         self.assertEqual(spec['bug_fixes'], recipe)
         self.assertEqual(spec['native_sha256'], {name: common._sha(value) for name, value in self.natives.items()})
