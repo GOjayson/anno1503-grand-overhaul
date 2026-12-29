@@ -108,6 +108,22 @@ def trade_code(rva):
                 # cultural building so normal terrain validation refuses it.
                 emit("31 c0 c3")
                 code.label(skip)
+        # A cultural tool is also selectable directly. Never replace a
+        # conventional market or post with a different footprint or style.
+        # Leave ordinary overlays and other callers with their native result.
+        for ordinary in range(template, template + 5, 2):
+            emit("41 81 f9")
+            code.data.extend(pack("<I", ordinary))
+            code.branch("84", f"{label}-ordinary")
+        emit("c3")
+        code.label(f"{label}-ordinary")
+        for source, upper in TRADE_UPGRADES.items():
+            if FUNCTIONAL[source] != template:
+                continue
+            for candidate in (WORK_IDS[source], *upper):
+                emit("41 81 f8")
+                code.data.extend(pack("<I", candidate))
+                emit("75 03 31 c0 c3")
         emit("c3")
     code.label("return")
     emit("c3")

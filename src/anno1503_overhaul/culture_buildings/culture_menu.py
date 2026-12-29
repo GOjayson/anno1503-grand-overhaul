@@ -9,7 +9,9 @@ from ..world_native import _align, checksum
 from ..world_runtime_build import PE
 from . import menu
 from .full_cultures import LABEL_LANGUAGES
+from .home_choice import FIXED_IDS
 from .residence import residence_ids
+from .roles import PANEL_TITLE_BYTES
 
 
 # Each detour replaces complete stock instructions in both reviewed View.dll builds.
@@ -36,10 +38,11 @@ class CultureBuilding:
 
     @property
     def named_ids(self) -> tuple[int, ...]:
-        """Include hidden tiers and their appearances without adding menu buttons."""
+        """Return every selection-panel ID sharing this building's title."""
         tiers = (self.ident, *self.alternate_ids)
         if self.icon in ("residence", "aristocrat"):
-            return tuple(ident for base in tiers for ident in residence_ids(base))
+            names = tuple(ident for base in tiers for ident in residence_ids(base))
+            return names + ((FIXED_IDS[self.ident],) if self.ident in FIXED_IDS else ())
         return tiers
 
 
@@ -49,6 +52,7 @@ class CultureCategory:
     labels: dict[str, str]
     buildings: tuple[CultureBuilding, ...]
     functional: tuple[CultureBuilding, ...] = ()
+    city: bool = False
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,7 @@ class _Cell:
     labels: dict[str, str]
     icon: tuple[str, int]
     marker: str = ""
+    badge: str = ""
 
 
 @dataclass(frozen=True)
@@ -102,6 +107,9 @@ SELECTOR_ID = 520
 ORNAMENTS_ID = 544
 CULTURE_IDS = (521, 522, 540, 541, 542, 543, 503, 505, 507, 509)
 DECORATIVE_ID, FUNCTIONAL_ID = CULTURE_IDS[:2]
+# Reuse the same always-available, page-local routing definitions.
+HOUSING_ID, TRADE_ID = CULTURE_IDS[:2]
+WATER_ID = CULTURE_IDS[2]
 PREVIOUS_ID, NEXT_ID = 545, 501
 GRID_SLOTS = max(grid.cells for grid in menu.ORNAMENT_GRIDS)
 MAX_BUILDINGS_PER_GRID = GRID_SLOTS - 3  # Previous, Next and Back
@@ -110,6 +118,8 @@ MARKER_ADDITIONAL_SIZES = ((39, 40),)
 
 ICONS = {
     "residence": ("THUMBNAILDIVERSES", 0),
+    "compact": ("THUMBNAILDIVERSES", 0),
+    "canal_house": ("THUMBNAILDIVERSES", 0),
     "aristocrat": ("THUMBNAILDIVERSES", 1),
     "ornament": (menu.ADDON_ORNAMENTS, 14),
     "industry": ("THUMBNAILHANDWERK", 0),
@@ -124,6 +134,10 @@ SELECTOR_ICONS = (
     ("THUMBNAILMILITAR", 0), (menu.ADDON_ORNAMENTS, 19),
 )
 MARKER_FONT = {
+    "0": (7, 5, 5, 5, 7), "1": (2, 6, 2, 2, 7), "2": (7, 1, 7, 4, 7),
+    "3": (7, 1, 7, 1, 7), "4": (5, 5, 7, 1, 1), "5": (7, 4, 7, 1, 7),
+    "6": (7, 4, 7, 5, 7), "7": (7, 1, 2, 2, 2), "8": (7, 5, 7, 5, 7),
+    "9": (7, 5, 7, 1, 7), "/": (1, 1, 2, 4, 4),
     "A": (2, 5, 7, 5, 5), "B": (6, 5, 6, 5, 6), "C": (3, 4, 4, 4, 3),
     "D": (6, 5, 5, 5, 6), "E": (7, 4, 6, 4, 7), "F": (7, 4, 6, 4, 4),
     "G": (3, 4, 5, 5, 3), "H": (5, 5, 7, 5, 5), "I": (7, 2, 2, 2, 7),
@@ -137,16 +151,20 @@ MARKER_FONT = {
 }
 
 
-def _labelset(labels):
+def _labelset(labels, max_bytes=72):
     if set(labels) != set(LABEL_LANGUAGES):
         raise ValueError("Every culture name and entry needs labels in all six game languages")
     for value in labels.values():
-        if (not isinstance(value, str) or not value or len(value.encode("cp1252")) > 72
+        if (not isinstance(value, str) or not value or len(value.encode("cp1252")) > max_bytes
                 or any(c in value for c in "\r\n\0[]%")):
             raise ValueError(f"Invalid construction menu label {value!r}")
 
 
 def _selector(categories):
+    from .quay import CORNER_TOOLS, DISTRICT_IDS, DISTRICT_TOOLS, SET_IDS, IDS, WATER_MENU, SMALL
+    from .construction_labels import CHOOSE, TRADE, choice_cells, describe, job_badge, trade_cells
+    from .specialists import SPECIALIST_JOBS
+
     if not 1 <= len(categories) <= len(CULTURE_IDS):
         raise ValueError("The culture selector needs one to ten cultures")
     title = {"de": "Kulturgebäude", "en": "Cultural Buildings", "nl": "Culturele gebouwen",
@@ -175,12 +193,10 @@ def _selector(categories):
                    back_to_functional, previous, following, back_to_ornaments):
         _labelset(labels)
     main = _Cell(SELECTOR_ID, title, (menu.ADDON_ORNAMENTS, 3), "CULT")
-    back = _Cell(SELECTOR_ID, return_to_selector, (menu.ADDON_ORNAMENTS, 3), "<")
-    previous_cell = _Cell(PREVIOUS_ID, previous, (menu.ADDON_ORNAMENTS, 3), "<")
-    next_cell = _Cell(NEXT_ID, following, (menu.ADDON_ORNAMENTS, 3), ">")
+    back = _Cell(SELECTOR_ID, return_to_selector, (menu.ADDON_ORNAMENTS, 3), "BACK")
     decorative = _Cell(DECORATIVE_ID, decorative_title, (menu.ADDON_ORNAMENTS, 14), "DEC")
     functional = _Cell(FUNCTIONAL_ID, functional_title, ("THUMBNAILDIVERSES", 0), "FUN")
-    return_to_ornaments = _Cell(ORNAMENTS_ID, back_to_ornaments, (menu.ADDON_ORNAMENTS, 3), "<")
+    return_to_ornaments = _Cell(ORNAMENTS_ID, back_to_ornaments, (menu.ADDON_ORNAMENTS, 3), "BACK")
     modes = _Grid("MODES", (decorative, functional, return_to_ornaments))
     routes = {(0, SELECTOR_ID): 1, (1, DECORATIVE_ID): 2, (1, FUNCTIONAL_ID): 3,
               (1, ORNAMENTS_ID): 0, (2, SELECTOR_ID): 1, (3, SELECTOR_ID): 1}
@@ -199,20 +215,21 @@ def _selector(categories):
         used_keys.add(category.key)
         markers.add(category.key[:3])
 
-    indexes = []
+    indexes, subpages = [], []
     for index_page, index_key, suffix, field, back_labels in (
         (2, "DECORATIVE", "D", "buildings", back_to_decorative),
         (3, "FUNCTIONAL", "F", "functional", back_to_functional),
     ):
         culture_links = []
-        index_back = _Cell(SELECTOR_ID, back_labels, (menu.ADDON_ORNAMENTS, 3), "<")
         for ordinal, category in enumerate(categories):
             link = CULTURE_IDS[ordinal]
             routes[(index_page, link)] = 4 + len(building_grids)
             culture_links.append(_Cell(link, category.labels, SELECTOR_ICONS[ordinal], category.key[:3]))
-            items = []
+            items, traders, waterfront = [], [], []
+            water_set = (field == "functional" and category.key == "VENETIAN"
+                         and any(item.ident == SMALL for item in category.functional))
             for building in getattr(category, field):
-                _labelset(building.labels)
+                _labelset(building.labels, PANEL_TITLE_BYTES)
                 if building.tooltips is not None:
                     _labelset(building.tooltips)
                 for ident in building.named_ids:
@@ -221,23 +238,106 @@ def _selector(categories):
                     names[ident] = building.labels
                 if building.icon not in ICONS:
                     raise ValueError(f"Unknown culture building icon {building.icon}")
-                items.append(_Cell(building.ident, building.tooltips or building.labels, ICONS[building.icon]))
+                labels = describe(building)
+                _labelset(labels)
+                badge = "4X4" if water_set and building.ident == 1479 else job_badge(building)
+                cell = _Cell(building.ident, labels, ICONS[building.icon], badge=badge)
+                if field == "functional" and category.city:
+                    items.append(cell)
+                elif water_set and building.ident in (*SET_IDS, *IDS, *CORNER_TOOLS, *DISTRICT_TOOLS):
+                    waterfront.append(cell)
+                elif water_set and building.ident in DISTRICT_IDS:
+                    # The building is named once and available on a child
+                    # page of the water menu, alongside earlier definitions.
+                    continue
+                elif field == "functional" and building.ident in SPECIALIST_JOBS:
+                    traders.append(cell)
+                else:
+                    items.append(cell)
+            children = {}
+            if field == "functional" and category.city:
+                from .compact_houses import labels
+                from .venetian_city import pages
+                items, children = pages(category, items)
+                for ident, titles in labels().items():
+                    if ident not in names:
+                        raise ValueError(f"Missing compact house title {ident}")
+                    _labelset(titles, PANEL_TITLE_BYTES)
+                    names[ident] = titles
+            elif field == "functional":
+                if waterfront:
+                    _labelset(WATER_MENU)
+                    children[WATER_ID] = ("W", waterfront)
+                    items.append(_Cell(WATER_ID, WATER_MENU, ICONS["industry"], "QUAY"))
+                homes = choice_cells(category)
+                if homes:
+                    children[HOUSING_ID] = ("H", homes)
+                    items.append(_Cell(HOUSING_ID, CHOOSE, ICONS["residence"], "HOME"))
+                traders.extend(trade_cells(category))
+                if traders:
+                    children[TRADE_ID] = ("T", traders)
+                    items.append(_Cell(TRADE_ID, TRADE, ICONS["industry"], "SHOP"))
+            total = (len(items) + MAX_BUILDINGS_PER_GRID - 1) // MAX_BUILDINGS_PER_GRID
             for page, pos in enumerate(range(0, len(items), MAX_BUILDINGS_PER_GRID), 1):
                 page_number = 4 + len(building_grids)
                 cells = items[pos:pos + MAX_BUILDINGS_PER_GRID]
+                for cell in cells:
+                    if cell.ident in children:
+                        key, choices = children[cell.ident]
+                        subpages.append((page_number, cell.ident, category, key, choices))
+                counter = f"{page}/{total}" if total > 1 else ""
+
+                def navigation(ident, labels, marker):
+                    if counter:
+                        labels = {lang: f"{text} ({counter})" for lang, text in labels.items()}
+                    return _Cell(ident, labels, (menu.ADDON_ORNAMENTS, 3), marker,
+                                 counter if marker == "BACK" else "")
+
                 if pos:
-                    cells.append(previous_cell)
+                    cells.append(navigation(PREVIOUS_ID, previous, "PREV"))
                     routes[(page_number, PREVIOUS_ID)] = page_number - 1
                 if pos + MAX_BUILDINGS_PER_GRID < len(items):
-                    cells.append(next_cell)
+                    cells.append(navigation(NEXT_ID, following, "NEXT"))
                     routes[(page_number, NEXT_ID)] = page_number + 1
-                cells.append(index_back)
+                cells.append(navigation(SELECTOR_ID, back_labels, "BACK"))
                 routes[(page_number, SELECTOR_ID)] = index_page
                 building_grids.append(_Grid(f"{category.key}{suffix}{page}", tuple(cells)))
         culture_links.append(back)
         indexes.append(_Grid(index_key, tuple(culture_links)))
 
+    district_pages = []
+    for parent, ident, category, suffix, choices in subpages:
+        page = 4 + len(building_grids)
+        routes[parent, ident] = page
+        routes[page, SELECTOR_ID] = parent
+        for choice in choices:
+            _labelset(choice.labels)
+            if choice.ident not in names:
+                raise ValueError(f"Unknown submenu definition {choice.ident}")
+        links = []
+        if not category.city and suffix == "W" and any(c.ident in DISTRICT_TOOLS for c in choices):
+            from .district_catalog import pages
+            for nav, (key, labels, marker, entries) in zip((HOUSING_ID, TRADE_ID), pages(category), strict=True):
+                _labelset(labels)
+                links.append(_Cell(nav, labels, ICONS["industry"], marker))
+                district_pages.append((page, nav, category.key + key, entries))
+        return_link = _Cell(SELECTOR_ID, category.labels, (menu.ADDON_ORNAMENTS, 3), "BACK")
+        building_grids.append(_Grid(category.key + suffix, (*choices, *links, return_link)))
+    for parent, ident, key, choices in district_pages:
+        page = 4 + len(building_grids)
+        routes[parent, ident] = page
+        routes[page, SELECTOR_ID] = parent
+        for choice in choices:
+            _labelset(choice.labels)
+            if choice.ident not in names:
+                raise ValueError(f"Unknown waterfront building {choice.ident}")
+        return_link = _Cell(SELECTOR_ID, WATER_MENU, (menu.ADDON_ORNAMENTS, 3), "BACK")
+        building_grids.append(_Grid(key, (*choices, return_link)))
     grids = (modes, *indexes, *building_grids)
+    if any(category.city for category in categories):
+        shown = [cell.ident for grid in grids for cell in grid.cells if cell.ident in names]
+        if len(shown) != len(set(shown)):
+            raise ValueError("A building appears more than once in the construction menu.")
     if len(grids) > 60:
         raise ValueError("The prototype supports up to 59 construction pages plus the culture selector")
     return _Selector(main, grids, routes, names)
@@ -436,16 +536,17 @@ def _keep_cultural_well(code):
     """Keep the selected cultural model when larger wells have been researched.
 
     AnnoFrame's default setter substitutes 1342 for every BRUNNEN once
-    research 52 is active. Only restore these three specific clicks, and
+    research 52 is active. Only restore these specific clicks, and
     only for the reviewed default cursor thunk and an actual substitution.
     """
     from .full_cultures import WORK_IDS
+    from .functional import FUNCTIONAL
 
     code.emit(CURSOR[1])                         # mov rax, [rsi+818h]
     code.emit("66 83 7f 18 41")                 # cmp word [rdi+18h], BRUNNEN
     code.branch("85", "cursor_done")
     code.emit("0f b7 57 08")                    # movzx edx, word [rdi+8]
-    for source in (3007, 3962, 3971):
+    for source in sorted(src for src, recipe in FUNCTIONAL.items() if recipe == 1341):
         code.emit("81 fa " + struct.pack("<I", WORK_IDS[source]).hex())
         code.branch("84", "cursor_well")
     code.jump("cursor_done")
@@ -467,7 +568,7 @@ def _keep_cultural_well(code):
     code.jump(CURSOR[0] + len(bytes.fromhex(CURSOR[1])))
 
 
-def _build_view(view, pages, *, selector):
+def _build_view(view, pages, *, selector, venetian_water=False):
     image = PE(view)
     section_align, file_align = image.unpack("<II", image.optional + 32)
     code_rva = _align(image.image_size, section_align)
@@ -482,6 +583,10 @@ def _build_view(view, pages, *, selector):
         (FLUSH, _stub_flush, (state,)),
         (CURSOR, _keep_cultural_well, ()),
     )
+    if venetian_water:
+        from . import quay_quickload
+        quay_quickload.verify(image)
+        stubs += ((quay_quickload.SITE, quay_quickload.emit, ()),)
     result = bytearray(view)
     originals = image.function_table()
     unwind = []
@@ -650,9 +755,9 @@ def _texture_selector(index, textures, selector, building_icons=None):
         source = access[group] + slot * 3 + state
         frame = frames[source]
         if building_icons is not None and cell.ident in building_icons.sources:
-            frame = building_icons.paint(frame, cell.ident, state, indexed_colors)
+            frame = building_icons.paint(frame, cell.ident, state, indexed_colors, badge=cell.badge)
         if building_icons is not None and cell.marker and building_icons.supports_marker(cell.marker):
-            frame = building_icons.paint_marker(frame, cell.marker, state, indexed_colors)
+            frame = building_icons.paint_marker(frame, cell.marker, state, indexed_colors, badge=cell.badge)
         elif cell.marker:
             key = source, cell.marker
             if key not in painted:
@@ -707,6 +812,9 @@ def _selector_atlases(resolve, selector, building_icons=None, *, locales=("Nl",)
 
 
 def _building_icon_atlases(resolve, cultures, selector, *, locales=("Nl",)):
+    from .construction_labels import choice_sources
+    from .functional import TRADE_UPGRADES
+
     try:
         from .building_icons import BuildingIcons, StructureArt
     except ModuleNotFoundError as error:
@@ -716,6 +824,11 @@ def _building_icon_atlases(resolve, cultures, selector, *, locales=("Nl",)):
 
     sources = {building.ident: (building.art_source, building.icon == "aristocrat")
                for category in cultures for building in (*category.buildings, *category.functional)}
+    for category in cultures:
+        sources.update(choice_sources(category))
+        for building in category.functional:
+            for ident in TRADE_UPGRADES.get(building.art_source, ()):
+                sources[ident] = (building.art_source, False)
     if any(source is None for source, _ in sources.values()):
         raise ValueError("Every culture building needs an in-game art source")
     with StructureArt(resolve("Anlagen.addon")) as native:
@@ -730,11 +843,11 @@ def plan_building_icons(game_root, cultures):
 
 
 def _plan_selector(resolve, cultures, *, render_buildings=False, locales=("Nl",),
-                   expected_texts=None) -> dict[Path, bytes]:
+                   expected_texts=None, venetian_water=False) -> dict[Path, bytes]:
     selector = _selector(cultures)
     path = Path("View.dll")
     view = menu._verified_source(resolve(path.as_posix()), menu.VIEW_HASHES)
-    outputs = {path: _build_view(view, selector.grids, selector=selector)}
+    outputs = {path: _build_view(view, selector.grids, selector=selector, venetian_water=venetian_water)}
     outputs.update(_building_icon_atlases(resolve, cultures, selector, locales=locales) if render_buildings
                    else _selector_atlases(resolve, selector, locales=locales))
     for path in menu.text_paths(locales):

@@ -1,8 +1,10 @@
 # Culture Buildings
 
-> The **v0.13.0-beta.1 candidate** changes the sizes and IDs of working
-> homes. Use a fresh modded copy. Keep older towns with their matching
-> installation. See [House variations](#house-variations) for plot sizes.
+> **Start a new game in a fresh modded copy for this development build.**
+> The Venetian and Moorish markets and the Mongolian armorer need larger
+> plots. The manual house choices and additional jobs use new building IDs.
+> There is no migration for older saves. Keep existing towns with the
+> installation and feature settings that created them.
 
 Select **Culture Buildings** in [Windows Setup](INSTALLER.md) and choose
 **Start Anno**. For LAN play, enable the same features on both computers.
@@ -26,20 +28,35 @@ overhaul. If you add or remove a pack, choose a new **Modded copy folder**.
 
 Open **Ornaments → Cultural Buildings** and pick one of the two buttons.
 Each opens ten culture pages with individual landmark emblems. You can use
-both modes in the same town. The last button always takes you back one
-level. On multi-page lists the page arrows appear just before it. These
-buttons use the same palace image, so look for the small arrow or hover
-to read the action.
+both modes in the same town. The last button, a curved arrow, takes you
+back one level. On longer lists it also shows the current page and page
+count. Use the double arrows beside it to change pages.
 
 - **Decorative** (flower) offers 196 designs for 5 coins each, with no
   materials, upkeep, residents, workers, goods, or service. Every housing
   façade can be placed directly. Waterfront designs are scenery. They
   do not found towns, provide storage, carry road traffic or produce fish.
-- **Functional** (hammer and gear) offers 20 residence choices and 86 other
-  buildings. Each has a player role with its own costs, terrain rules and
-  [unlock requirements](#population-requirements). Hover over a design to
-  check its role. For example, the Venetian fish hall is a market and the
-  Doge's Palace is a medium fort. Some designs are only in Decorative.
+- **Functional** (hammer and gear) offers 246 building choices. Each follows
+  the costs, terrain rules and [unlock requirements](#population-requirements)
+  of its player role. For example, the Venetian fish hall is a market and
+  the Doge's Palace is a medium fort. Some designs are only in Decorative.
+
+At the end of each Functional page, just before Back, look for two shortcuts.
+**Choose house design** (two houses) opens the four [manual house choices](#house-variations).
+**Trade and upgrades** (striped awning) opens [specialist stalls](#stalls-wells-and-gallows)
+and higher [market and warehouse tiers](#markets-and-warehouses). Back returns
+to the same culture.
+
+Hover over a button for the plot dimensions and any population or research
+requirement. Workshop tooltips show the materials and product, for example
+**Iron > swords**. Small badges distinguish different jobs using the same
+model. These labels describe the ordinary game rules. Scenarios may impose
+additional restrictions.
+
+The selection panel uses short names for Aristocrat households in all six
+languages. In French, both Venetian Aristocrat homes use **Aristocrates vénitiens**.
+Long decorative names use a shorter marker such as **(déco)** in French.
+Hover over the build button to read the full description.
 
 In **Functional → Venetian**, choose the **Venetian fishing hut** and use a
 fish-bearing coast. The player fishery costs 180 coins, six wood and two
@@ -54,18 +71,36 @@ which costs 250 coins plus materials and requires the normal unlock.
 
 ### House variations
 
-Use the usual **Functional** residence buttons. Each of the ten cultures has
-two appearances per population tier. To see the variety, select a residence
-once and place several homes in a row. Reselecting the button can restart
-with the first design. Anno can pick again when the tier changes. Neighbours
-can match.
-For a specific façade without residents, choose it under **Decorative**.
+Each culture has two appearances per population tier.
 
-The 100 working house records use 39 original designs. Venetian Pioneers
-can now live in the Town house and Settlers in the Tower house. Some
-cultures share designs across tiers, so check the household panel to see
-the current population tier. Both appearances have the same plot size,
-price, capacity and requirements.
+- Use the two **Random** residence buttons on the main Functional page
+  to mix designs. Select a residence once and place several homes in a row.
+  Neighbours can match. Reselecting the button can restart with the first
+  design.
+- Open **Choose house design** to place a specific Pioneer or Aristocrat
+  appearance. From left to right the buttons are **Pioneers A**, **Pioneers B**,
+  **Aristocrats A** and **Aristocrats B**. The choice applies to initial
+  placement. Anno can choose another appearance on promotion or demotion.
+  Settlers, Citizens and Merchants still develop through ordinary upgrades.
+- For a specific façade without residents, choose it under **Decorative**.
+
+The 100 combinations of culture, tier and appearance use 40 original designs.
+The 20 additional fixed A records reuse the same artwork. Some cultures share
+designs across tiers, so check the household panel to see the current
+population tier. Both appearances have the same plot size, price,
+capacity and requirements.
+
+| Venetian household | First appearance | Second appearance |
+| --- | --- | --- |
+| Pioneer | House II | Town house |
+| Settler | House IV | Tower house |
+| Citizen | House III | Terrace house |
+| Merchant | Tailor façade | Palazzo |
+| Aristocrat | Palazzo | House III |
+
+The Merchant façade is the **Shoemaker's house** design also used by the
+Tailor. The household has no workshop job. Compared with v0.13.0-beta.1,
+two Venetian variants that used the Terrace house now have red roofs.
 
 Most functional homes now fit a **3×3** plot. Leave **4×4** for all
 Polynesian homes and for Mongolian Aristocrats. Mongolian Pioneers use
@@ -73,44 +108,49 @@ Polynesian homes and for Mongolian Aristocrats. Mongolian Pioneers use
 plot. Aristocrat homes are built separately. Decorative versions keep
 their original sizes.
 
-Build a fresh copy for this version and keep it with any saves you make.
-Keep existing towns with the copy that created them. Older builds may
-expect 4×4 plots or lack the extra house IDs. For LAN games, everyone
-needs the same build and feature settings.
+Where the building model supplies fire positions, the working home uses
+those coordinates. Its road connections follow the size of the plot.
+Models without fire positions retain the player template's effects.
 
 ### Chapels and churches
 
 All eight functional chapel designs provide church service when there is
 a church on the island. You can place either building first. Removing the
 last church returns the chapel to its original service and keeps its design.
-In the Dutch game, the Venetian Campanile passed both build orders and
-a save and reload after removing the church.
+In an earlier Dutch build, the Venetian Campanile passed both build orders
+and a save and reload after removing the church.
 
 ### Markets and warehouses
 
-Each culture has a 4×3 inland market. The African, Inuit, Moorish, Pirate,
+Allow **5×4** for the Venetian fish hall, **4×4** for the Moorish market
+and **4×3** for the other eight inland markets. The African, Inuit, Moorish, Pirate,
 Polynesian and Venetian menus also offer a **Trading post (Warehouse)**.
 Rotate the 4×4 warehouse to face the water and leave room for a road on
 the land side. The level I market costs 250 coins, seven wood and three
 tools. The warehouse costs 350 coins, twelve wood and five tools.
 
-To upgrade a market, choose **Market II** or **Market III** under Public
-Buildings and place it over the existing market. For a trading post,
-choose **Warehouse II** or **Warehouse III** under Coastal Buildings and place
-it over the post. Only level I appears on the culture pages. All ten
-markets and six warehouses keep their artwork at higher tiers. The build
-cursor can show a standard preview until you move it away. Markets keep
-their original flags where present. Cultural docks have no flag mounts
-and use their original, flagless models. Repeating the same tier or
-choosing a lower tier leaves the cultural building in place at no cost.
-Level II requires 50 Settlers and level III requires 200 Citizens. Older
-saves keep the standard model if a market already lost its cultural style.
+Level I is on the main Functional page. To upgrade, open **Trade and
+upgrades** in the same culture, then choose **Market II** or **Market III**
+for an inland market, or **Warehouse II** or **Warehouse III** for a trading
+post. Look for the Roman numeral in the lower corner. Place the higher
+tier over the existing building in the same orientation. The culture
+buttons select the cultural model for the preview as well as construction.
+Level II requires 50 Settlers and level III requires 200 Citizens.
+
+You can still use the standard Public or Coastal Buildings upgrade tools.
+Their build cursor can show the ordinary model. All ten markets and six
+warehouses keep their cultural appearance and original plot through upgrades.
+Markets keep their original flags where present. Cultural docks use their
+original, flagless models. Choose a higher tier of the same style. The
+upgrade rules reject repeat tiers, downgrades and conversions between styles.
 
 ### Farms and Inuit ice fishing
 
-- The Moorish camel stable, Bedouin animal watering place and Native
-  American horse shelter use the cattle farm recipe. Leave open grass
-  around each 3×3 building. They produce raw meat.
+- The Moorish camel stable, Bedouin animal watering place and both
+  Native American enclosures (horse shelter and paddock) use the cattle
+  farm recipe. Leave open grass around each 3×3 building. They supply
+  cattle to a butcher. The butcher turns the cattle into food or meat,
+  depending on the Food Overhaul setting.
 - Place a functional **Ice fishing hole** on level land. It occupies 2×2
   tiles and costs 40 coins, two wood and one tool. It provides a local
   resource for workers to collect on foot. The decorative hole supplies
@@ -124,34 +164,63 @@ saves keep the standard model if a market already lost its cultural style.
 
 ### Stalls, wells and gallows
 
-Every culture has a food stall. The African and Venetian stalls occupy one
-tile. The other nine designs occupy 2×2 or 3×3 tiles. Rotate the entrance
-toward a road near homes and keep it clear for customers. The two Moorish
-designs are the covered stall and market shelter.
+Each main Functional page offers a food stall. The Inuit **Fish display**
+is a second 2×2 food stall that sells the ordinary food selection and salt.
+It follows the active Food Overhaul settings. Fish production still
+requires a working fishery.
 
-After researching wells, choose the 3×3 Moorish well, the 2×2 Venetian
-Fountain or the 4×4 Venetian large fountain. The 3×3 Pirate cage provides
-the gallows service.
+Open **Trade and upgrades** for five specialist jobs in each of the
+eleven original stall designs. The two Moorish designs, covered stall
+and market shelter, each have their own set. That gives 55 new choices.
+The African and Venetian stalls occupy one tile. Other designs occupy
+2×2 or 3×3 tiles. Rotate the entrance toward a road near homes and keep
+it clear for customers. Supply the goods before expecting sales.
+
+| Specialist | Goods sold | Requirement |
+| --- | --- | --- |
+| Textile merchant | Cloth and leather | No quota |
+| Luxury merchant | Jewellery | 1,900 Merchants |
+| Spice merchant | Spices and tobacco products | 80 Settlers |
+| Lamp oil merchant | Lamp oil | 600 Citizens |
+| Clothing merchant | Clothing and silk cloth | 400 Citizens |
+
+After researching wells, choose the 2×2 Inuit snow well or Venetian
+Fountain, the 3×3 Moorish well or Polynesian water hole, or the 4×4
+Venetian large fountain. All five retain their artwork when selected
+after Deep Well research. The 3×3 Pirate cage provides the gallows service.
 
 ### Forts and workshops
 
 Allow 4×4 tiles for a small fort, 6×6 for the Aztec garrison or Venetian
 Doge's Palace, and 8×8 for the Moorish garrison. Leave the exit clear for
-troops. The Pirate watchtower remains a separate choice.
+troops. The **Venetian lighthouse** and the **Polynesian square tower**
+use the watchtower role. Allow 1×1 and 2×2 respectively and choose land
+for the functional versions. The Pirate watchtower remains available.
+
+Pirates have three **3×1 straight barricades** and three **2×2 corner
+barricades**. Each piece costs 150 coins and three bricks. Rotate and
+place them individually. They use the Pirate models' movement and shot
+blocking shapes. They have no automatic wall joins or raised walkway
+for troops. Leave a gap for your roads.
+
+The **Polynesian boatbuilder** is a **5×5 small shipyard**. It needs a
+suitable shore, a clear launch area and supplies for ship construction.
+The decorative boatbuilder cannot launch ships.
 
 Three models have two jobs each. Choose the job when building. An existing
 workshop keeps its recipe and stock.
 
 | Model | Existing job | Additional job |
 | --- | --- | --- |
-| Mongolian armorer's workshop | Swordsmith turns iron into swords | Bowyer uses wood and rope to make bows or crossbows |
+| Mongolian armorer's workshop (4×4 for both jobs) | Swordsmith turns iron into swords | Bowyer uses wood and rope to make bows or crossbows |
 | Mongolian stonecutter's yurt | Stonemason turns stone into bricks | Iron smelter uses iron ore and wood to make iron |
 | Venetian shoemaker's house | Tailor makes clothing from cloth and furs | Shoemaker makes clothing from leather and cloth |
 
 ### Decorative waterfront
 
 The 32 waterfront designs keep their existing menu buttons and saved
-building IDs. Older inland decorations can stay where they are.
+building IDs. The decorative quays and bridges provide scenery only.
+They cannot support player buildings or carry market carts.
 
 - Place the six trading posts (African, Inuit, Moorish, Pirate, Polynesian
   and Venetian) and the two fishing huts (Inuit and Venetian) across a
@@ -174,6 +243,57 @@ on land. In the modded copy, a height adjustment keeps these 24 ornaments
 visible over deeper water. It leaves rejected placements, other ornaments
 and functional buildings unchanged.
 
+The [Venetian water cities prototype](VENETIAN_WATER_CITIES.md) adds
+six [functional Venetian menus](VENETIAN_WATER_CITIES.md#phase-19--finding-a-building)
+in the Food Overhaul off live test copy. Use **Quays and canals** to build
+foundations and **Roads and bridges** for crossings.
+The [quay and canal controls](VENETIAN_WATER_CITIES.md#quay-and-canal-controls)
+support multiple berths, wall selection, short arches and low bridges up to
+four lanes wide. The [freight prototype](VENETIAN_WATER_TRANSPORT.md)
+uses an existing merchant route between two ports in a separate save.
+The launcher records the original seabed automatically. Keep the
+`.qshore` or older `.qbase` file with your profile. Use **Remove quay**
+to [trim a corner or a rectangle](VENETIAN_WATER_CITIES.md#trimming-a-quay)
+during play. [Custom quay and Dig canal](VENETIAN_WATER_CITIES.md#custom-quays-and-canals)
+let you connect two existing decks, split a quay or deepen shallow water.
+The [placement banner](VENETIAN_WATER_CITIES.md#reading-the-preview)
+shows the price in green, pending plans or removal instructions in
+amber and obstructions in red.
+There are six foundation sizes, a foot quay, stone promenade, steps,
+posts, bridge ends and eight fixed starting designs for working houses.
+Four use 2×2 plots and four use 3×3 plots.
+Rotate **Auto raised bridge** to choose a narrow span, a two- or three-lane
+stone bridge or a covered crossing. The [raised lanes](VENETIAN_WATER_CITIES.md#phase-25--walking-across-a-raised-bridge)
+guide pedestrians and carts from ramp to ramp. The railed footbridge
+also keeps walkers in its lane. Use [wall sections and recessed landings](VENETIAN_WATER_CITIES.md#phase-27--finishing-the-waterfront)
+to finish a quay. Three decorative balcony façades are on page 2 of
+**Decorative → Venetian**.
+Ships can sail beneath a raised canal bridge where the channel is deep
+and wide enough. A low footbridge or pier still closes the lane.
+Research the stone bridge for the engineering pieces. The foot quay (1477) costs
+200 coins, 3 bricks, 2 wood and 1 tool per tile at placement.
+For **4×4 Quay plan (1479)** look for the game's stone
+deck, striped poles and stairs. A coastal plan costs **3,200 coins,
+48 bricks, 32 wood and 16 tools**. Offshore decks and their extensions
+cost 50% more. With the [live launcher](VENETIAN_WATER_CITIES.md#immediate-construction)
+and Food Overhaul off, a valid click builds and charges immediately.
+Incomplete plans are free. Existing paid surveys
+(1478) can still be completed without a second charge.
+
+Build across a level shoreline or in open water within your territory
+and the [island boundary](VENETIAN_TERRAIN_LIMITS.md). Existing grass and
+paths stay in place. Connect offshore decks to a road by bridge to supply
+their residents and businesses. For Phase 1 or pending plans with
+`launch --quay-profile PLAYER`, wait for deliveries to finish, press
+**F10** and then **F9**. The launcher checks the whole layout, ownership,
+ship clearance and supplies before creating a separate single-player
+save. A rejected plan leaves the quicksave and its supplies intact.
+To [extend an existing deck](VENETIAN_WATER_CITIES.md#extend-a-finished-deck),
+place a plan in the water just outside the wall. It can cover part of the
+wall to form an L or a U.
+The [earlier in-game results](VENETIAN_WATER_CITIES.md#in-game-results)
+cover the risk of losing cargo when reloading mid-delivery.
+
 ### Population requirements
 
 The standard population thresholds in both reviewed profiles are listed
@@ -182,42 +302,66 @@ restrict placement. Decorative designs have no population requirement.
 
 | Requirement | Functional choices |
 | --- | --- |
-| No population quota | Pioneer residence, level I market and warehouse, food stall, sheep farm, small farm, coastal fishing hut, ice fishing hole, ice fishers' twin huts |
+| No population quota | Pioneer residence, level I market and warehouse, food stall, textile merchant, sheep farm, small farm, coastal fishing hut, ice fishing hole, ice fishers' twin huts |
 | 30 Pioneers | Small fort |
 | 80 Pioneers | Tavern |
 | 125 Pioneers | Chapel |
-| 50 Settlers | Level II market and warehouse, cattle farm, stonemason, watchtower |
-| 80 Settlers | Spices, tobacco, iron smelter |
+| 25 Settlers | Small shipyard |
+| 50 Settlers | Level II market and warehouse, cattle farm, stonemason, watchtower, Pirate barricades |
+| 80 Settlers | Spices, tobacco, iron smelter, spice merchant |
 | 240 Settlers | Church |
 | 120 Citizens | Cotton, medium fort |
 | 200 Citizens | Level III market and warehouse, sugar |
-| 400 Citizens | Silk, gallows |
-| 600 Citizens | Blubber hut |
+| 400 Citizens | Silk, gallows, clothing merchant |
+| 600 Citizens | Blubber hut, lamp oil merchant |
 | 1,100 Citizens | Trapper, tailor, shoemaker |
 | 250 Merchants | Large fort |
 | 750 Merchants | Goldsmith |
-| 1,900 Merchants | Aristocrat residence |
+| 1,900 Merchants | Aristocrat residence, luxury merchant |
 | 600 Aristocrats | Cathedral |
 | Research | Herbs (medicine), swordsmith (weapons), bowyer, well |
 
 ## Coverage by culture
 
-The functional count includes both residence buttons in every row and
-counts each market or warehouse once across its three levels.
+Counts include each construction choice once. The main Functional page
+includes two random house buttons and level I trade buildings. Each
+**House design** page adds four choices. **Trade** includes the specialist
+stalls and the separate level II and III choices. Navigation buttons do
+not count.
 
-| Culture | Decorative | Functional | Additional player roles |
-| --- | ---: | ---: | --- |
-| Venetian | 49 | 13 | Market, warehouse, food stall, two wells, chapel, cathedral, medium fort, fishing hut, tailor, shoemaker |
-| African | 15 | 9 | Market, warehouse, food stall, chapel, small fort, cattle farm, herbs |
-| Moorish | 19 | 14 | Market, warehouse, two food stalls, well, church, chapel, large fort, goldsmith, two cattle farms, spices |
-| Bedouin | 11 | 8 | Market, food stall, chapel, small fort, cattle farm, spices |
-| Mongolian | 15 | 12 | Market, food stall, church, chapel, small fort, stonemason, sheep farm, swordsmith, bowyer, iron smelter |
-| Aztec | 17 | 11 | Market, food stall, three temples with church service, medium fort, tobacco, goldsmith, cattle farm |
-| Inuit | 18 | 11 | Market, warehouse, food stall, chapel, small fort, coastal fishing hut, ice fishing hole, ice fishers' twin huts, blubber hut |
-| Native American | 15 | 9 | Market, food stall, chapel, cattle farm, trapper, sugar, cotton |
-| Polynesian | 14 | 9 | Market, warehouse, food stall, chapel, small fort, cattle farm, silk |
-| Pirate | 23 | 10 | Market, warehouse, food stall, tavern, watchtower, small fort, gallows, small farm |
-| **Total** | **196** | **106** | **302 choices across the two menus** |
+| Culture | Decorative | Main Functional | House design | Trade | Functional total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Venetian | 49 | 14 | 4 | 9 | 27 |
+| African | 15 | 9 | 4 | 9 | 22 |
+| Moorish | 19 | 14 | 4 | 14 | 32 |
+| Bedouin | 11 | 8 | 4 | 7 | 19 |
+| Mongolian | 15 | 12 | 4 | 7 | 23 |
+| Aztec | 17 | 11 | 4 | 7 | 22 |
+| Inuit | 18 | 13 | 4 | 9 | 26 |
+| Native American | 15 | 10 | 4 | 7 | 21 |
+| Polynesian | 14 | 12 | 4 | 9 | 25 |
+| Pirate | 23 | 16 | 4 | 9 | 29 |
+| **Total** | **196** | **119** | **40** | **87** | **246** |
+
+The 442 choices include 140 new buttons since v0.13.0-beta.1. Of these,
+55 are specialist stalls, 40 select a house appearance, 32 select a trade
+building upgrade and 13 add jobs to previously decorative designs.
+
+Every culture has homes, a market, a food stall and the five specialist
+stall roles. The following table lists the other options.
+
+| Culture | Other functional choices |
+| --- | --- |
+| Venetian | Warehouse, two wells, chapel, cathedral, medium fort, watchtower, fishing hut, tailor, shoemaker |
+| African | Warehouse, chapel, small fort, cattle farm, herbs |
+| Moorish | Warehouse, second stall design for every role, well, church, chapel, large fort, goldsmith, two cattle farms, spices |
+| Bedouin | Chapel, small fort, cattle farm, spices |
+| Mongolian | Church, chapel, small fort, stonemason, sheep farm, swordsmith, bowyer, iron smelter |
+| Aztec | Chapel, three temples with church service, medium fort, tobacco, goldsmith, cattle farm |
+| Inuit | Warehouse, second food stall, well, chapel, small fort, coastal fishery, ice fishing hole, twin huts, blubber hut |
+| Native American | Chapel, two cattle farms, trapper, sugar, cotton |
+| Polynesian | Warehouse, well, chapel, small fort, watchtower, small shipyard, cattle farm, silk |
+| Pirate | Warehouse, tavern, watchtower, six barricades, small fort, gallows, small farm |
 
 The ten original art sets have 197 records. The scenario resource at ID 3215
 duplicates the Mongolian monastery at 3202 and is absent from Classic. The
@@ -235,10 +379,15 @@ stays at the end of Ornaments. Artwork is generated locally from the game.
 
 Some art has no direct economic equivalent. The Aztec cocoa farm grows
 tobacco, several animal enclosures use the cattle farm recipe and both
-Venetian clothing workshops produce the same good. Large models may
-extend beyond the highlighted building footprint, especially the Venetian
-and Moorish markets and the Mongolian armorer. Leave extra space if you
+Venetian clothing workshops produce the same good. Some roofs and other
+details can extend beyond the highlighted plot. Leave extra space if you
 want a clear view of adjacent buildings.
+
+A small rectangle of water can briefly appear over land. In a Food On run
+it appeared when leaving Ornaments after a quickload. Selecting a house
+cleared the rectangle. The island's saved height and ground graphics grids
+were identical before and after the effect and after reloading. The cause
+is still open.
 
 Computer-controlled towns can also use the new designs. In the Hypatia
 test, two market sites in one computer-controlled town changed from
@@ -290,7 +439,70 @@ copy. Use separate saves for each Food profile.
 
 ## Validation
 
-### House variations
+### Automated checks for this development build
+
+Tests compare plot dimensions and unlocks for all 442 choices with the
+generated definitions in each of the three archives with Food Overhaul
+on and off. They check all six languages, the 510 selection-panel IDs,
+the separate A/B selectors, tier changes and the 44 construction pages.
+Native instruction tests cover the Classic and Add-On menu layouts,
+both directions through the new submenus and trade upgrade commands.
+These checks do not establish household supply, combat behaviour or
+save compatibility in a running game.
+
+### Live checks for this development build
+
+Separate Dutch single-player copies ran with Food Overhaul off and on.
+The test towns started with roads, building materials, unlocks and most
+buildings in place. The checks compared the starting town with in-game
+quicksaves before and after reloading.
+
+| Check | Food Off | Food On |
+| --- | --- | --- |
+| Homes occupied after reload | 120 of 120 | 120 of 120 |
+| Promotions that kept their culture | 70 of 70 | 70 of 70 |
+| Specialist stalls retained | 55 of 55 | 55 of 55 |
+| Homes that replenished at least one specialist good | 33 of 33 | 33 of 33 |
+| Other new functional designs retained | 13 of 13 | 13 of 13 |
+| Market upgraded through Trade and upgrades | Venetian I to II | Moorish I to II |
+| Small trading ship ordered at the Polynesian boatbuilder | Launched after reload | Launched after reload |
+
+Each culture had three Pioneers advance to Settlers, two Settlers to
+Citizens and two Citizens to Merchants. The housing town kept the same
+building IDs, positions and orientations across each reload. With Food Off,
+placing Venetian Pioneers A and B side by side through **Choose house design**
+produced distinct homes. They still had six and five residents after reload.
+
+The shopping town started with empty specialist supplies. All eight goods
+reached homes in both runs. With Food On every eligible household had
+every specialist good it needed at the last check. With Food Off some
+households still lacked individual goods. The saves do not identify
+which stall served a particular customer.
+
+In the harbour town, both market upgrades kept the original model and plot.
+The warehouse gained swords, the bowyer produced bows and the paddock
+produced cattle in both runs. Each shipyard order survived a reload during
+construction. With Food On, a manually placed Moorish textile stall also
+survived reload.
+
+In a separate Food On town the only food seller was an Inuit fish display.
+All eight homes went from empty food supplies to holding every food required
+by their tier. They retained those supplies across reload. The Venetian,
+Native American and Polynesian Aristocrat panels each showed a Dutch name
+and 30 residents.
+
+Live checks sampled the new construction buttons. The other five languages
+and the final wording of the merchandise tooltips were checked automatically.
+Live combat, firefighting, multiplayer and extended play remain untested
+for this build.
+
+## Earlier release validation
+
+The following in-game observations predate the new specialist stalls,
+manual placement buttons, enlarged plots, revised Venetian façades and
+additional jobs. They describe the earlier builds only.
+
+### House variation tests
 
 The Dutch single-player checks used separate towns for placement,
 upgrades and shopping with Food Overhaul on and off. The test saves
@@ -412,18 +624,33 @@ did not cover progression through every population milestone.
   reached 94% productivity and the warehouse stock rose to six tons.
   The inland ornament had no production panel.
 
-### Compatibility and automated checks
+### Earlier single-player tests
+
+- With Food Overhaul off, the Moorish Pioneer house filled to eight residents
+  and survived save and reload with the minarets. The Moorish icons were also
+  checked in-game after a restart.
+- With Food Overhaul on, a Pirate residence gained residents and survived save
+  and reload with its watchtower. A prepared save with houses from all ten
+  cultures reloaded with occupied households.
+- In a bounded Food On replay, the city statistics fix let a previously failing
+  save run past the reproduced exit and complete another save and reload. The
+  precise exit site and long-session behavior remain unverified.
+
+## Compatibility and automated checks
 
 - Six working models previously referenced a fourth palette. Loading the
   African goat shed stalled the game before the town appeared. The builder
   now reuses empty slots within the three supported by the game. Tests
-  check all 20,166 texture references added to each archive.
+  check all 22,632 texture references added to each archive.
 - With Food Off, five stock buildings already fill the food producer index.
   Both coastal fisheries, the ice fishers' twin huts and the Pirate farm
   skip duplicate registration. Food 0.6 splits the food outputs and keeps
-  the player flag on these four buildings. The three new cattle farm
-  designs skip duplicate meat registration in both profiles. Territory
-  transfers for the affected buildings still need a live check.
+  the player flag on these four buildings. The four additional cattle farm
+  designs, including the paddock, skip duplicate meat registration in
+  both profiles. The [warehouse demolition fix](CULTURE_WAREHOUSE_REMOVAL.md)
+  preserves player ownership during territory checks. The four Venetian
+  fisheries survived both warehouse demolition and reload with Food Off.
+  Other affected producers still need an in-game territory check.
 - Automated tests check both menus, forward and back navigation, separate IDs,
   all construction records and their economic fields against stock and
   Food 0.6 inputs. The menu instruction tests use the stock and Food View
@@ -439,21 +666,9 @@ did not cover progression through every population milestone.
   to the corresponding copy roots before Culture Buildings is applied. Run
   `python -B -m unittest discover -s tests -p "test_culture*.py"` with Unicorn
   available. The instruction tests exercise the classic and Add-On grids,
-  ten culture pages, native construction dispatch and return navigation in
+  all 44 pages, native construction dispatch and return navigation in
   one image per profile. The menu tests stub the three UI callbacks.
   The house tests replay the game's choice of design, upgrade material
   lookup and tier changes for both appearances. They skip the simulation
   of household needs and spending. Separate terrain tests exercise the
   engine's height rules. None of these checks simulates a LAN session.
-
-### Earlier single-player tests
-
-- With Food Overhaul off, the Moorish Pioneer house filled to eight residents
-  and survived save and reload with the minarets. The Moorish icons were also
-  checked in-game after a restart.
-- With Food Overhaul on, a Pirate residence gained residents and survived save
-  and reload with its watchtower. A prepared save with houses from all ten
-  cultures reloaded with occupied households.
-- In a bounded Food On replay, the city statistics fix let a previously failing
-  save run past the reproduced exit and complete another save and reload. The
-  precise exit site and long-session behavior remain unverified.

@@ -13,12 +13,12 @@ _TEMPLATES = {
     for path, template in menu.atlas_paths(LOCALES)
 }
 _OUTPUTS = {
-    "ToolGfx/fenster.inc": (5831, "3b5edb9417dc4577dd4a8b8d3dda87c2d190ec8ad2fbdc2a9121a06d5b834267"),
-    "ToolGfx/fenster.tex": (14884397, "07245bf587fa3634915b589a795fac38cac08619c63a5a5b33807fcc147cbd2b"),
-    "ToolGfx/fenster8.inc": (5715, "91beb009ea4c43c4cc0a6d8bfff1816a6bd234052d1e13cce115d3603bf7b868"),
-    "ToolGfx/fenster8.tex": (9109680, "e5d15e8fcc56e30d52bf410b3ac504bac2f7e5c5af397a511ccf2e9feba14492"),
-    "Languages/Nl/ToolGfx/fenster.inc": (5715, "91beb009ea4c43c4cc0a6d8bfff1816a6bd234052d1e13cce115d3603bf7b868"),
-    "Languages/Nl/ToolGfx/fenster.tex": (14551116, "17f7bcb756833b4f9df5774d375a9209c21e153736f9f23433d758c1d64f8984"),
+    "ToolGfx/fenster.inc": (6415, "0f8ac611b41fc870b7710b5f72eeca0d260e6ce8babb0cb9dc70a620e0296ae6"),
+    "ToolGfx/fenster.tex": (16365077, "518bf2ab38c5216cc812c75f99bcf68f9712c8f565078671db37f8d7d2083ef0"),
+    "ToolGfx/fenster8.inc": (6299, "6a14b7dd277cd419e9ad7192bc231ed41656a6e71cfe02ddf499894d045a5609"),
+    "ToolGfx/fenster8.tex": (10043880, "5a5eae6448af25244b11400c29b520409f8f33618719766445cc41961d2df427"),
+    "Languages/Nl/ToolGfx/fenster.inc": (6299, "6a14b7dd277cd419e9ad7192bc231ed41656a6e71cfe02ddf499894d045a5609"),
+    "Languages/Nl/ToolGfx/fenster.tex": (16031796, "fad1c4377c002056cd8a376c1c1ba25edaed39518251c2ba71768aefbf78e125"),
 }
 OUTPUT_SIZES = {name: size for name, (size, _) in _OUTPUTS.items()}
 OUTPUT_SHA256 = {name: digest for name, (_, digest) in _OUTPUTS.items()}

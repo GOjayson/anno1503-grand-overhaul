@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 
 from anno1503_overhaul import (
-    alcohol, alcohol_culture_art, food_artwork, food_world_runtime, navy, navy_atlas,
+    alcohol, alcohol_culture_art, alcohol_culture_native, food_artwork, food_world_runtime, navy, navy_atlas,
     navy_layers as layers, navy_native, vanilla,
 )
 from anno1503_overhaul.culture_buildings import reviewed
@@ -85,6 +85,24 @@ class NavyLayers(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     layers.compose(name, b'MZ' + bytes(1024))
             transform.assert_not_called()
+
+    def test_expanded_culture_menus_use_matching_navy_profiles(self):
+        # Atlas composition chooses the same profile position for every pair.
+        # A previous View or atlas must not slip through alongside new menus.
+        stock = reviewed.file_policy(False)
+        drinks = {**alcohol_culture_art.OUTPUT_SHA256, **alcohol_culture_native.OUTPUT_SHA256}
+        for name in ('View.dll', *[key for key in stock if key.endswith(('.inc', '.tex'))]):
+            with self.subTest(name=name):
+                rows = layers._rows(name)
+                self.assertEqual(len(rows), 4)
+                self.assertEqual(rows[1][0], stock[name]['after_sha256'])
+                self.assertEqual(rows[3][0], drinks[name])
+                self.assertEqual(len({before for before, _, _ in rows}), 4)
+                self.assertEqual(len({after for _, after, _ in rows}), 4)
+        for previous in ('1f8bc342de6aaba2bc88d3e59a5925b515926d97ee162bcfddbb60f85c888367',
+                         '6cf330f2e9867d679e476058935b03098ab3d03b838226fdbc0861281f421e3b'):
+            with self.assertRaisesRegex(ValueError, 'Unreviewed Navy input'):
+                layers.output_pin('View.dll', previous)
 
     def test_six_locales_share_only_the_reviewed_template(self):
         culture = reviewed.file_policy(False)

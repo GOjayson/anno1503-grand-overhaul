@@ -15,10 +15,10 @@ from .world_runtime_build import PE
 
 
 OUTPUT_SHA256 = {
-    "AnnoGame.dll": "7b315417b0fd0bc21c79d06a9767b3314d25dc4a2074ef138c836b7480353328",
-    "View.dll": "6cf330f2e9867d679e476058935b03098ab3d03b838226fdbc0861281f421e3b",
+    "AnnoGame.dll": "c7d43126086dcc5031a58fe9d82b73a5f929d80d6a69428ffc9327016ab28b3a",
+    "View.dll": "102e05562456ac8bd956f221497b61b84690a838fb5a8816c5356470dbfe3afa",
 }
-OUTPUT_SIZES = {"AnnoGame.dll": 184832, "View.dll": 1070080}
+OUTPUT_SIZES = {"AnnoGame.dll": 185856, "View.dll": 1078272}
 
 
 def _compose(name: str, data: bytes, *, compiler_path: Path | None = None) -> bytes:

@@ -8,9 +8,12 @@ import re
 from struct import pack, unpack_from
 
 from .african import AFRICAN_ORNAMENT, AFRICAN_RESIDENCE, AFRICAN_TIER_ART, AFRICAN_TIER_SOURCES
+from .cultural_jobs import REMAPPED_JOBS
 from .fountain import FOUNTAIN_ID, _entry_id, entry_fields, make_entry, read_entries
 from .functional import CHAPEL_IDS, EXTRA_JOBS, FUNCTIONAL, HIDDEN_LEVELS, functional_entry
+from .home_choice import BASE_IDS
 from .residence import APPEARANCE_FIELDS, RESIDENCE_ID, TIER_SOURCES, TIER_STEP, make_residences, residence_ids
+from .specialists import SPECIALIST_JOBS, stall_labels
 
 
 @dataclass(frozen=True)
@@ -30,13 +33,13 @@ class Style:
 
 # Column order for the style names, residences and decorative entries below.
 LABEL_LANGUAGES = ("en", "de", "nl", "fr", "it", "es")
-# Both art rows follow Pioneer, Settler, Citizen, Merchant, Aristocrat. Keep the
-# original first row at its published IDs. Adjacent tiers can share a design.
+# Both art rows follow Pioneer, Settler, Citizen, Merchant, Aristocrat. Keep
+# the published IDs stable when changing the art. Adjacent tiers can share a design.
 STYLES = (
     Style("VENETIAN", "Venetian Buildings|Venezianische Gebäude|Venetiaanse gebouwen|Bâtiments vénitiens|Edifici veneziani|Edificios venecianos",
           "Venetian Residence|Venezianisches Wohnhaus|Venetiaans woonhuis|Maison vénitienne|Casa veneziana|Casa veneciana", RESIDENCE_ID,
           tuple(art for _, _, art in TIER_SOURCES),
-          (3951, 3972, 3969, 3960, 3969), range(3950, 3999)),
+          (3951, 3972, 3969, 3960, 3953), range(3950, 3999)),
     Style("AFRICAN", "African Buildings|Afrikanische Gebäude|Afrikaanse gebouwen|Bâtiments africains|Edifici africani|Edificios africanos",
           "African Residence|Afrikanisches Wohnhaus|Afrikaans woonhuis|Maison africaine|Casa africana|Casa africana", AFRICAN_RESIDENCE,
           AFRICAN_TIER_ART,
@@ -303,6 +306,7 @@ OBJECT_IDS.update({3971: FOUNTAIN_ID, 3310: AFRICAN_ORNAMENT})
 _WORK_BANK = (*range(2741, 2778), *range(2803, 2900), *range(2910, 3000))
 WORK_IDS = dict(zip(_SOURCE_ORDER, _WORK_BANK[:len(_SOURCE_ORDER)], strict=True))
 WORK_IDS.update(CHAPEL_IDS)
+WORK_IDS.update(REMAPPED_JOBS)
 ORNAMENT_TEMPLATES = (2552, 2564)
 DECORATION_PRICE = 5
 VISUAL_FIELDS = (b"HAEUSER", b"COLORS", b"WALKMASK", b"SHOTMASK", b"OWNMASK", b"VERSION2")
@@ -324,19 +328,18 @@ def _labels(value: str) -> dict[str, str]:
 
 def residence_footprint(ident: int) -> tuple[int, int]:
     """Return the working plot for a cultural residence ID, including alternate appearances."""
-    return _RESIDENCE_PLOTS[ident]
+    return _RESIDENCE_PLOTS[BASE_IDS.get(ident, ident)]
 
 
 def categories():
     """Return the ten ordered data-only menu categories and labels for all six languages."""
     from .culture_menu import CultureBuilding, CultureCategory
-    from .roles import EXTRA_LABELS, panel_names, working_labels
+    from .roles import ARISTOCRAT_TITLES, EXTRA_LABELS, decoration_names, panel_names, working_labels
 
-    suffixes = _labels("decorative|Dekoration|decoratie|décoration|decorazione|decoración")
     groups = []
     for style in STYLES:
         house_labels = _labels(style.residence_labels)
-        aristocrat_labels = {
+        aristocrat_tooltips = {
             "en": house_labels["en"].replace("Residence", "Aristocrat Residence"),
             "de": house_labels["de"] + " (Aristokraten)",
             "nl": house_labels["nl"] + " (aristocraten)",
@@ -347,8 +350,8 @@ def categories():
         working = [
             CultureBuilding(style.first, house_labels, "residence", style.houses[1:4],
                             art_source=style.housing[0]),
-            CultureBuilding(style.houses[-1], aristocrat_labels, "aristocrat",
-                            art_source=style.housing[-1]),
+            CultureBuilding(style.houses[-1], _labels(ARISTOCRAT_TITLES[style.key]), "aristocrat",
+                            art_source=style.housing[-1], tooltips=aristocrat_tooltips),
         ]
         decorations = []
         for source in style.source_ids:
@@ -359,16 +362,16 @@ def categories():
                 role = working_labels(source, FUNCTIONAL[source], labels)
                 working.append(CultureBuilding(WORK_IDS[source], panel_names(role), "industry",
                                                HIDDEN_LEVELS.get(source, ()), art_source=source, tooltips=role))
-            # The mode name is also visible after placing a decoration and
-            # selecting it in a town containing the working counterpart.
-            for lang, suffix in suffixes.items():
-                labels[lang] += f" ({suffix})"
-            decorations.append(CultureBuilding(OBJECT_IDS[source], labels, art_source=source))
-        for ident, (source, _) in EXTRA_JOBS.items():
+            titles, tooltips = decoration_names(source, labels)
+            decorations.append(CultureBuilding(OBJECT_IDS[source], titles, art_source=source, tooltips=tooltips))
+        for ident, (source, recipe) in EXTRA_JOBS.items():
             if source in style.source_ids:
-                role = _labels(EXTRA_LABELS[ident])
-                working.append(CultureBuilding(ident, panel_names(role), "industry",
-                                               art_source=source, tooltips=role))
+                if ident in SPECIALIST_JOBS:
+                    titles, role = stall_labels(source, recipe)
+                else:
+                    role = _labels(EXTRA_LABELS[ident])
+                    titles = panel_names(role)
+                working.append(CultureBuilding(ident, titles, "industry", art_source=source, tooltips=role))
         groups.append(CultureCategory(style.key, _labels(style.labels), tuple(decorations), tuple(working)))
     return tuple(groups)
 
@@ -386,9 +389,12 @@ def save_targets() -> dict[int, tuple[str, str, bool]]:
                     for ident in residence_ids(base):
                         targets[ident] = (style, tier, True)
             else:
-                targets[building.ident] = (style, building.labels["en"], False)
+                labels = building.tooltips if building.icon == "ornament" and building.tooltips else building.labels
+                targets[building.ident] = (style, labels["en"], False)
                 for level, ident in enumerate(building.alternate_ids, 2):
                     targets[ident] = (style, f"{building.labels['en']} {level}", False)
+    for ident, base in BASE_IDS.items():
+        targets[ident] = targets[base]
     return targets
 
 
@@ -436,19 +442,22 @@ def _residence_pair(original: bytes, alternate_art: bytes, tier: bytes) -> tuple
     return primary, secondary
 
 
-def _residence_plot(entry: bytes, compact: dict[bytes, bytes]) -> bytes:
+def _residence_plot(entry: bytes, compact: dict[bytes, bytes], art: dict[bytes, bytes]) -> bytes:
     """Give every compact appearance the same walkable exits in all rotations."""
+    from .plots import fire_positions
+
     ident = _entry_id(entry)
-    if residence_footprint(ident) == (4, 4):
-        return entry
     fields = entry_fields(entry)
+    effects, marker, original = fields[b"OBJECTPOS"].partition(b"CONPO2")
+    effects = fire_positions(art, effects)
+    if residence_footprint(ident) == (4, 4):
+        return make_entry(entry, ident, {b"OBJECTPOS": effects + marker + original})
     head = bytearray(fields[b"HEAD"])
     # NPC façades can lack road connections entirely. Keep the four access
     # masks, subcell masks, entrances and connection points together from one
-    # player plot. Retain the house's own fire effects and gameplay settings.
+    # player plot. Only the fire attachments follow the façade.
     head[:2] = compact[b"HEAD"][:2]
     head[32:36] = compact[b"HEAD"][32:36]
-    effects, marker, _ = fields[b"OBJECTPOS"].partition(b"CONPO2")
     connections = compact[b"OBJECTPOS"].partition(b"CONPO2")[2]
     if tuple(head[:2]) != residence_footprint(ident) or not marker or not connections:
         raise ValueError(f"Unexpected compact residence geometry for {ident}")
@@ -526,6 +535,8 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
     if not include_prototype and not all(ident in entries for ident in original_pairs):
         raise ValueError("Expected the complete existing Venetian and African prototypes")
 
+    from .home_choice import FIXED_IDS, fixed_house
+
     new_entries = []
     compact = entry_fields(entries[_COMPACT_GEOMETRY])
     for style in (STYLES if include_prototype else STYLES[2:]):
@@ -542,11 +553,16 @@ def archive_entries(path: Path, *, include_prototype: bool = True) -> tuple[byte
                                   style.houses, style.housing, TIER_SOURCES, strict=True))
         # _faction_digest pins every source record, including Venetian Town
         # house 3951, whose original sprite name starts with VeWohnen01.
-        for original, art, (tier, _, _) in zip(originals, style.alternate_housing, TIER_SOURCES, strict=True):
+        for original, first, art, (tier, _, _) in zip(
+                originals, style.housing, style.alternate_housing, TIER_SOURCES, strict=True):
             if art not in style.source_ids or art in EXCLUDED:
                 raise ValueError(f"Invalid alternate residence art {art} for {style.key}")
             pair = _residence_pair(original, entries[art], tier)
-            new_entries.extend(_residence_plot(entry, compact) for entry in pair)
+            placed = tuple(_residence_plot(entry, compact, entry_fields(entries[source]))
+                           for entry, source in zip(pair, (first, art), strict=True))
+            new_entries.extend(placed)
+            if _entry_id(original) in FIXED_IDS:
+                new_entries.append(fixed_house(placed[0]))
 
     if ASSETS.keys() != set(_SOURCE_ORDER) - EXCLUDED.keys() or not FUNCTIONAL.keys() <= ASSETS.keys():
         raise ValueError("The menu does not cover the reviewed culture source catalogue")

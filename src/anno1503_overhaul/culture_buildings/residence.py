@@ -11,7 +11,7 @@ TIER_SOURCES = (
     (b"PIONIER", 501, 3952),
     (b"SIEDLER", 520, 3954),
     (b"BUERGER", 540, 3953),
-    (b"KAUFLEUTE", 560, 3969),
+    (b"KAUFLEUTE", 560, 3979),  # Shoemaker's façade only. Keep the Merchant household.
     (b"ARISTOKRATEN", 580, 3960),
 )
 APPEARANCE_FIELDS = (b"HAEUSER", b"COLORS", b"VERSION2")

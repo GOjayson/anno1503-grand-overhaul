@@ -10,10 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from anno1503_overhaul.culture_buildings import compose, full_cultures as catalogue
 from anno1503_overhaul.culture_buildings.fountain import _chunk, _chunks, _entry_id, entry_fields, read_entries
 from anno1503_overhaul.culture_buildings.functional import EXTRA_JOBS, FUNCTIONAL, ICE_FISHING
+from anno1503_overhaul.culture_buildings.specialists import SPECIALIST_JOBS
 
 
-LARGE_STALLS = {3006, 3009, 3105, 3210, 3406, 3511, 3600, 3709, 3856}
-WELLS = {3007, 3962, 3971}
+LARGE_STALLS = {3006, 3009, 3105, 3210, 3406, 3503, 3511, 3600, 3709, 3856}
+WELLS = {3007, 3507, 3708, 3962, 3971}
+WORKSHOPS = {1472: (3214, 1006), 1473: (3206, 1017), 1474: (3979, 1027)}
 FORTS = {3005: 2223, 3106: 2220, 3209: 2220, 3301: 2220, 3402: 2221,
          3509: 2220, 3710: 2220, 3863: 2220, 3957: 2221}
 
@@ -69,7 +71,7 @@ class WorkingRecipeTests(unittest.TestCase):
         for house, plot in ((missing, compact), (source, {**compact, b"OBJECTPOS": b"CONPO2"}),
                             (source, {**compact, b"HEAD": bytes((3, 4)) + bytes(54)})):
             with self.assertRaisesRegex(ValueError, "compact residence geometry"):
-                catalogue._residence_plot(house, plot)
+                catalogue._residence_plot(house, plot, {})
 
     def test_two_distinct_local_designs_at_every_residential_tier(self):
         used = set()
@@ -80,8 +82,21 @@ class WorkingRecipeTests(unittest.TestCase):
                 self.assertIn(other, style.source_ids)
                 used.update((primary, other))
         existing = {art for style in catalogue.STYLES for art in style.housing}
-        self.assertEqual(used - existing, {3951, 3972})
-        self.assertEqual(len(used), 39)
+        self.assertEqual(used - existing, {3951, 3969, 3972})
+        self.assertEqual(len(used), 40)
+
+    def test_venetian_terrace_stays_with_citizens_and_workshops_keep_their_jobs(self):
+        venice = next(style for style in catalogue.STYLES if style.key == "VENETIAN")
+        pairs = dict(zip(venice.houses, zip(venice.housing, venice.alternate_housing, strict=True), strict=True))
+        self.assertEqual(pairs, {
+            1620: (3952, 3951),
+            1640: (3954, 3972),
+            1660: (3953, 3969),  # House III and Terrace house
+            1680: (3979, 3960),  # Shoemaker's house and Palazzo
+            1700: (3960, 3953),  # Palazzo and House III
+        })
+        self.assertEqual(FUNCTIONAL[3979], 1027)
+        self.assertEqual(EXTRA_JOBS[1474], (3979, 1027))
 
     def test_residential_selector_rejects_repeated_or_mismatched_art(self):
         head = b"\x04\x04" + bytes(54)
@@ -101,9 +116,9 @@ class WorkingRecipeTests(unittest.TestCase):
         pages = culture_menu._selector(catalogue.categories())
         tooltips = {cell.ident: cell.labels for grid in pages.grids for cell in grid.cells}
         self.assertEqual(pages.names[1472]["nl"], "Bogenmaker")
-        self.assertEqual(tooltips[1472]["nl"], "Bogenmaker (bogen en kruisbogen)")
+        self.assertEqual(tooltips[1472]["nl"], "Bogenmaker · Hout + touw > bogen/kruisbogen · 4x4 · Onderzoek")
         self.assertEqual(pages.names[1474]["en"], "Shoemaker")
-        self.assertEqual(tooltips[1474]["en"], "Shoemaker (leather and cloth)")
+        self.assertEqual(tooltips[1474]["en"], "Shoemaker · Leather + cloth > clothing · 3x3 · 1100 Citizens")
         self.assertIn("Tobacco farm", tooltips[catalogue.WORK_IDS[3409]]["en"])
 
     def test_services_and_alternate_jobs_have_independent_menu_and_save_ids(self):
@@ -111,7 +126,7 @@ class WorkingRecipeTests(unittest.TestCase):
         self.assertEqual({i for i, t in FUNCTIONAL.items() if t == 1341}, WELLS)
         self.assertEqual({i: t for i, t in FUNCTIONAL.items() if t in (2220, 2221, 2223)}, FORTS)
         self.assertEqual(FUNCTIONAL[3865], 1326)
-        self.assertEqual(EXTRA_JOBS, {1472: (3214, 1006), 1473: (3206, 1017), 1474: (3979, 1027)})
+        self.assertEqual(EXTRA_JOBS, {**WORKSHOPS, **SPECIALIST_JOBS})
         buttons = {item.ident: item for group in catalogue.categories() for item in group.functional}
         saves = catalogue.save_targets()
         for extra, primary, recipe in ((1472, 2874, 1037), (1473, 2866, 804), (1474, 2770, 1027)):
@@ -127,7 +142,10 @@ class WorkingRecipeTests(unittest.TestCase):
 
     def assert_service_geometry(self, work, art, classic):
         head = work[b"HEAD"]
-        self.assertEqual(facade_frames(work[b"HAEUSER"]), facade_frames(art[b"HAEUSER"]))
+        frames = facade_frames(art[b"HAEUSER"])
+        if len(frames) == 3 * 48:  # Snow well and water hole use twelve frames per angle.
+            frames = frames[::12]
+        self.assertEqual(facade_frames(work[b"HAEUSER"]), frames)
         self.assertEqual(head[:2], art[b"HEAD"][:2])
         self.assertEqual(head[20:24], art[b"HEAD"][20:24])
         width, height = head[:2]
@@ -183,13 +201,21 @@ class WorkingRecipeTests(unittest.TestCase):
                 # The player recipes supply the garrison size, exits, optional
                 # research gates and the producer registration bit in HEAD.
                 roles = {catalogue.WORK_IDS[i]: (i, t) for i, t in {**FORTS, 3865: 1326}.items()}
-                for ident, (source, recipe) in {**roles, **EXTRA_JOBS}.items():
+                for ident, (source, recipe) in {**roles, **WORKSHOPS}.items():
                     with self.subTest(root=root.name, archive=name, ident=ident):
                         work = added[ident]
                         player = entry_fields(entries[recipe])
                         art = entry_fields(entries[source])
                         head = player[b"HEAD"]
-                        self.assertEqual(work[b"HEAD"], head[:11] + b"\0" + head[12:])
+                        expected_head = bytearray(head)
+                        expected_head[11] = 0
+                        geometry = set()
+                        if source == 3214:
+                            expected_head[:2] = bytes((4, 4))
+                            expected_head[20:24] = art[b"HEAD"][20:24]
+                            expected_head[32:36] = bytes((0, 6, 7, 8))
+                            geometry = {b"ENTRANCE", b"OBJECTPOS", b"WALKMASK", b"OWNMASK", b"SHOTMASK"}
+                        self.assertEqual(work[b"HEAD"], expected_head)
                         self.assertTrue(work[b"HEAD"][12] & 2)
                         if source in FORTS:
                             for size, limit in zip(art[b"HEAD"][:2], head[:2], strict=True):
@@ -197,7 +223,7 @@ class WorkingRecipeTests(unittest.TestCase):
                         frames = facade_frames(work[b"HAEUSER"])
                         self.assertEqual(len(frames), 12)
                         self.assertEqual(frames, facade_frames(art[b"HAEUSER"]))
-                        for tag in player.keys() - {b"HEAD", b"HAEUSER", b"COLORS"}:
+                        for tag in player.keys() - {b"HEAD", b"HAEUSER", b"COLORS"} - geometry:
                             expected = b"LEDER\0STOFFE\0" if ident == 1474 and tag == b"ROHSTOFF" else player[tag]
                             self.assertEqual(work[tag], expected, tag)
 
@@ -294,6 +320,14 @@ class DecorativeRecipeTests(unittest.TestCase):
                             self.assertGreater(unpack_from("<H", work[b"HEAD"], 8)[0], 5)
                             self.assertIn(b"EISFISCH", work[b"WARE"] + work[b"ROHSTOFF"])
                             continue
+                        if stock == 2558:
+                            # The three-segment barricades have a player's
+                            # fence behavior with the city wall's unlock.
+                            self.assertEqual(work[b"HEAD"][2:11], pack("<6BHB", 0, 3, 0, 0, 0, 0, 150, 0))
+                            self.assertEqual(work[b"INFRAMIN"], entry_fields(entries[2240])[b"INFRAMIN"])
+                            for tag in (b"PRODTYPE", b"PROD3", b"WARE", b"ROHSTOFF"):
+                                self.assertEqual(work[tag], player[tag])
+                            continue
                         for tag in (b"PRODTYPE", b"INFRAMIN", b"PROD3", b"WARE", b"ROHSTOFF"):
                             self.assertEqual(work.get(tag), player.get(tag))
                         self.assertEqual(work[b"HEAD"][2:11], player[b"HEAD"][2:11])
@@ -315,7 +349,7 @@ class DecorativeRecipeTests(unittest.TestCase):
                                 style.housing, style.alternate_housing, strict=True):
                             player = entry_fields(entries[stock])
                             for ident, source, selector in ((base, first, 0x42), (base + 1, second, 0)):
-                                # Keep player rules, scale and fire positions. Both appearances
+                                # Keep player rules and scale. Both appearances
                                 # use the same lot, but only the base ID can select a variant.
                                 expected = player.copy()
                                 art = entry_fields(entries[source])
@@ -327,8 +361,12 @@ class DecorativeRecipeTests(unittest.TestCase):
                                     head[32:36] = compact[b"HEAD"][32:36]
                                     for tag in (b"WALKMASK", b"SHOTMASK", b"OWNMASK", b"ENTRANCE"):
                                         expected[tag] = compact[tag]
-                                    fire, _ = player[b"OBJECTPOS"].split(b"CONPO2")
-                                    expected[b"OBJECTPOS"] = fire + b"CONPO2" + access
+                                fire, exits = player[b"OBJECTPOS"].split(b"CONPO2")
+                                donor_fire = art.get(b"OBJECTPOS", b"").partition(b"CONPO2")[0]
+                                if not donor_fire:
+                                    self.assertIn(source, (3501, 3505, 3508))
+                                expected[b"OBJECTPOS"] = ((donor_fire or fire) + b"CONPO2"
+                                                          + (access if head[0] == 3 else exits))
                                 head[8:10] = pack("<H", gold)
                                 head[11] = selector
                                 expected[b"HEAD"] = bytes(head)
