@@ -10,8 +10,9 @@ import re
 from . import packages as common
 from . import world_only_package as stock
 from . import world_runtime_build as base
-from .world_options import VERSION, SETTINGS_SIZE, PREVIEW_SIZE, generator_id
+from .world_options import VERSION, generator_id
 from .world_options_build import PINNED_RUNTIMES
+from .world_preview_package import stage_preview_reader
 
 ROOT = common.ROOT
 KIND = 'anno1503-world-options-installer-package'
@@ -76,11 +77,10 @@ def _recipe(raw, corpus, native, runtime, source, copy, food, baselines=None, *,
             raise common.PackageError('The exact private faction AI input or native policy differs: ' + name) from exc
         files[key] = value
         spec['payloads'][payload] = common._sha(value)
-    spec['world_options'] = dict(version=VERSION, generator_id=generator_id(), settings_size=SETTINGS_SIZE,
-                                 preview_size=PREVIEW_SIZE, food_enabled=food)
+    sizes = stage_preview_reader(files, geography=False)
+    spec['world_options'] = dict(version=VERSION, generator_id=generator_id(), **sizes, food_enabled=food)
     stock._bind_help(files, spec, source, ingame_help)
     files['world/world_patch.json'] = common._encoded(spec)
-    files['world/activation/preview_snapshot.py'] = common._read(ROOT, 'src/anno1503_overhaul/world_options_snapshot.py')
     config = common._json(files['launcher/launcher_config.json'], 'launcher configuration')
     config.update(runtime_sha256=runtime_sha, package_spec_sha256=common._sha(files['world/world_patch.json']),
                   world_options_version=VERSION, food_enabled=food, generator_id=generator_id())
@@ -94,7 +94,7 @@ def _manifest(source, copy, food, files, engine, *, bug_fixes_enabled=False, ing
                 source_root=source, copy_root=copy, food_enabled=food,
                 runtime_sha256=runtime, engine_plan_sha256=engine, generator_id=generator_id(),
                 feature_versions={'world_settings': VERSION, **({'food_overhaul': '0.5.0'} if food else {}),
-                                  **({'bug_fixes': '1.2'} if bug_fixes_enabled else {})},
+                                  **({'bug_fixes': '1.3'} if bug_fixes_enabled else {})},
                 frozen_world_spec_sha256=common.FROZEN_WORLD_SPEC_SHA256,
                 files={name: common._sha(value) for name, value in sorted(files.items())},
                 actual_game_test_performed=False, **stock._bug_fix_manifest(bug_fixes_enabled),

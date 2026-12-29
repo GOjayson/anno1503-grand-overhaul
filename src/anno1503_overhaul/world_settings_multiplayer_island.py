@@ -123,16 +123,46 @@ def inline_island(template: bytes, row: dict, ore_slots: int, ware_types: bytes,
     return _chunk(b"INSEL5", b"".join(records))
 
 
+def _verify_resource_limits(ordinary: list[dict], settings: dict) -> None:
+    """Recount hard limits separately from the native planner replay."""
+    counts = [0] * 15
+    for row in ordinary:
+        crops, minerals = row["cropMask"] & 0xFF6, row["mineralMask"] & 0x2F
+        if (crops.bit_count() > (settings["cropCap"] or 10)
+                or minerals.bit_count() > (settings["mineralCap"] or 5)):
+            raise ValueError("An uninhabited island exceeds its crop or mineral limit.")
+        for i, bit in enumerate((2, 4, 16, 32, 64, 128, 256, 512, 1024, 2048, 1, 2, 4, 8, 32)):
+            if (crops if i < 10 else minerals) & bit:
+                counts[i] += 1
+    if any(not settings[f"resourceMin{i}"] <= count <= settings[f"resourceMax{i}"]
+           for i, count in enumerate(counts)):
+        raise ValueError("The number of uninhabited islands with a resource differs from the preview limits.")
+
+
 def verify_starting_resources(rows: list[dict], catalogue: list[dict],
-                              ship_tiles: tuple[tuple[int, int, int], ...], size: int) -> None:
-    """Verify the native nearest-island resource guarantee for each starting fleet."""
+                              ship_tiles: tuple[tuple[int, int, int], ...], size: int, *,
+                              settings: dict | None = None) -> None:
+    """Verify native limits and start guarantees using the same ordinary islands."""
+    from .world_selection2 import _TERRAIN
+
+    ordinary = [row for row in rows if not row.get("cultures") and not catalogue[row["templateIndex"]]["fields"][6]]
+    basics = settings is None or settings["guaranteeBasics"]
+    food = settings.get("foodGuarantees", 0) if settings else 0
+    if settings and settings.get("resourceOverride") == 1:
+        _verify_resource_limits(ordinary, settings)
+    if not basics and not (food & 31):
+        return
     radius_squared = max(size // 4, 128) ** 2
-    fertile = {row["id"] for row in rows
+    fertile = {row["id"] for row in ordinary
                if row["climate"] and catalogue[row["templateIndex"]]["fields"][8]}
-    diagnostic = "Every starting fleet needs nearby grain, flax, potatoes, iron and salt."
+    diagnostic = ("Every starting fleet needs nearby grain, flax, potatoes, iron and salt."
+                  if basics else "The selected food guarantees need an uninhabited starting island.")
     if not fertile:
         raise ValueError(diagnostic)
-    for x, y, island in ship_tiles:
+    for owner, (x, y, island) in enumerate(ship_tiles):
+        require = food & 31 if not owner or food & 32 else 0
+        if not basics and not require:
+            continue
         # Native World Settings truncates its centre-of-tile ship positions.
         # Decode has already fixed row order to the stable native island IDs.
         def to_ship(row):
@@ -140,20 +170,27 @@ def verify_starting_resources(rows: list[dict], catalogue: list[dict],
                     max(0, row["y"] - y, y - row["y"] - row["height"]) ** 2)
 
         if island == NO_START_ISLAND:
-            anchor = min((row for row in rows if row["id"] in fertile), key=to_ship)
+            anchor = min((row for row in ordinary if row["id"] in fertile), key=to_ship)
             if to_ship(anchor) > radius_squared:
                 raise ValueError(diagnostic)
-        elif 0 <= island < len(rows):
+        elif 0 <= island < len(rows) and rows[island] in ordinary:
             anchor = rows[island]
         else:
             raise ValueError(diagnostic)
         crops = minerals = 0
-        for row in rows:
+        for row in ordinary:
             dx = max(0, row["x"] - anchor["x"] - anchor["width"], anchor["x"] - row["x"] - row["width"])
             dy = max(0, row["y"] - anchor["y"] - anchor["height"], anchor["y"] - row["y"] - row["height"])
             if dx * dx + dy * dy <= radius_squared:
                 if row["id"] in fertile:
                     crops |= row["cropMask"]
                 minerals |= row["mineralMask"]
-        if crops & 0x1009 != 0x1009 or minerals & 5 != 5:
+        if basics and (crops & 0x1009 != 0x1009 or minerals & 5 != 5):
             raise ValueError(diagnostic)
+        if require & 1 and (anchor["id"] not in fertile or not anchor["cropMask"] & 0x1000):
+            raise ValueError("The starting island lacks fertile land for potatoes.")
+        if require & 2 and not (_TERRAIN[anchor["templateIndex"]] & 0xF00):
+            raise ValueError("The starting island lacks the requested flat shoreline.")
+        needed = (1 if require & 4 else 0) | (256 if require & 8 else 0) | (16 if require & 16 else 0)
+        if crops & needed != needed:
+            raise ValueError("The starting region lacks one of the requested food crops.")

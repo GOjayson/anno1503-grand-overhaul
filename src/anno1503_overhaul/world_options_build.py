@@ -31,8 +31,8 @@ PINNED_RUNTIMES = {
     'world-only': '9a55e5bd6450bee84043f3dfe977defbc40fda10fd7ef9bae7422a964d08f362',
     'food-world': 'a73a048002265774a1007a621822e230981819f19c391c646857ea23739291b8',
 }
-PUBLIC_WORLD_RUNTIME_SHA256 = '818bd00cd22acebf17cfcd414c5129aade4b32481d79449487b99ef388f32bc4'
-CULTURE_WORLD_RUNTIME_SHA256 = '4cd23f5ed5af9fdc50e3d09fc633112705632c9b4f3f0e7ae8398827c21c6cc4'
+PUBLIC_WORLD_RUNTIME_SHA256 = '1aed4b070356ca00725bc9e324ca93e127e89cfab195e1f5df258edc555f205c'
+CULTURE_WORLD_RUNTIME_SHA256 = 'fee68be48932c698957e0821505692b58a045dc3c2fd4c2b4fa92f9e7cad8195'
 PINNED_GENERATOR = 'ws6-eb699b0c8b3d23da9c9d3e197e8ad0e2b961562bc51e83d0ef3ad8b03a567a1c'
 REQUIRED_EXPORTS = old.REQUIRED_EXPORTS | {'WorldSettingsSettingsSize', 'WorldSettingsBuildPlan',
     'WorldSettingsPlanCount', 'WorldSettingsPlanIsland', 'WorldSettingsStartingIslandEligible',
@@ -434,6 +434,12 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
             # Stock public single-player already staged this transform.
             stage_terra_minerals(files)
         navy_world._chart_sources(files)
+    # Only current public profiles share the Atlas editor and v8 settings.
+    atlas = (ROUTE_UNIT in UNITS and _public_inputs is not None and (not _multiplayer_preview or unified)
+             and (not _food06_profile or _alcohol))
+    if atlas and not _navy_overhaul and (_food06_profile or unified):
+        # These profiles also launch custom solo worlds, without Navy's staging step.
+        stage_terra_minerals(files)
     required_exports = REQUIRED_EXPORTS
     if _multiplayer_preview:
         if _multiplayer_food_world is not None:
@@ -503,6 +509,21 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
             apply_unified_visibility(files)
             apply_unified_scene(files)
             required_exports |= {'WorldSettingsEnterMultiplayerMenu', 'WorldSettingsCreateScene'}
+    if atlas:
+        from .world_atlas import apply_singleplayer_atlas
+        from .world_options_snapshot import LIVING_SETTINGS_SIZE, LIVING_SNAPSHOT_SIZE
+        from .world_update2 import apply_update2
+        from .world_update3 import apply_update3
+        apply_singleplayer_atlas(files)
+        apply_update2(files, navy=_navy_overhaul, unified=unified)
+        apply_update3(files, food=_food06_profile, navy=_navy_overhaul, unified=unified)
+        if unified:
+            from .unified_visibility import apply_unified_atlas_sight
+            apply_unified_atlas_sight(files)
+        from .world_update4 import apply_update4
+        apply_update4(files, food=_food06_profile, navy=_navy_overhaul, unified=unified)
+        if unified:
+            required_exports.add('WorldSettingsLivingMatch')
     compiler_options = ({'creationflags':subprocess.CREATE_NO_WINDOW}
                         if _public_inputs is not None and os.name == 'nt' else {})
     version = subprocess.check_output([str(zig), 'version'], text=True, **compiler_options).strip()
@@ -537,8 +558,8 @@ def _build_options_runtime(profile, game, tools=None, *, output=None, publish=Fa
                or name.startswith('developer/source/') and name.endswith(('.c', '.h', '.inc'))
                and name in {n.removeprefix(old.SOURCE_PREFIX) for n in compiled}}
     report = dict(schema_version=1, version=VERSION, profile=profile, generator_id=generation,
-                  created_at=datetime.now(timezone.utc).isoformat(), settings_size=SETTINGS_SIZE,
-                  preview_snapshot_size=PREVIEW_SIZE, engine_plan_sha256=_sha(files[old.ENGINE_PLAN]),
+                  created_at=datetime.now(timezone.utc).isoformat(), settings_size=LIVING_SETTINGS_SIZE if atlas else SETTINGS_SIZE,
+                  preview_snapshot_size=LIVING_SNAPSHOT_SIZE if atlas else PREVIEW_SIZE, engine_plan_sha256=_sha(files[old.ENGINE_PLAN]),
                   native_preimage_proof=proof, imported_compiled_source_sha256=compiled,
                   staged_compiled_source_sha256=closure,
                   transformations=[dict(path=n, before_sha256=_sha(original[n]) if n in original else None,

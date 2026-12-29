@@ -163,7 +163,9 @@ def _launcher_recipe(files: dict[str, bytes], source_game: str, copy_game: str) 
     context=_source('client_context.py')
     context=common._replace(context,b'from .filesystem import ',b'from managed_filesystem import ','client context')
     context=common._replace(context,b'from .processes import ',b'from managed_processes import ','client context')
+    context=common._replace(context,b'from .seagulls import ',b'from managed_seagulls import ','client context')
     files['launcher/client_context.py']=context
+    files['launcher/managed_seagulls.py']=_source('seagulls.py')
     files['launcher/managed_filesystem.py']=_source('filesystem.py')
     files['launcher/managed_processes.py']=_source('processes.py')
     files['launcher/source_readiness.py']=b'''"""Exact native inputs for a read-only ordinary Ubisoft main-menu probe."""
@@ -201,6 +203,7 @@ def build_source_probe(package,spec):
         try:
             start_game(self.uri,self.normal_source,self.inputs['source'],self.source_probe,
                        copy_probe=self.native,event=self.event,
+                       bug_fixes_version=self.spec.get('bug_fixes',{}).get('version'),
                        progress=lambda message:self.event('handoff_progress',dict(message=message)))
         finally:
             self.source_probe.close()'''),name)
@@ -281,7 +284,7 @@ def _manifest(source: str,copy: str,files: dict[str,bytes], *, bug_fixes_enabled
     return dict(schema_version=1,kind=KIND,profile=PROFILE,adapter_version=VERSION,
                 food_enabled=False,source_root=source,input_source_root=source,copy_root=copy,host_root=copy,
                 feature_versions={'world_settings':'0.3.0-world-only','launcher':'1.0.0-world-only',
-                                  **({'bug_fixes': '1.2'} if bug_fixes_enabled else {})},
+                                  **({'bug_fixes': '1.3'} if bug_fixes_enabled else {})},
                 runtime_sha256=runtime_sha,engine_plan_sha256=engine_sha,
                 frozen_world_spec_sha256=common.FROZEN_WORLD_SPEC_SHA256,
                 files={name:common._sha(data) for name,data in sorted(files.items())},

@@ -34,7 +34,7 @@ RELEASE_VERSION = '0.13.0-beta.1'
 BUNDLED_FEATURES = ('world_settings', 'food_overhaul', 'bug_fixes', 'culture_buildings', 'lan_multiplayer',
                     'navy_overhaul', 'ingame_help')
 FEATURE_VERSIONS = {'world_settings': '0.9.0-beta.1', 'food_overhaul': '0.6.0-dev.1',
-                    'bug_fixes': '1.2', 'navy_overhaul': '0.2.0-dev.12'}
+                    'bug_fixes': '1.3', 'navy_overhaul': '0.2.0-dev.12'}
 _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in (
     'frozen_runner', 'legacy_worker', 'installer', 'selector', 'filesystem', 'packages',
     'vanilla', 'beta_package', 'beta_inputs', 'beta_paths', 'compiler', 'compiler_diagnostics',
@@ -46,7 +46,7 @@ _MODULAR_SOURCES = frozenset('src/anno1503_overhaul/' + name + '.py' for name in
     'food_world_ai', 'food_world_backend', 'food_world_bug_fixes', 'food_world_package',
     'food_world_policy', 'food_world_runtime', 'food_world_public', 'food_world_public_ai',
     'food_launch', 'ambient_sound', 'city_statistics',
-    'ambient_sound_baselines', 'bug_fixes', 'bug_fixes_launch',
+    'ambient_sound_baselines', 'bug_fixes', 'bug_fixes_launch', 'seagulls',
     'ingame_help', 'help_baselines', 'help_food', 'help_navy', 'help_topics',
     'navy', 'navy_install', 'navy_layers', 'navy_native', 'navy_atlas', 'navy_badges',
     'navy_combat', 'navy_gauge', 'navy_holds', 'navy_merchant', 'navy_preview', 'navy_quarters', 'navy_world',

@@ -32,7 +32,7 @@ The **v0.12.0-beta.1** ZIP predates the Navy and Help checkboxes.
 | [Culture Buildings](docs/CULTURE_BUILDINGS.md) | Open **Ornaments → Cultural Buildings** in a classic or Add-On world. |
 | [Local-host multiplayer](docs/MULTIPLAYER.md) | Open **Multiplayer → Custom**. Choose **LAN Server** on one computer and **LAN Client** on the other. |
 | [Food overhaul](docs/FOOD_OVERHAUL.md) | Setup installs the latest supported Food version (currently 0.6). Start a new world. A house's Food bar shows how much of its diet has been delivered. |
-| [Bug Fixes](docs/BUGFIX_RESEARCH.md) | Enable the quest and sound corrections. With Food 0.6 this also corrects repeating population announcements. |
+| [Bug Fixes](docs/BUGFIX_RESEARCH.md) | Correct the King of Ore quest, quiet loud effects and keep seagulls from piling up on ships and buildings. With Food 0.6 this also corrects repeating population announcements. |
 | [Navy Overhaul](docs/NAVY_OVERHAUL.md#navy-in-setup) (v0.13) | Stop a ship at your shipyard and open **Captain → Shipyard**. Save in a new slot. |
 | [In-game help](docs/INSTALLER.md#in-game-help) (v0.13) | Press **F1** and open **Grand Overhaul** to browse the features installed on this copy. |
 
@@ -55,6 +55,8 @@ closes the temporary launch menu after handoff. The
 </details>
 
 ## What you can customize
+
+**On this branch** the [World Settings editor](docs/WORLD_SETTINGS_EDITOR.md) lets you shape climates and waterways, adjust uninhabited island counts, and lock, move, rotate or replace islands. Save a world code or explore one tile at a time with a hidden chart. With Navy enabled, you can choose a starting captain. The current combined Local-host multiplayer build includes the editor too. Multiplayer gameplay is untested for these updates. The existing beta download keeps the earlier menu shown below.
 
 In a single-player endless game, **Custom world** opens the World Settings
 menu. Preview or regenerate the map, reuse a seed, or load a preset.

@@ -42,7 +42,8 @@ class AmbientSoundTests(unittest.TestCase):
     def test_every_locale_has_the_same_targets_and_its_own_voices(self):
         plans = [localized_sample_baselines(locale) for locale in KING_OF_ORE_LOCALES]
         expected = plans[0].keys()
-        self.assertEqual(len(expected), 118)
+        self.assertEqual(len(expected), 122)
+        self.assertTrue({'Moewe1.wav', 'Moewe2.wav', 'Moewe3.wav', 'Moewe4.wav'} <= _QUIETER_EFFECTS)
         self.assertTrue(_QUIETER_EFFECTS <= expected)
         for plan in plans:
             self.assertEqual(plan.keys(), expected)

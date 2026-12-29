@@ -278,7 +278,7 @@ class FoodHandoffTests(unittest.TestCase):
         self.assertIs(result, child)
         closed.assert_called_once()
         start.assert_called_once_with("uplay://launch/fixture/0", Path("original"), Path("managed"), source,
-            copy_probe=copied, event=event, progress=progress, timeout=120)
+            copy_probe=copied, event=event, progress=progress, timeout=120, bug_fixes_version=None)
         source.close.assert_called_once()
         copied.close.assert_called_once()
         self.assertIn("NEW", progress.call_args.args[0])

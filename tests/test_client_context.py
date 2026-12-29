@@ -184,6 +184,25 @@ class ClientContextTests(unittest.TestCase):
         launch = stack.enter_context(patch.object(context, 'launch_copy', side_effect=initialize))
         return source, target, probe, captured, route, capture, close_menu, launch
 
+    def test_seagulls_only_apply_at_the_fresh_copy_menu_with_bug_fixes_13(self):
+        for version in (None, '1.2', '1.3'):
+            with self.subTest(version=version), patch('anno1503_overhaul.seagulls.apply_at_menu') as apply:
+                source, target, probe, *_ = self._bridge_fixture()
+                child = context.start_game('uplay://launch/123/0', source, target, probe,
+                                           copy_probe=probe.copy_probe, timeout=10,
+                                           bug_fixes_version=version)
+                if version == '1.3':
+                    apply.assert_called_once()
+                    game, root, observer, identity, confirm = apply.call_args.args
+                    self.assertEqual((game, root, observer), (child, target, probe.copy_probe))
+                    self.assertEqual(identity, (8, 116444736000001200, 24, 32))
+                    confirm()
+                    probe.copy_probe.mode = 'waiting'
+                    with self.assertRaises(context.ContextError):
+                        confirm()
+                else:
+                    apply.assert_not_called()
+
     def test_bridge_uses_normal_client_then_only_closes_its_verified_fresh_menu(self):
         source, target, probe, captured, route, capture, close_menu, launch = self._bridge_fixture()
         events = []

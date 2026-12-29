@@ -41,7 +41,7 @@ _LEGACY_IMPORT_FILES = {
     'activation/activate_world_settings.py', 'activation/module_checks.py',
     'activation/pe_exports.py', 'activation/preflight.py', 'activation/preview_snapshot.py',
 }
-_FLAT_HELPER_IMPORTS = ('launcher_core', 'managed_filesystem', 'managed_processes',
+_FLAT_HELPER_IMPORTS = ('launcher_core', 'managed_filesystem', 'managed_processes', 'managed_seagulls',
     'client_context', 'native_ready', 'source_readiness', 'world_mod', 'preflight',
     'module_checks', 'pe_exports', 'preview_snapshot', 'activate_world_settings')
 

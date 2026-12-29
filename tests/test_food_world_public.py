@@ -158,7 +158,7 @@ class PublicFoodWorldTests(unittest.TestCase):
         self.assertTrue(checked['bug_fixes_enabled']);self.assertTrue(checked['food_enabled'])
         self.assertTrue(checked['city_statistics_guard'])
         self.assertEqual((self.output/public.food.WELT_PAYLOAD).read_bytes(), self.guarded_welt)
-        self.assertEqual(checked['feature_versions']['bug_fixes'],'1.2')
+        self.assertEqual(checked['feature_versions']['bug_fixes'],'1.3')
         spec=json.loads((self.output/'world/world_patch.json').read_bytes())
         self.assertEqual(spec['bug_fixes'],recipe)
         self.assertEqual(spec['native_sha256'],self.guarded_host)

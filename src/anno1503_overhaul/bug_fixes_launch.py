@@ -64,6 +64,7 @@ def verify_bug_fixes_installation(copy_game: Path) -> dict:
     if file_sha(safe_child(root, 'AnnoScene.dll', exists=True)) != copy_native['AnnoScene.dll']:
         raise installer.InstallerError('The Bug Fixes copy uses an unsupported Scene module.')
     return dict(source_root=source, copy_root=root, package_root=package,
+                bug_fixes_version=metadata['feature_versions']['bug_fixes'],
                 source_inputs=menu_observer_inputs(source, exe_sha, source_native),
                 copy_inputs=menu_observer_inputs(root, exe_sha, copy_native))
 
@@ -75,7 +76,8 @@ def launch_bug_fixes(copy_game: Path, *, progress=None):
     try:
         source = verified['source_root']
         return start_game(find_registered_uri(source), source, verified['copy_root'],
-                          source_probe, copy_probe=copy_probe, progress=progress)
+                          source_probe, copy_probe=copy_probe, progress=progress,
+                          bug_fixes_version=verified['bug_fixes_version'])
     finally:
         source_probe.close()
         copy_probe.close()

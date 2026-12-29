@@ -104,13 +104,16 @@ int main(void){
  DWORD old;
  assert(VirtualProtect(ore[1],4096,PAGE_READONLY,&old));
  check(terra,0,0);
+ check(wsVisibilityEncode(1,0),0,0);
  assert(VirtualProtect(ore[1],4096,PAGE_READWRITE,&old));
  check(0,1,0);  /* no visibility policy */
  for(int enemy=0;enemy<2;enemy++){
-  check(wsVisibilityEncode(1,enemy),1,0);check(wsVisibilityEncode(2,enemy),1,0);
-  check(wsVisibilityEncode(0,enemy),1,1);
-  check(wsVisibilityEncode(0,enemy),1,1);
-  for(int i=0;i<6;i++)AT(uint32_t,ore[i],0x3c)=mask[i];
+  check(wsVisibilityEncode(2,enemy),1,0);
+  for(int map=0;map<=1;map++){
+   check(wsVisibilityEncode(map,enemy),1,1);
+   check(wsVisibilityEncode(map,enemy),1,1);
+   for(int i=0;i<6;i++)AT(uint32_t,ore[i],0x3c)=mask[i];
+  }
  }
  for(int i=0;i<6;i++)assert(VirtualFree(ore[i],0,MEM_RELEASE));
  return 0;

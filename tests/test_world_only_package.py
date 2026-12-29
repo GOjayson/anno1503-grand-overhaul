@@ -32,7 +32,7 @@ def native(machine=0x8664):
 
 def bug_fix_recipe_fixture(stack):
     """Substitute the separately tested original-asset transform boundary."""
-    recipe = dict(version='1.2', quests=[dict(locale='Nl', path='Languages/Nl/quest.htm',
+    recipe = dict(version='1.3', quests=[dict(locale='Nl', path='Languages/Nl/quest.htm',
         before_sha256='a'*64, after_sha256='b'*64, scene_path='Languages/Nl/scene.sze',
         scene_sha256='c'*64)], sounds=[dict(path='Languages/Nl/Samples/fixture.wav',
         before_sha256='d'*64, after_sha256='e'*64)], files=[])
@@ -125,7 +125,7 @@ class WorldOnlyPackageTests(unittest.TestCase):
         self.assertTrue(checked['bug_fixes_enabled'])
         self.assertFalse(checked['food_enabled'])
         self.assertNotIn('food_overhaul', checked['feature_versions'])
-        self.assertEqual(checked['feature_versions']['bug_fixes'], '1.2')
+        self.assertEqual(checked['feature_versions']['bug_fixes'], '1.3')
         spec = json.loads((self.output / 'world/world_patch.json').read_bytes())
         self.assertEqual(spec['bug_fixes'], recipe)
         self.assertEqual(len(spec['introduced_files']), 19)
@@ -166,10 +166,14 @@ class WorldOnlyPackageTests(unittest.TestCase):
         self.assertIn(b'self.find_uri(self.normal_source)',text)
         self.assertIn(b"start_game(self.uri,self.normal_source,self.inputs['source'],self.source_probe",text)
         self.assertIn(b'copy_probe=self.native',text)
+        self.assertIn(b"bug_fixes_version=self.spec.get('bug_fixes',{}).get('version')", text)
         self.assertNotIn(b'os.startfile(self.uri)',text)
         self.assertIn(b'self.source_probe.close()',text)
         context=(self.output/'launcher/client_context.py').read_bytes()
         self.assertIn(b'from managed_filesystem import ',context)
+        self.assertIn(b'from managed_seagulls import ',context)
+        self.assertEqual((self.output/'launcher/managed_seagulls.py').read_bytes(),
+                         (ROOT/'src/anno1503_overhaul/seagulls.py').read_bytes())
         self.assertNotIn(b'from .filesystem import ',context)
         self.assertEqual((self.output/'launcher/managed_processes.py').read_bytes(),(ROOT/'src/anno1503_overhaul/processes.py').read_bytes())
 

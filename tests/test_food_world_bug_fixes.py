@@ -49,7 +49,7 @@ class CombinedBugFixRecipeTests(unittest.TestCase):
 
     def test_real_transforms_define_exact_file_scope_sizes_and_fingerprints(self):
         recipe = food_world_bug_fixes.recipe(self.source)
-        self.assertEqual(recipe['version'], '1.2')
+        self.assertEqual(recipe['version'], '1.3')
         expected = {self.quest_path: (self.quest, bug_fixes.fix_king_of_ore(self.quest)),
                     self.sound_path: (self.sound, ambient_sound.attenuate_wav(self.sound, 10, name=self.sound_path))}
         self.assertEqual({item['path'] for item in recipe['files']}, set(expected))

@@ -16,6 +16,7 @@ _DONOR_LIMIT = 64 * 1024
 _HEAD_COLOR = 16 + 76
 _SHIP_OFFSET = 104
 _CPU_COLORS = (5, 6, 8)
+NEW_WORLD_LAYOUT = 6
 
 
 def read_donor(game: Path, difficulty: int) -> bytes:
@@ -48,9 +49,13 @@ def _profiles(chunks: list[tuple[bytes, bytes]]) -> tuple[bytes, tuple[int, ...]
     return table[:-128], unpack_from("<32i", fields[-1][1])
 
 
-def _ships_near_islands(plan, starts, venetian, origins, reserve, *, kind="computer"):
+def _ships_near_islands(plan, starts, venetian, origins, reserve, *, kind="computer", catalogue=None):
     settings = plan["settings"]
     world = settings["worldSize"]
+    western = settings.get("layoutStyle") == NEW_WORLD_LAYOUT
+    if western and catalogue is None:
+        raise ValueError("New World starts require the verified island catalogue.")
+    eastern_limit = world // 2 if western else world
     margin = reserve + settings["spacing"]
     islands = plan["islands"]
     occupied = [(x, y) for x, y, _ in starts] + [venetian]
@@ -61,6 +66,10 @@ def _ships_near_islands(plan, starts, venetian, origins, reserve, *, kind="compu
             continue
         left, top = island["x"], island["y"]
         width, height = island["width"], island["height"]
+        if western:
+            fields = catalogue[island["templateIndex"]]["fields"]
+            if left + width > eastern_limit or fields[3] or fields[6] or not fields[8]:
+                continue  # Match native western starts on fertile, unoccupied coasts.
         outside_x = ((left - margin - 1) // 8 * 8, (left + width + margin + 7) // 8 * 8)
         outside_y = ((top - margin - 1) // 8 * 8, (top + height + margin + 7) // 8 * 8)
         for fraction in (1, 2, 3):
@@ -72,7 +81,7 @@ def _ships_near_islands(plan, starts, venetian, origins, reserve, *, kind="compu
 
     def clear(point):
         x, y = point
-        return (reserve <= x < world - reserve and reserve <= y < world - reserve
+        return (reserve <= x < eastern_limit - reserve and reserve <= y < world - reserve
                 and all(not (x - margin < row["x"] + row["width"] and row["x"] <= x + margin
                              and y - margin < row["y"] + row["height"] and row["y"] <= y + margin)
                         for row in islands))
@@ -147,7 +156,7 @@ def _donor_seats(donor_chunks, seats):
     return headers, spawns, controllers, origins
 
 
-def computer_player_records(read_donor, base, plan, starts, venetian, reserve):
+def computer_player_records(read_donor, base, plan, starts, venetian, reserve, *, catalogue=None):
     """Return the profile table, native HEAD/spawn records, and start positions."""
     difficulty = plan["settings"]["difficulty"]
     count = plan["settings"]["aiCount"]
@@ -181,7 +190,8 @@ def computer_player_records(read_donor, base, plan, starts, venetian, reserve):
         raise ValueError("The scene does not have capacity for the computer players' ships.")
     defaults = list(current_defaults)
     adjusted = []
-    locations = tuple(_ships_near_islands(plan, starts, venetian, [origins[seat] for seat in ordered_seats], reserve))
+    locations = tuple(_ships_near_islands(plan, starts, venetian, [origins[seat] for seat in ordered_seats],
+                                          reserve, catalogue=catalogue))
     for seat, (x, y, _) in zip(ordered_seats, locations, strict=True):
         defaults[seat] = selected_defaults[seat]
         data = bytearray(spawns[seat])

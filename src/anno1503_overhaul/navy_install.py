@@ -19,19 +19,19 @@ _LAN_FRAME = {
 _LAN_WORLD = '9a45d92cfe16c3b25f14cb64461afb3d42303f666991b12308fec7e886238bea'
 # Adapter embeds its World Settings runtime identity, if selected.
 _ADAPTERS = {
-    '91d14e3b79107a600d100d3b6683183d9f1af5c0ee222e6b0c8885962353a684':
-        '133d01dbd98380d0f3c029310699c72386fcf7e04360aabaa7b672d1155efdc9',
-    '1e3c6306306747645660334cd798be20f8e832a98bdc165eb18e662371dd2621':
-        '41b06b005a0b054cf60e8749b051e70ea2bfc88a716710024783061af1ca9a8a',
-    '2578a8ecfd6ebd3bbd93fa05ed11a44007861137f2287ad869d4dfa54c4de39d':
-        '83e20a01bfda32de5242eaa25c5dadfc7bd2661274a05779b42d83e8953c9cee',
-    '9138e0a54db9925702fad2be2af6e88b8ef8b4b33ce9da02d833ad57eaf7c494':
-        '10a9ad96cbf394f2a937231c00f4343cb719b57ab526caf7897dbdc6c16d7aec',
+    '2a0fbba569fc3b934a8628428503e55b5027941457c49616403017bff522568b':
+        '13dbb437225de00f847c3f02172c493d6888f2fbb6034029be344543fdc8831e',
+    '1edf7dfcf516b2e37f5565c06d4d718c6d85ea5b0476f1898c8dcaca416a793d':
+        '71b0d7cd1da5f3bfcc82661786bf3972358c8190752b6c710cda306e26fcb9ea',
+    'e73cd181268e4c2e29b4354778f7d7e5164d5eb592a06dd37c417b5ec156160a':
+        '2fe3eae11b65022b73e3af9170246f0438d3630e615ca7594f4fc72b5febc891',
+    '207043c0ee5b9af15986e19ea71b89db2b34fb5016f66dc8c83eeb5b37e77ae2':
+        '0d0abf6a4bc4aa3b69f4390539378616760537366d246575e6d303e76df0e2d3',
     None: '602f0019a0dd283bfafeef73aef92e6d36d4323adb6c40f7687c2dbd3526b907',
-    '486b7819796a23dc4ee9c7b3efe1614eb1431eda74d80e2ff7a0d5eeebf7a5a0':
-        '1d05a0ad3a400d496b1e59f1bb9ea90cc8c28812f9381bd7526937a17f45c38e',
-    '92b21c25b84d6e44fee6feac5562a76d3ea900e748ba8fdd025054de1e74e8f3':
-        'a7e0efe7ef5df031c8cd83f3af89895527bceb50b30abad7d0bac7eed8a5cb0f',
+    'bd4e9d2feaefe6a93e4055d39f5ae6dee5676adcefdca0d2aa0d835c380ea125':
+        '786be7b697cffa086f9dc6321ddae21c8efe6668251a390b1eee77132d4fe127',
+    '718bc1a7db97690495d48e60dbb9a8ea6bf2102bde85de46d4c7922948114f58':
+        '3fbe3fcc1a4a416874e88972a62b5390d191390870eb382bd98cc3f7ce56630d',
 }
 
 
@@ -137,14 +137,58 @@ def apply_navy(source, changes, workspace, flags, compiler):
     changes.apply({**updates, **added}, replaces=updates, creates=added)
 
 
-def _world_files(flags):
+# A prior managed solo copy must still launch and restore with its original
+# preview reader. These are the six exact v7 Navy hosts (Food, city guard,
+# then Culture off/on). Never use them for a new build or a network adapter.
+_V7_SOLO = {
+    (False, False): (
+        '0ef47d9c885c3e45ae3fb50e2edb4d1c5ac01d055ef082019689c65fe7b9e52e',
+        'a03ed640fddec2bb06ff99537408662254a8e669e5cd573fefda2f1be73f2e5a',
+    ),
+    (True, False): (
+        '07e66dc5fd1e04050269cb326f61a30b13f280905639ed31f2e7e6fb2ceee658',
+        '733f4b3ffe7570ca3d011e906ed92039ec9c6aeca8496ceaa565f53869941ae5',
+    ),
+    (True, True): (
+        '0dcfab8f7bb7ca34709b3dfc01ddee0e076b8b27914e0de6259309e36a0ffcea',
+        '1a1e1d88bcff3cf22b9ac32440840bd413603bdf89544422a3e91f60dc7344a2',
+    ),
+}
+
+# The original and balanced Update 3 installations share the v8 preview
+# layout. Both require the exact Food + Navy single-player profile.
+_V8_FOOD_NAVY = (
+    '48f60d24b38cb533ae5d858eacb5f9305f671f3c30a63adbccad75c1ae0fd493',
+    '313ee56110d82a0ade8f17fb7d9c9135232ea0eb1b0a7f5fa17edbfe583fc857',
+    'a1f3df28c5ddad6263456bcfe11c7c8400cdf68f4a6feca6ff312ed6c42cbeb5',
+)
+
+# The first Update 4 test copy has the same v9 preview layout as current builds.
+_V9_FOOD_NAVY = (
+    '8978bce938605ca610f66bb8b827925c5c3676855e9f2fe70d458dd25c1599ac',
+)
+
+
+def _v7_solo_pin(flags):
+    food = flags['food_overhaul']
+    return _V7_SOLO[food, food and flags['bug_fixes']][flags['culture_buildings']]
+
+
+def _world_files(flags, *, installed_pin=None):
     from . import beta_inputs, food_world_ai, food_world_runtime
     from .unified_world import ENGINE_PLAN, WORLD_RUNTIME
     food = flags['food_overhaul']
     private = food_world_ai.OUTPUT_SHA256 if food else beta_inputs._CURRENT_AI
     engine = (food_world_runtime.engine_plan_hash(flags['bug_fixes'], alcohol=True)
               if food else WORLD_ONLY_ENGINE_PLAN_SHA256)
-    return {ENGINE_PLAN: engine, WORLD_RUNTIME: _runtime_pin(flags),
+    current = _runtime_pin(flags)
+    if installed_pin is not None and installed_pin != current:
+        retained_food = (installed_pin in _V8_FOOD_NAVY + _V9_FOOD_NAVY and
+                         {k for k, v in flags.items() if v} == {'world_settings', 'food_overhaul', 'navy_overhaul'})
+        if flags['lan_multiplayer'] or not (installed_pin == _v7_solo_pin(flags) or retained_food):
+            raise ValueError('This Navy copy needs its matching World Settings runtime.')
+        current = installed_pin
+    return {ENGINE_PLAN: engine, WORLD_RUNTIME: current,
             **{'WorldSettingsAI/' + name: value for name, value in private.items()}}
 
 
@@ -181,7 +225,7 @@ def verify_install(root, record, journal):
     required = {**pins}
     if flags['world_settings']:
         from .beta_inputs import derive_beta_assets
-        required.update(_world_files(flags))
+        required.update(_world_files(flags, installed_pin=entries.get(WORLD_RUNTIME, {}).get('after_sha256')))
         assets, _ = derive_beta_assets(source)
         required.update({name.removeprefix('assets/'): sha256(data).hexdigest() for name, data in assets.items()})
     if file_sha(safe_child(root, 'Anno1503.exe', exists=True)) != STOCK_SHA256['Anno1503.exe']:
@@ -223,8 +267,15 @@ def prepare_activation(root, flags, pins):
     from .unified_launch import _bind_transaction, _transaction
     from .unified_world import ENGINE_PLAN, WORLD_RUNTIME
     from .installer import INSTALL_RECORD
-    files = _world_files(flags)
-    tx = _transaction()
+    installed = file_sha(safe_child(root, WORLD_RUNTIME, exists=True))
+    files = _world_files(flags, installed_pin=installed)
+    tx = _transaction(geography=True)
+    if installed == _v7_solo_pin(flags):
+        from .world_options_snapshot import GEO_SNAPSHOT_SIZE
+        tx['SNAPSHOT_SIZE'] = GEO_SNAPSHOT_SIZE
+    elif installed in _V8_FOOD_NAVY:
+        from .world_options_snapshot import ECON_SNAPSHOT_SIZE
+        tx['SNAPSHOT_SIZE'] = ECON_SNAPSHOT_SIZE
     tx['REQUIRED_NATIVE'].update({navy.LIBRARY.lower(), DISPLAY.lower()})
     tx.update(DLL=safe_child(root, WORLD_RUNTIME, exists=True),
               ENGINE_PLAN=safe_child(root, ENGINE_PLAN, exists=True),
@@ -257,7 +308,7 @@ def launch(root: Path, record: dict, *, progress=None):
         copy_inputs=food_launch.menu_observer_inputs(root, exe, pins)))
     try:
         child = start_game(food_launch.find_registered_uri(source), source, root, original,
-                           copy_probe=copied, progress=progress)
+                           copy_probe=copied, progress=progress, bug_fixes_version=record.get('bug_fixes_version'))
         if activate is not None:
             if installer._read_install(root) != record:
                 raise RuntimeError('The Navy profile changed during launch. Close and restart Anno.')

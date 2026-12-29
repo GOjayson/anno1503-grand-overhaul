@@ -92,16 +92,16 @@ class BugFixesInstallerTests(unittest.TestCase):
         filesystem.clone_game(self.source, self.copy, repo=self.repo)
         filesystem.update_copy_marker(self.copy, phase='vanilla', baseline='vanilla')
 
-    def add_sound_fixture(self, locale, samples):
-        path = f'Languages/{locale}/Samples/{SAMPLE_FILENAME}'
+    def add_sound_fixture(self, locale, samples, filename=SAMPLE_FILENAME):
+        path = f'Languages/{locale}/Samples/{filename}'
         source_file = self.source / path
         original = wav(samples)
         source_file.parent.mkdir(parents=True, exist_ok=True)
         source_file.write_bytes(original)
         self.source_files[path] = original
-        self.sound_baselines[locale] = {
-            SAMPLE_FILENAME: (len(original), hashlib.sha1(original, usedforsecurity=False).hexdigest()),
-        }
+        self.sound_baselines.setdefault(locale, {})[filename] = (
+            len(original), hashlib.sha1(original, usedforsecurity=False).hexdigest(),
+        )
 
     def add_english_fixture(self, stack):
         # A localized layout with a separate icon column, a split marker and
@@ -138,8 +138,11 @@ class BugFixesInstallerTests(unittest.TestCase):
             path = self.package / 'manifest.json'
             manifest = json.loads(path.read_bytes())
             manifest['schema_version'] = legacy_version
-            manifest['feature_versions'] = {'bug_fixes': {1: '1.0', 2: '1.1'}[legacy_version]}
-            manifest.pop('sounds')
+            manifest['feature_versions'] = {'bug_fixes': {1: '1.0', 2: '1.1', 3: '1.2'}[legacy_version]}
+            if legacy_version < 3:
+                manifest.pop('sounds')
+            else:
+                manifest['sounds'] = [sound for sound in manifest['sounds'] if sound['path'] == NL_SAMPLE]
             if legacy_version == 1:
                 quest, = manifest.pop('quests')
                 manifest['quest'] = {key: quest[key] for key in ('path', 'before_sha256',
@@ -157,20 +160,25 @@ class BugFixesInstallerTests(unittest.TestCase):
         return record
 
     def test_standalone_package_binds_source_copy_and_only_contains_recovery_spec(self):
+        self.add_sound_fixture('Nl', (-1000, 0, 1000), 'Moewe1.wav')
+        gull = 'Languages/Nl/Samples/Moewe1.wav'
         self.assertEqual(self.prepare(), self.package)
         manifest = packages.validate_package(self.package, self.source)
         self.assertTrue(manifest['verified'])
         self.assertEqual(manifest['kind'], packages.BUG_FIXES_PACKAGE_KIND)
         self.assertEqual(Path(manifest['source_root']), self.source)
         self.assertEqual(Path(manifest['copy_root']), self.copy)
-        self.assertEqual(manifest['schema_version'], 3)
-        self.assertEqual(manifest['feature_versions']['bug_fixes'], '1.2')
+        self.assertEqual(manifest['schema_version'], 4)
+        self.assertEqual(manifest['feature_versions']['bug_fixes'], '1.3')
         self.assertEqual(manifest['quests'], [{
             'locale': 'Nl', 'path': QUEST, 'before_sha256': digest(ORIGINAL_QUEST),
             'after_sha256': digest(bug_fixes.fix_king_of_ore(ORIGINAL_QUEST)),
             'scene_path': SCENE, 'scene_sha256': digest(ORIGINAL_SCENE),
         }])
         self.assertEqual(manifest['sounds'], [{
+            'path': gull, 'before_sha256': digest(self.source_files[gull]),
+            'after_sha256': digest(wav((-100, 0, 100))),
+        }, {
             'path': NL_SAMPLE, 'before_sha256': digest(self.source_files[NL_SAMPLE]),
             'after_sha256': digest(wav((-316, 0, 316))),
         }])
@@ -199,7 +207,7 @@ class BugFixesInstallerTests(unittest.TestCase):
                   for locale in bug_fixes.KING_OF_ORE_LOCALES
                   for name in localized_sample_baselines(locale)]
         record = dict(schema=1, copy_root=str(self.copy), source_root=str(self.source),
-                      baseline='vanilla', status='installed', bug_fixes_version='1.2',
+                      baseline='vanilla', status='installed', bug_fixes_version='1.3',
                       bug_fix_sounds=sounds)
         raw = json.dumps(record, indent=2).encode('utf-8')
         self.assertGreater(len(raw), 128 * 1024)
@@ -512,7 +520,7 @@ class BugFixesInstallerTests(unittest.TestCase):
             record, plan = self.install_all_mods_fixture(stack)
         self.assertEqual(record['changed_files'], 4)
         self.assertEqual(record['food_version'], installer.FOOD06_VERSION)
-        self.assertEqual(record['bug_fixes_version'], '1.2')
+        self.assertEqual(record['bug_fixes_version'], '1.3')
         self.assertEqual(record['bug_fix_quests'], plan['bug_fix_quests'])
         self.assertEqual(record['bug_fix_sounds'], plan['bug_fix_sounds'])
         self.assertEqual(installer.installed_launch_kind(record), 'food06-world')
@@ -534,6 +542,17 @@ class BugFixesInstallerTests(unittest.TestCase):
         self.assertEqual((self.copy / NL_SAMPLE).read_bytes(), self.source_files[NL_SAMPLE])
         self.assertEqual(save.read_bytes(), b'preserve all-mods progress')
         self.assertEqual(snapshot(self.source), self.source_files)
+
+    def test_food_legacy_record_does_not_require_gulls_or_allow_unclaimed_gull_edits(self):
+        with ExitStack() as stack:
+            record, _ = self.install_all_mods_fixture(stack)
+            self.sound_baselines['Nl']['Moewe1.wav'] = self.sound_baselines['Nl'][SAMPLE_FILENAME]
+            legacy = dict(record, bug_fixes_version='1.2')
+            installer._verify_food06_bug_fixes(self.copy, legacy)
+            journal = installer._verify_journal(self.copy)
+            journal['edits'].append({'name': 'Languages/Nl/Samples/Moewe1.wav'})
+            with self.assertRaisesRegex(installer.InstallerError, 'seagull'):
+                installer._verify_food06_bug_fixes(self.copy, legacy, journal)
 
     def test_all_mods_launcher_refuses_changed_assets_or_incoherent_feature_bindings(self):
         with ExitStack() as stack:
@@ -610,7 +629,7 @@ class BugFixesInstallerTests(unittest.TestCase):
             self.assertIs(installer.launch_installed_game(self.copy), process)
         uri.assert_called_once_with(self.source)
         handoff.assert_called_once_with('uplay://launch/fixture', self.source, self.copy,
-                                        source_probe, copy_probe=copy_probe, progress=None)
+                                        source_probe, copy_probe=copy_probe, progress=None, bug_fixes_version='1.3')
         verified = probes.call_args.args[0]
         self.assertEqual(verified['source_inputs']['source'], self.source)
         self.assertEqual(verified['copy_inputs']['copy'], self.copy)
@@ -648,6 +667,17 @@ class BugFixesInstallerTests(unittest.TestCase):
             self.assertEqual(manifest['sounds'], [])
             for name in (NL_SAMPLE, ENG_SAMPLE):
                 self.assertEqual((self.copy / name).read_bytes(), self.source_files[name])
+            self.assertEqual(verified['copy_root'], self.copy)
+
+    def test_persisted_v3_package_verifies_without_editing_gull_calls(self):
+        with ExitStack() as stack:
+            gull = 'Languages/Nl/Samples/Moewe1.wav'
+            self.add_sound_fixture('Nl', (-1000, 0, 1000), 'Moewe1.wav')
+            record = self.install_launch_fixture(stack, legacy_version=3)
+            self.assertEqual(record['bug_fixes_version'], '1.2')
+            self.assertEqual([sound['path'] for sound in record['bug_fix_sounds']], [NL_SAMPLE])
+            self.assertEqual((self.copy / gull).read_bytes(), self.source_files[gull])
+            verified = bug_fixes_launch.verify_bug_fixes_installation(self.copy)
             self.assertEqual(verified['copy_root'], self.copy)
 
     def test_launch_refuses_changed_assets_before_requesting_client_handoff(self):

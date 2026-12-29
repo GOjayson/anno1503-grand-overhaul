@@ -133,7 +133,7 @@ def _bug_fix_files(root, spec, *, installed):
         if Path(module.__file__).resolve(strict=True) != support / (name + '.py'):
             raise ValueError('Unexpected World-only Bug Fixes helper: ' + name)
     actual = sys.modules[modules[-1]].recipe(Path(spec['input_source_root']))
-    if expected != actual or actual.get('version') != '1.2':
+    if expected != actual or actual.get('version') != '1.3':
         raise ValueError('The World-only Bug Fixes recipe differs from the reviewed originals.')
     files = {entry['path']: {key: value for key, value in entry.items() if key != 'path'}
              for entry in actual['files']}

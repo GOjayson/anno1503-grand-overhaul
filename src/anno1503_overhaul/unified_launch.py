@@ -12,6 +12,7 @@ from .multiplayer_menu_world import WORLD_RUNTIME
 from .multiplayer_native_images import ADAPTER_NAME
 from .unified_world import ENGINE_PLAN, runtime_pin, verify_startup
 from .world_options import replace
+from .world_preview_package import current_food_preview
 from .world_runtime_build import STOCK_SHA256, WORLD_ONLY_ENGINE_PLAN_SHA256
 from .world_settings_multiplayer_faction_activity import MULTIPLAYER_FREQUENCY_AI_SHA256
 
@@ -19,10 +20,11 @@ from .world_settings_multiplayer_faction_activity import MULTIPLAYER_FREQUENCY_A
 _LEGACY = "legacy/world_settings/activation/"
 
 
-def _transaction():
+def _transaction(*, geography=False):
     """Bind the original installer to the managed inputs without changing sys.path or argv."""
     namespace = {"__name__": "_verified_world_activation", "__file__": __file__,
-                 "SNAPSHOT_SIZE": world_options_snapshot.SNAPSHOT_SIZE,
+                 "SNAPSHOT_SIZE": (world_options_snapshot.LIVING_SNAPSHOT_SIZE if geography
+                                   else world_options_snapshot.LEGACY_SNAPSHOT_SIZE),
                  "decode_preview_snapshot": world_options_snapshot.decode}
     for name in ("module_checks.py", "pe_exports.py"):
         source = food_launch._imported_source(_LEGACY + name)
@@ -85,7 +87,7 @@ def prepare_activation(game, metadata):
     inputs = dict(source=game, copy=game, exe_sha256=STOCK_SHA256["Anno1503.exe"],
                   native_sha256=pins, private_native_sha256=private_paths,
                   runtime_sha256=config["world_pin"], spec_sha256=metadata["profile_sha256"])
-    transaction = _transaction()
+    transaction = _transaction(geography=not food or current_food_preview(**drinks))
     transaction["REQUIRED_NATIVE"].update({ADAPTER_NAME.lower(), "annodisplay.dll"})
     if navy:
         from .navy_native import LIBRARY

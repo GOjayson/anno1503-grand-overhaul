@@ -128,7 +128,7 @@ class SharedFactorySelectionTests(unittest.TestCase):
             alcohol.PREVIOUS_VERSION: (recipe._PREVIOUS_DRINK_WORLDS[False],
                                        "15ceeee281dd37fd4214c1314964c29a3e0c2418207adf42a5d8da68cd99a368"),
             alcohol.VERSION: (recipe._DRINK_WORLDS[False],
-                              "3eed518bef0b696baf5341d5398edba55ef3f97a3f0ded8679dd2e423a8886cd"),
+                              "d8114f34d48dd0b517b60178e37f936a1ef696856d56a5ec1d46c6aca98015f0"),
         }
         for version, (world, adapter) in versions.items():
             with self.subTest(version=version):

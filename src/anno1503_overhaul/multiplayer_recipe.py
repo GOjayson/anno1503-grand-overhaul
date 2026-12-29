@@ -260,7 +260,7 @@ def prepare_multiplayer_payload(source_game, candidate_image, scratch, *, world_
                      "unified_world": world_settings}
 
 
-def launch_multiplayer(copy_game, metadata, worker_path, *, progress=None):
+def launch_multiplayer(copy_game, metadata, worker_path, *, progress=None, bug_fixes_version=None):
     """Start the installed host once, then activate World Settings on that same menu."""
     food_launch._require_source_host()
     require_game_closed()
@@ -303,7 +303,7 @@ def launch_multiplayer(copy_game, metadata, worker_path, *, progress=None):
     try:
         child = start_game(food_launch.find_registered_uri(source), source, game, source_probe,
                            copy_probe=copy_probe, progress=progress, timeout=300, copy_timeout=150,
-                           menu_worker=worker_path)
+                           menu_worker=worker_path, bug_fixes_version=bug_fixes_version)
         if activate is not None:
             if progress:
                 progress("Activating World Settings for single-player and multiplayer…")

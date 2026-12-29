@@ -99,7 +99,7 @@ switch modes. The two modes keep separate saves.
 | A new custom multiplayer map | **Local-host multiplayer** and **World Settings** on both PCs. The host chooses **Use this world** in the editor. The guest checks **Join a World Settings map**. |
 | Tiered diets and the household Food bar | **Food overhaul**. Start a **new endless world**. Leave Food unchecked for the original economy. |
 | Themed homes and decorations | **Culture Buildings**. Open **Ornaments → Cultural Buildings** in the game. Keep a compatible installation for these saves. |
-| Quest and sound corrections | **Bug Fixes**. With Food 0.6 this also includes the city statistics fix. |
+| Quest, sound and seagull corrections | **Bug Fixes**. With Food 0.6 this also includes the city statistics fix. |
 | Ship captains and training (v0.13) | **Navy Overhaul**. Open **Captain → Shipyard** beside your shipyard. |
 | Help that matches your installation (v0.13) | **In-game help** with any of the gameplay features above. |
 
@@ -279,10 +279,17 @@ iron ore in stock within the time limit. The installer checks the original
 quest and scenario files and updates the text in the managed copy. The quest
 correction can be used with existing saves.
 
-Bug Fixes also reduces the volume of 118 effects per installed language,
-including livestock, market chatter and combat sounds. The installer applies
-the gains from Taludas's v1.0 sound fix to the game's own WAVs. It preserves
-localized voices and each variant's original timing. [Taludas's sound fix](https://github.com/Taludas/Anno-1503-HE-Sound-Fix/releases/tag/v1.0)
+Bug Fixes also lowers the volume of 122 effects per installed language.
+It reduces all four seagull calls by 20 dB so overlapping calls are quieter
+near the coast. The other 118 effects use the gains from Taludas's v1.0 sound
+fix and include livestock, market chatter and combat sounds. The installer
+uses the game's own WAVs to preserve localized voices and timing. [Taludas's sound fix](https://github.com/Taludas/Anno-1503-HE-Sound-Fix/releases/tag/v1.0)
+
+Bug Fixes 1.3 keeps coastal gulls flying and prevents the large flocks that
+pile up on ships and roofs. Use **Start Anno** or the mod's launcher shortcut.
+The launcher applies the movement changes in memory at the modded copy's
+main menu. Existing flocks may take time to disperse. To upgrade an older
+copy, restore it in Setup and reinstall with Bug Fixes selected.
 
 With Food 0.6, Bug Fixes also prevents game meat and other added foods from
 overwriting city state and causing recurring population announcements. The

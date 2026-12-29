@@ -7,7 +7,11 @@ from struct import pack
 
 from .filesystem import checked_path, file_sha, read_copy_marker
 from .world_options import PRIVATE, PREVIEW_SIZE, SETTINGS_SIZE, replace
-from .world_options_snapshot import SETTINGS_FIELDS, SETTINGS_FORMAT, decode
+from .world_options_snapshot import (
+    ECON_FIELDS, ECON_SETTINGS_FORMAT, ECON_SETTINGS_SIZE, ECON_SNAPSHOT_SIZE,
+    LIVING_FIELDS, LIVING_SETTINGS_FORMAT, LIVING_SETTINGS_SIZE, LIVING_SNAPSHOT_SIZE,
+    GEO_FIELDS, GEO_SETTINGS_FORMAT, GEO_SETTINGS_SIZE, GEO_SNAPSHOT_SIZE, SETTINGS_FIELDS, SETTINGS_FORMAT, decode,
+)
 from .world_settings_multiplayer_scene import HUGE_WORLD_SIZE, SHIP_RESERVE, WORLD_SHIP_TILES
 from .world_settings_multiplayer_visibility import PEACEFUL_AI_EXPORT
 
@@ -35,13 +39,16 @@ def _load_preview_runtime(runtime, expected_sha256):
     native = c.WinDLL(str(library))
     native.WorldSettingsSettingsSize.restype = c.c_uint32
     native.WorldSettingsPreviewSnapshotSize.restype = c.c_uint32
-    if native.WorldSettingsSettingsSize() != SETTINGS_SIZE or native.WorldSettingsPreviewSnapshotSize() != PREVIEW_SIZE:
+    abi = native.WorldSettingsSettingsSize(), native.WorldSettingsPreviewSnapshotSize()
+    if abi not in ((SETTINGS_SIZE, PREVIEW_SIZE), (GEO_SETTINGS_SIZE, GEO_SNAPSHOT_SIZE),
+                   (ECON_SETTINGS_SIZE, ECON_SNAPSHOT_SIZE), (LIVING_SETTINGS_SIZE, LIVING_SNAPSHOT_SIZE)):
         raise RuntimeError("The World Settings companion has different preview or settings fields.")
+    native._ws_preview_size = abi[1]
     return native
 
 
 def _validated_preview(buffer, size):
-    if size != PREVIEW_SIZE:
+    if size not in (PREVIEW_SIZE, GEO_SNAPSHOT_SIZE, ECON_SNAPSHOT_SIZE, LIVING_SNAPSHOT_SIZE) or size != len(buffer):
         raise RuntimeError("The World Settings companion returned an incomplete map preview.")
     value = buffer.raw
     snapshot = decode(value)
@@ -57,7 +64,8 @@ def choose_preview(
     import ctypes as c
 
     native = _load_preview_runtime(runtime, expected_sha256)
-    buffer = c.create_string_buffer(PREVIEW_SIZE)
+    capacity = getattr(native, "_ws_preview_size", PREVIEW_SIZE)
+    buffer = c.create_string_buffer(capacity)
     if preset_root is not None and hasattr(native, PREVIEW_PRESETS_EXPORT):
         root = checked_path(Path(preset_root))
         library = checked_path(Path(runtime))
@@ -68,14 +76,14 @@ def choose_preview(
         choose = getattr(native, PREVIEW_PRESETS_EXPORT)
         choose.argtypes = [c.c_void_p, c.c_wchar_p, c.c_int, c.c_void_p, c.c_uint32]
         choose.restype = c.c_uint32
-        size = choose(owner, str(root), allow_start_layout, buffer, PREVIEW_SIZE)
+        size = choose(owner, str(root), allow_start_layout, buffer, capacity)
         if size == 0xFFFFFFFF:
             raise ValueError("The owned game-copy folder cannot be opened for multiplayer presets.")
     else:
         choose = getattr(native, PREVIEW_STARTS_EXPORT if allow_start_layout else PREVIEW_EXPORT)
         choose.argtypes = [c.c_void_p, c.c_void_p, c.c_uint32]
         choose.restype = c.c_uint32
-        size = choose(owner, buffer, PREVIEW_SIZE)
+        size = choose(owner, buffer, capacity)
     if size == 0:
         return None
     return _validated_preview(buffer, size)
@@ -121,26 +129,42 @@ def supports_peaceful_ai(runtime, expected_sha256) -> bool:
 def _build_preview(runtime, expected_sha256, settings, resolve_starts, *, allow_huge=False):
     import ctypes as c
 
-    if (not isinstance(settings, dict) or settings.keys() != set(SETTINGS_FIELDS)
+    if (not isinstance(settings, dict) or "worldSize" not in settings
             or any(type(value) is not int for value in settings.values())):
         raise ValueError("The multiplayer world has unexpected native settings.")
     if settings["worldSize"] == HUGE_WORLD_SIZE and allow_huge is not True:
         raise ValueError("Huge multiplayer worlds require an explicit offline planning opt-in.")
+    if settings.get("size") == LIVING_SETTINGS_SIZE:
+        fields = SETTINGS_FIELDS + GEO_FIELDS + ECON_FIELDS + LIVING_FIELDS
+        layout, capacity = LIVING_SETTINGS_FORMAT, LIVING_SNAPSHOT_SIZE
+    elif settings.get("size") == ECON_SETTINGS_SIZE:
+        fields = SETTINGS_FIELDS + GEO_FIELDS + ECON_FIELDS
+        layout, capacity = ECON_SETTINGS_FORMAT, ECON_SNAPSHOT_SIZE
+    elif settings.get("size") == GEO_SETTINGS_SIZE:
+        fields, layout, capacity = SETTINGS_FIELDS + GEO_FIELDS, GEO_SETTINGS_FORMAT, GEO_SNAPSHOT_SIZE
+    elif settings.get("size") == SETTINGS_SIZE:
+        fields, layout, capacity = SETTINGS_FIELDS, SETTINGS_FORMAT, PREVIEW_SIZE
+    else:
+        raise ValueError("The multiplayer world has an unknown settings size.")
+    if settings.keys() != set(fields):
+        raise ValueError("The multiplayer world has unexpected native settings.")
     native = _load_preview_runtime(runtime, expected_sha256)
+    if capacity != getattr(native, "_ws_preview_size", PREVIEW_SIZE):
+        raise ValueError("The multiplayer world does not match the installed World Settings version.")
     build = getattr(native, BUILD_STARTS_EXPORT if resolve_starts else BUILD_EXPORT)
     shared_types = [c.c_char_p, c.c_uint32, c.c_void_p, c.c_uint32]
     start_types = [c.POINTER(c.c_uint32), c.c_uint32] if resolve_starts else []
     build.argtypes = shared_types + start_types + [c.c_void_p, c.c_uint32]
     build.restype = c.c_uint32
     try:
-        encoded = pack(SETTINGS_FORMAT, *(settings[name] for name in SETTINGS_FIELDS))
+        encoded = pack(layout, *(settings[name] for name in fields))
     except (StructError, OverflowError) as exc:
         raise ValueError("The multiplayer world has out-of-range native settings.") from exc
-    buffer = c.create_string_buffer(PREVIEW_SIZE)
+    buffer = c.create_string_buffer(capacity)
     error = c.create_string_buffer(512)
     tiles = (c.c_uint32 * 12)()
     starts = (tiles, len(tiles)) if resolve_starts else ()
-    size = build(encoded, len(encoded), buffer, PREVIEW_SIZE, *starts, error, len(error))
+    size = build(encoded, len(encoded), buffer, capacity, *starts, error, len(error))
     if size == 0:
         raise ValueError(error.value.decode("ascii", errors="replace") or "The multiplayer map preview could not be built.")
     result = _validated_preview(buffer, size)

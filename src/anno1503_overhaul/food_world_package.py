@@ -15,7 +15,8 @@ from . import food06_package as food
 from . import world_only_package as stock
 from .food_world_policy import KIND, PROFILE, food_files
 from .food_diet import VERSION
-from .world_options import VERSION as WORLD_VERSION, generator_id, SETTINGS_SIZE, PREVIEW_SIZE
+from .world_options import VERSION as WORLD_VERSION, generator_id
+from .world_preview_package import current_food_preview, stage_preview_reader
 
 
 DRINK_WELT = 'world/native/AnnoWelt.drinks.dll'
@@ -227,7 +228,7 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
         bug_fixes = bug_fix_recipe(Path(source))
         files.update(_bug_fix_support())
     files['world/activation/preflight.py'] = stock._preflight_source()
-    files['world/activation/preview_snapshot.py'] = common._read(common.ROOT, 'src/anno1503_overhaul/world_options_snapshot.py')
+    sizes = stage_preview_reader(files, geography=current_food_preview(alcohol, drink_version))
     engine_name = 'world/developer/huge_world/runtime_engine_edits.json'
     engine = (native.derive_engine_plan(drink_welt, files[engine_name], alcohol=True, version=drink_version) if alcohol
               else native.derive_engine_plan(welt, files[engine_name]))
@@ -252,8 +253,7 @@ def _recipe(raw, corpus, runtime, view, welt, source, copy, baselines=None, *, b
                 payloads={name: common._sha(value) for name, value in sorted(payloads.items())},
                 expanded_engine_patch_count=173, expanded_engine_plan_sha256=engine_pin,
                 frozen_world_spec_sha256=common.FROZEN_WORLD_SPEC_SHA256,
-                world_options=dict(version=WORLD_VERSION, generator_id=generator_id(),
-                                   settings_size=SETTINGS_SIZE, preview_size=PREVIEW_SIZE, food_enabled=True),
+                world_options=dict(version=WORLD_VERSION, generator_id=generator_id(), **sizes, food_enabled=True),
                 actual_game_run=False, packaged_runtime_gameplay_verified=False, complete_feature_verified=False)
     if bug_fixes_enabled:
         spec['bug_fixes'] = bug_fixes

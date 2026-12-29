@@ -5,7 +5,8 @@ from __future__ import annotations
 # Manifest SHA-256: 261a218c709a06e988dfbf17324264fb91c4def125b3ebf227f91bfd039bce6f
 # Paths: Languages/<locale>/Samples/<name>. The localized Dutch WAV files
 # were checked against the manifest fingerprints.
-# The Taludas Sound Fix release ZIP supplies the 118 basenames only.
+# Taludas's Sound Fix supplies the original 118 basenames. Grand Overhaul
+# also targets the four Moewe calls shared by all six language packs.
 # ZIP SHA-256: 513ddfaede002a13ebdeda23e988bbc29983ff8dd0c0f5c6fe2db3e571f4d78c
 
 _LOCALES = frozenset(('Eng', 'Ger', 'Fra', 'Spa', 'Ita', 'Nl'))
@@ -70,6 +71,10 @@ _ENGLISH_BASELINES = {
     'm9.wav': (214060, '9e39303f1b5811a21979267b639bfb8216c1d9ee'),
     'Moerser 1.wav': (87986, '3a72cae797a9169f326a52687a2e034670c2223b'),
     'Moerser 2.wav': (92386, '02ad3aeb404d9a52d5b95ecca0271c57b00bfb38'),
+    'Moewe1.wav': (25696, 'f8425148af9cc26358dbe0f8e0ec2830553c0ce8'),
+    'Moewe2.wav': (28006, 'eaf30cc469c9431b6352e2225166be07b3c06fe4'),
+    'Moewe3.wav': (21618, '701faf251ecf47080ce1bc83a2d6b1a44a91aebc'),
+    'Moewe4.wav': (36902, '70ae923332de8e91fe663416fd14d15947d46d58'),
     'Muskete Schuss1.wav': (88032, 'd63f0d3096fede8b1ae195c615a1b12e2587afc4'),
     'Muskete Schuss2.wav': (87932, '851db355fcd40f7542971ddac4796fa2ad934774'),
     'Pferd Gallopp.wav': (53490, 'f014c1df5cd886d70b5b9df2e0fa108c90f8c0e1'),

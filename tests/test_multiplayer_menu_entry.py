@@ -255,7 +255,7 @@ class MultiplayerMenuEntryTests(unittest.TestCase):
     def test_both_transports_pass_generated_eight_player_map_through_the_optional_companion(self):
         snapshot = b"\x01" * entry.SNAPSHOT_SIZE
         companion = "4" * 64
-        generated = SimpleNamespace(offer={"artifact_sha256": "5" * 64}, scene_size=123,
+        generated = SimpleNamespace(offer={"artifact_sha256": "5" * 64, "payload": snapshot}, scene_size=123,
                                     digest=b"\x05" * 32, map_visibility=0, enemy_visibility=0)
 
         def pair(request, player, *, game_fingerprint, **options):

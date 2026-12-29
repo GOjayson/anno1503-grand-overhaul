@@ -318,21 +318,23 @@ def ambient_sound_fingerprints(edits) -> list[dict]:
     ]
 
 
-def _bug_fixes_recipe(source: Path, copy: Path, *, schema_version: int = 3):
+def _bug_fixes_recipe(source: Path, copy: Path, *, schema_version: int = 4):
     from .bug_fixes import king_of_ore_assets
 
     quests = king_of_ore_fingerprints(king_of_ore_assets(source, locales=("Nl",) if schema_version == 1 else None))
     sounds = []
-    if schema_version == 3:
+    if schema_version >= 3:
         from .ambient_sound import ambient_sound_assets
-        sounds = ambient_sound_fingerprints(ambient_sound_assets(source, (quest['locale'] for quest in quests)))
+        sounds = ambient_sound_fingerprints(ambient_sound_assets(
+            source, (quest['locale'] for quest in quests), include_gulls=schema_version >= 4,
+        ))
     spec = _require_sha(_read(ROOT, "legacy/food_overhaul/food_patch.json"),
                         FOOD_SPEC_SHA256, "original game recovery specification")
     files = {"food/food_patch.json": spec}
     manifest = {
         "schema_version": schema_version,
         "kind": BUG_FIXES_PACKAGE_KIND,
-        "feature_versions": {"bug_fixes": {1: "1.0", 2: "1.1", 3: "1.2"}[schema_version]},
+        "feature_versions": {"bug_fixes": {1: "1.0", 2: "1.1", 3: "1.2", 4: "1.3"}[schema_version]},
         "source_root": str(source),
         "copy_root": str(copy),
         "files": {name: _sha(data) for name, data in files.items()},
@@ -343,7 +345,7 @@ def _bug_fixes_recipe(source: Path, copy: Path, *, schema_version: int = 3):
                              if key not in {"locale", "scene_path"}}
     else:
         manifest["quests"] = quests
-    if schema_version == 3:
+    if schema_version >= 3:
         manifest["sounds"] = sounds
     files["manifest.json"] = _encoded(manifest)
     return files, quests, sounds
@@ -361,7 +363,7 @@ def _validate_bug_fixes_package(root: Path, manifest: dict, source_game) -> dict
     if source_game is not None and _checked_path(Path(source_game)) != source:
         raise PackageError("This package was prepared for a different source game")
     schema_version = manifest.get("schema_version")
-    if type(schema_version) is not int or schema_version not in {1, 2, 3}:
+    if type(schema_version) is not int or schema_version not in {1, 2, 3, 4}:
         raise PackageError("Unsupported Bug Fixes package version")
     files, quests, sounds = _bug_fixes_recipe(source, copy, schema_version=schema_version)
     if {item.name for item in root.iterdir()} != {"food", "manifest.json"}:

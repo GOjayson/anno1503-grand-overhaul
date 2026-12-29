@@ -103,3 +103,31 @@ def apply_unified_visibility(files: dict[str, bytes]) -> None:
     files[backend] = replace(files[backend], b'#include "start_visibility_memory_io.inc"',
         b'#include "start_visibility_memory_io.inc"\n#include "unified_session.inc"',
         "clear prior render and checkpoint bindings at multiplayer menu entry")
+
+
+def apply_unified_atlas_sight(files):
+    """Publish local scene sight without copying actors or changing network saves.
+
+    Multiplayer skips the single-player building capture pass. Its scene still
+    has to publish *current* sight, independently of accumulated discovery.
+    Picker and minimap visits must never replace a complete scene observation.
+    """
+    key = PRIVATE + "start_visibility_chart.inc"
+    mark = b"static int wsVisibilityChartMarkContext(const WSVisibilityDrawContext*c){"
+    chart = replace(files[key], mark,
+        b"static int wsAtlasMarkContext(const WSVisibilityDrawContext*c,int scene){",
+        "distinguish a local scene observation from an auxiliary chart read")
+    chart = replace(chart, b"unsigned char bits[8192];memcpy(bits,read->bits,read->bitBytes);",
+        b"unsigned char bits[8192];if(scene)memset(bits,0,read->bitBytes);"
+        b"else memcpy(bits,read->bits,read->bitBytes);",
+        "collect live multiplayer vision separately from explored water")
+    chart = replace(chart, b"int discovered=0;if(!wsAtlasDiscover(c,0,&discovered))return 0;",
+        b"int discovered=0;if(!wsAtlasDiscover(c,scene,&discovered))return 0;\n"
+        b" if(scene)wsAtlasMergeSight(&c->view,bits,read->bits,read->bitBytes);",
+        "publish tile and block sight under the existing chart guard")
+    chart = replace(chart, b"static int wsVisibilityChartSaveBlob(",
+        mark + b"\n return wsAtlasMarkContext(c,0);\n}\nstatic int wsVisibilityChartSaveBlob(",
+        "preserve auxiliary readers")
+    files[key] = replace(chart, b"  if(wsVisibilityChartMarkContext(c))return 1;",
+        b"  if(wsAtlasMarkContext(c,1)){c->chart.generation=wsChartActive.generation;return 1;}",
+        "update local strict sight on each multiplayer scene")

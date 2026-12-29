@@ -209,7 +209,7 @@ class FoodWorldPackageTests(unittest.TestCase):
     def test_selected_bug_fixes_binds_the_recipe_version_and_authored_helper_closure(self):
         from anno1503_overhaul import food_world_bug_fixes
         # Asset transforms themselves have separate original-file fixtures.
-        recipe = dict(version='1.2', quests=[dict(locale='Nl', path='fixture-quest')],
+        recipe = dict(version='1.3', quests=[dict(locale='Nl', path='fixture-quest')],
                       sounds=[dict(path='fixture-sound')], files=[dict(path='fixture-quest')])
         with patch.object(food_world_bug_fixes, 'recipe', return_value=recipe):
             self.prepare(bug_fixes_enabled=True)
@@ -217,7 +217,7 @@ class FoodWorldPackageTests(unittest.TestCase):
             self.assertTrue(metadata['bug_fixes_enabled'])
             self.assertTrue(metadata['city_statistics_guard'])
             self.assertEqual((self.output / food.WELT_PAYLOAD).read_bytes(), self.guarded_welt)
-            self.assertEqual(metadata['feature_versions']['bug_fixes'], '1.2')
+            self.assertEqual(metadata['feature_versions']['bug_fixes'], '1.3')
             spec = json.loads((self.output / 'world/world_patch.json').read_bytes())
             self.assertEqual(spec['native_sha256'], self.guarded_host)
             self.assertEqual(spec['food_files']['AnnoWelt.dll']['after_sha256'], self.guarded_host['AnnoWelt.dll'])
@@ -241,7 +241,7 @@ class FoodWorldPackageTests(unittest.TestCase):
 
     def test_selected_bug_fixes_helper_cannot_be_blessed_by_manifest_edits(self):
         from anno1503_overhaul import food_world_bug_fixes
-        recipe = dict(version='1.2', quests=[], sounds=[], files=[])
+        recipe = dict(version='1.3', quests=[], sounds=[], files=[])
         with patch.object(food_world_bug_fixes, 'recipe', return_value=recipe):
             self.prepare(bug_fixes_enabled=True)
             name = 'world/support/_combined_ambient_sound.py'
